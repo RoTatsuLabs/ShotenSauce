@@ -193,7 +193,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_SOURCE_FALLBACK, true)
 
 	val isTabSwipeEnabled: Boolean
-		get() = prefs.getBoolean(KEY_TAB_SWIPE, true)
+		get() = prefs.getBoolean(KEY_TAB_SWIPE, false)
 
 	val isNavBarPinned: Boolean
 		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
