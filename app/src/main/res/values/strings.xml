@@ -117,6 +117,8 @@
     <string name="sort_section_source">Server-side</string>
     <string name="updated">Updated</string>
     <string name="recent_chapters">Recent chapters</string>
+    <string name="source_fallback">Fall back to another source</string>
+    <string name="source_fallback_summary">When a chapter will not load, read it from another source that has the same title in your favourites</string>
     <string name="release_schedule_weekly">Usually updates on %1$s</string>
     <plurals name="release_schedule_every">
         <item quantity="one">Updates about every day</item>

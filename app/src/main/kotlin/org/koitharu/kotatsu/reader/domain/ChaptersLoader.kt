@@ -5,7 +5,12 @@ import androidx.annotation.CheckResult
 import dagger.hilt.android.scopes.ViewModelScoped
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CancellationException
 import org.koitharu.kotatsu.core.model.isNovelSource
+import org.koitharu.kotatsu.core.parser.MangaDataRepository
+import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.favourites.domain.FavouriteTitleIndex
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.core.parser.CachingMangaRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.details.data.MangaDetails
@@ -20,6 +25,9 @@ private const val PAGES_TRIM_THRESHOLD = 120
 @ViewModelScoped
 class ChaptersLoader @Inject constructor(
 	private val mangaRepositoryFactory: MangaRepository.Factory,
+	private val settings: AppSettings,
+	private val favouriteTitles: FavouriteTitleIndex,
+	private val dataRepository: MangaDataRepository,
 ) {
 
 	private val chapters = LongSparseArray<MangaChapter>()
@@ -129,8 +137,39 @@ class ChaptersLoader @Inject constructor(
 		// init() refills the list while the details refresh, which preloading no longer waits for
 		val chapter = checkNotNull(mutex.withLock { chapters[chapterId] }) { "Requested chapter not found" }
 		val repo = mangaRepositoryFactory.create(chapter.source)
-		return repo.getPages(checkNotNull(manga), chapter).mapIndexed { index, page ->
+		val current = checkNotNull(manga)
+		val pages = try {
+			repo.getPages(current, chapter)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			loadFromOtherSource(current, chapter) ?: throw e
+		}
+		return pages.mapIndexed { index, page ->
 			ReaderPage(page, index, chapterId)
 		}
+	}
+
+	/**
+	 * The pages of the same chapter number from another favourite with the same title, for when the
+	 * source of the chapter is down or has dropped it. Null when nothing else has it.
+	 */
+	private suspend fun loadFromOtherSource(manga: Manga, chapter: MangaChapter): List<MangaPage>? {
+		if (!settings.isSourceFallback || chapter.source.isNovelSource || chapter.number <= 0f) return null
+		val others = favouriteTitles.load().findAll(manga.id, manga.title, manga.altTitles)
+		for (entry in others) {
+			val other = runCatchingCancellable {
+				val stored = dataRepository.findMangaById(entry.mangaId, withChapters = true) ?: return@runCatchingCancellable null
+				if (stored.source.isNovelSource) return@runCatchingCancellable null
+				val repo = mangaRepositoryFactory.create(stored.source)
+				val full = if (stored.chapters.isNullOrEmpty()) repo.getDetails(stored) else stored
+				val match = full.chapters?.firstOrNull { it.number == chapter.number && it.volume == chapter.volume }
+					?: full.chapters?.firstOrNull { it.number == chapter.number }
+					?: return@runCatchingCancellable null
+				repo.getPages(full, match)
+			}.getOrNull()
+			if (!other.isNullOrEmpty()) return other
+		}
+		return null
 	}
 }

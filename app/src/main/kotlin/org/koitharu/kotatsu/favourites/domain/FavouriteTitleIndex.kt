@@ -34,6 +34,13 @@ class FavouriteTitleIndex @Inject constructor(
 		val isEmpty: Boolean
 			get() = byKey.isEmpty()
 
+		/** Every favourite with the same title that is not [mangaId] itself. */
+		fun findAll(mangaId: Long, title: String, altTitles: Collection<String>): List<Entry> {
+			if (byKey.isEmpty()) return emptyList()
+			val keys = (sequenceOf(title) + altTitles.asSequence()).mapNotNull(::normalize)
+			return keys.flatMap { byKey[it].orEmpty().asSequence() }.filter { it.mangaId != mangaId }.distinct().toList()
+		}
+
 		/** A favourite with the same title that is not [mangaId] itself, or null. */
 		fun find(mangaId: Long, title: String, altTitles: Collection<String>): Entry? {
 			if (byKey.isEmpty()) return null
