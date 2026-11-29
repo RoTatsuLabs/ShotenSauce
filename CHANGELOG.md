@@ -2,7 +2,13 @@
 
 ## Unreleased
 
+### New
+- Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
+
 ### Improved
+- Swiping between tabs gives a small tick once the swipe is long enough to change the tab, and has its own switch in appearance settings
+- Tapping the duplicate chip on a grid card opens the favourite it matches; titles with different accents (e.g. é and e) now count as the same
+- The duplicate chip on grid cards sits right above the title wherever the title is, so a long progress chip no longer pushes it down
 - Title details: reading progress, the type and the last update share one card, with the type as a chip and the update beside the percentage
 - Tracker search tries look-alike spellings when a title finds nothing: curly quotes, backticks and fancy dashes become plain ones, then apostrophes are dropped, then every symbol becomes a space
 

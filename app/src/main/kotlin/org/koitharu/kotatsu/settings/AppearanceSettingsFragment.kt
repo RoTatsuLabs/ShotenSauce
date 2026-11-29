@@ -338,6 +338,7 @@ private fun AppearanceScreen(
 	var quickFilter by rememberBooleanPref(AppSettings.KEY_QUICK_FILTER, true)
 	var listCheckpoint by rememberBooleanPref(AppSettings.KEY_LIST_CHECKPOINT, true)
 	var hideFavourites by rememberBooleanPref(AppSettings.KEY_HIDE_FAVOURITES_IN_BROWSE, false)
+	var hideDuplicates by rememberBooleanPref(AppSettings.KEY_HIDE_DUPLICATES_IN_BROWSE, false)
 	var readingIndicator by rememberReadingIndicatorPref(AppSettings.KEY_PROGRESS_INDICATORS)
 	val badgeDefaults = remember { ctx.resources.getStringArray(R.array.values_list_badges_default).toSet() }
 	var mangaListBadges by rememberStringSetPref(AppSettings.KEY_MANGA_LIST_BADGES, badgeDefaults)
@@ -351,6 +352,7 @@ private fun AppearanceScreen(
 	var mainFab by rememberBooleanPref(AppSettings.KEY_MAIN_FAB, true)
 	var navLabels by rememberBooleanPref(AppSettings.KEY_NAV_LABELS, true)
 	var navPinned by rememberBooleanPref(AppSettings.KEY_NAV_PINNED, true)
+	var tabSwipe by rememberBooleanPref(AppSettings.KEY_TAB_SWIPE, true)
 	var navLegacy by rememberBooleanPref(AppSettings.KEY_NAV_LEGACY, false)
 	var barBlur by rememberBooleanPref(AppSettings.KEY_BAR_BLUR, true)
 	var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
@@ -628,6 +630,16 @@ private fun AppearanceScreen(
 				}
 				item { pos ->
 					SwitchSettingsItem(
+						title = stringResource(R.string.hide_duplicates),
+						subtitle = stringResource(R.string.hide_duplicates_summary),
+						checked = hideDuplicates,
+						onCheckedChange = { hideDuplicates = it },
+						icon = R.drawable.ic_duplicate,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
 						title = stringResource(R.string.blur_sensitive_covers),
 						subtitle = stringResource(R.string.blur_sensitive_covers_summary),
 						checked = blurCovers,
@@ -786,6 +798,16 @@ private fun AppearanceScreen(
 						checked = barBlur,
 						onCheckedChange = { barBlur = it },
 						icon = R.drawable.ic_blur,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.tab_swipe),
+						subtitle = stringResource(R.string.tab_swipe_summary),
+						checked = tabSwipe,
+						onCheckedChange = { tabSwipe = it },
+						icon = R.drawable.ic_gesture_horizontal,
 						shape = pos.shape,
 					)
 				}

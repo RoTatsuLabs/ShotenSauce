@@ -10,6 +10,7 @@ import androidx.core.view.updateLayoutParams
 import coil3.size.Size
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.list.AdapterDelegateClickListenerAdapter
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
@@ -38,6 +39,12 @@ fun mangaGridItemAD(
 	}
 	// The overlay title is the one that adapts to the grid size (white, on the scrim).
 	sizeResolver.attachToView(itemView, binding.textViewTitleOverlay, binding.corners.progressView, binding.corners.iconsView)
+	sizeResolver.attachToView(itemView, null, null, binding.duplicateBadge)
+
+	// The chip leads to the favourite that makes this title a duplicate
+	binding.duplicateBadge.setOnClickListener {
+		item.favouriteElsewhereId?.let { id -> AppRouter.from(itemView)?.openDetails(id) }
+	}
 
 	val gridMargin = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer)
 	val gridMarginIncreased = context.resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_large)
@@ -74,12 +81,14 @@ fun mangaGridItemAD(
 		binding.textViewTitle.isVisible = !item.isTitleHidden && !isTitleOverCover
 		binding.corners.progressView.setProgress(item.progress, PAYLOAD_PROGRESS_CHANGED in payloads)
 		binding.corners.imageViewPin.isVisible = item.isPinned
-		binding.corners.iconsView.setMangaBadges(
-			item.isSaved,
-			item.isFavorite,
-			item.favouriteElsewhere != null,
-			item.favouriteElsewhereSource,
+		binding.corners.iconsView.setMangaBadges(item.isSaved, item.isFavorite)
+		binding.duplicateBadge.setMangaBadges(
+			isSaved = false,
+			isFavorite = false,
+			isDuplicate = item.favouriteElsewhere != null,
+			duplicateSource = item.favouriteElsewhereSource,
 		)
+		binding.duplicateBadge.isClickable = item.favouriteElsewhereId != null
 		// Load at a stable size derived from the grid cell width (not the transient measured view
 		// size), so covers in the ViewPager2-hosted grids stay sharp after rotation/settling.
 		val coverWidth = sizeResolver.cellWidth - coverMargin * 2

@@ -82,6 +82,7 @@ class ListConfigBottomSheet : BaseAdaptiveSheet<SheetListModeBinding>() {
 		}
 		var isGroupingEnabled by remember { mutableStateOf(viewModel.isGroupingEnabled) }
 		var isHideFavourites by remember { mutableStateOf(viewModel.isHideFavourites) }
+		var isHideDuplicates by remember { mutableStateOf(viewModel.isHideDuplicates) }
 
 		Column(
 			modifier = Modifier
@@ -113,6 +114,17 @@ class ListConfigBottomSheet : BaseAdaptiveSheet<SheetListModeBinding>() {
 					},
 					modifier = Modifier.padding(top = 12.dp),
 					icon = R.drawable.ic_heart,
+					shape = RoundedCornerShape(24.dp),
+				)
+				SwitchSettingsItem(
+					title = stringResource(R.string.hide_duplicates),
+					checked = isHideDuplicates,
+					onCheckedChange = {
+						isHideDuplicates = it
+						viewModel.isHideDuplicates = it
+					},
+					modifier = Modifier.padding(top = 4.dp),
+					icon = R.drawable.ic_duplicate,
 					shape = RoundedCornerShape(24.dp),
 				)
 			}

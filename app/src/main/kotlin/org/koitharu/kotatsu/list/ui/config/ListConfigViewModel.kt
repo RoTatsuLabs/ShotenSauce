@@ -45,6 +45,12 @@ class ListConfigViewModel @Inject constructor(
 			settings.isHideFavouritesInBrowse = value
 		}
 
+	var isHideDuplicates: Boolean
+		get() = settings.isHideDuplicatesInBrowse
+		set(value) {
+			settings.isHideDuplicatesInBrowse = value
+		}
+
 	var gridSize: Int
 		get() = settings.gridSize
 		set(value) {

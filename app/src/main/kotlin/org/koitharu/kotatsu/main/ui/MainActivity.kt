@@ -12,6 +12,7 @@ import android.os.Process
 import android.os.SystemClock
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.MotionEvent
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.animation.AnimationUtils
 import android.view.ViewGroup.MarginLayoutParams
@@ -144,6 +145,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private var tabAnimator: ValueAnimator? = null
 	private var tabProgress = 0f
 	private var tabSide = 1f
+	private var tabHapticFired = false
 
 	private val tabExitInterpolator by lazy { AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_linear_in) }
 	private val tabEnterInterpolator by lazy { AnimationUtils.loadInterpolator(this, R.interpolator.nav_tab_enter) }
@@ -181,11 +183,18 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		}
 		tabSide = if (dx < 0f) -1f else 1f
 		tabProgress = (abs(dx) / (view.width * TAB_DRAG_SPAN)).coerceIn(0f, 1f)
+		// A tick once the swipe is long enough to change the tab on release; again if it is pulled back under
+		val pastCommit = abs(dx) >= view.width * TAB_COMMIT_SHARE
+		if (pastCommit != tabHapticFired) {
+			tabHapticFired = pastCommit
+			if (pastCommit) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+		}
 		val incoming = navigationDelegate.previewAdjacent(step)
 		applyTabProgress(view, incoming, tabSide, tabProgress)
 	}
 
 	private fun finishTabDrag(step: Int, commit: Boolean) {
+		tabHapticFired = false
 		val outgoing = navigationDelegate.primaryFragment?.view ?: return
 		val preview = navigationDelegate.previewView
 		val side = tabSide
@@ -244,7 +253,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		tabEdgeSwipe.onTouch(
 			root = viewBinding.root,
 			e = ev,
-			isEnabled = !actionModeDelegate.isActionModeStarted && tabSwipeAllowed,
+			isEnabled = !actionModeDelegate.isActionModeStarted && tabSwipeAllowed && settings.isTabSwipeEnabled,
 		)
 		if (tabDragging && !tabSwallowing) {
 			// The swipe is now a tab change: what was under the finger stops scrolling
@@ -909,6 +918,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		const val TAB_EXIT_SHARE = 0.3f
 		/** Drag, as a share of the width, that plays the whole change. */
 		const val TAB_DRAG_SPAN = 0.45f
+
+		/** Same share of the width as TabEdgeSwipe treats as a long swipe. */
+		const val TAB_COMMIT_SHARE = 0.3f
 		const val TAB_SETTLE_MS = 160L
 
 		private const val FAB_SHRINK_DELAY_MS = 1500L

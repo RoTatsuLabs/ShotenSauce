@@ -171,6 +171,7 @@ class MangaListMapper @Inject constructor(
 		isGridSpacingIncreased = settings.isGridSpacingIncreased,
 		favouriteElsewhere = favouriteElsewhere(manga, sameTitles),
 		favouriteElsewhereSource = favouriteElsewhereSource(manga, sameTitles),
+		favouriteElsewhereId = sameTitles.find(manga.id, manga.title, manga.altTitles)?.mangaId,
 	)
 
 	private suspend fun toListModelImpl(
@@ -184,6 +185,13 @@ class MangaListMapper @Inject constructor(
 		ListMode.DETAILED_LIST -> toDetailedListModel(manga, options, override, sameTitles)
 		ListMode.GRID -> toGridModel(manga, options, override, false, sameTitles)
 		ListMode.COVER_ONLY -> toGridModel(manga, options, override, true, sameTitles)
+	}
+
+	/** The ids of [manga] that a favourite from another entry with the same title already covers. */
+	suspend fun findDuplicateIds(manga: Collection<Manga>): Set<Long> {
+		val sameTitles = favouriteTitles.load()
+		if (sameTitles.isEmpty) return emptySet()
+		return manga.filter { sameTitles.find(it.id, it.title, it.altTitles) != null }.mapTo(HashSet()) { it.id }
 	}
 
 	private suspend fun loadSameTitles(@Options options: Int): FavouriteTitleIndex.Snapshot {
