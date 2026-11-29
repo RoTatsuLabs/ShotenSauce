@@ -150,7 +150,7 @@ class ScrobblingSelectorViewModel @Inject constructor(
 				val newList = (if (append) {
 					scrobblerMangaList.value + list
 				} else {
-					list
+					list.withClosestFirst()
 				}).distinctBy { x -> x.id }
 				val changed = newList != scrobblerMangaList.value
 				scrobblerMangaList.value = newList
@@ -161,6 +161,17 @@ class ScrobblingSelectorViewModel @Inject constructor(
 				listError.value = error
 			}
 		}
+	}
+
+	/** The entry whose names match the title best goes first when it is a clear match; the tracker's order stays otherwise. */
+	private fun List<ScrobblerManga>.withClosestFirst(): List<ScrobblerManga> {
+		val names = TitleMatch.namesOf(manga)
+		val best = filterNot { TitleMatch.conflicts(manga, it) }
+			.maxByOrNull { TitleMatch.bestScore(names, TitleMatch.namesOf(it)) } ?: return this
+		val bestScore = TitleMatch.bestScore(names, TitleMatch.namesOf(best))
+		val firstScore = firstOrNull()?.let { TitleMatch.bestScore(names, TitleMatch.namesOf(it)) } ?: 0f
+		if (bestScore < TitleMatch.ACCEPT || bestScore <= firstScore) return this
+		return listOf(best) + (this - best)
 	}
 
 	fun onDoneClick() {
