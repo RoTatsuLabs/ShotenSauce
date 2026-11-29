@@ -6,6 +6,7 @@
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
 
 ### Improved
+- Title details: tapping the "Updated" part of the progress card lists the newest chapters with their dates
 - Swiping between tabs gives a small tick once the swipe is long enough to change the tab, and has its own switch in appearance settings
 - Tapping the duplicate chip on a grid card opens the favourite it matches; titles with different accents (e.g. é and e) now count as the same
 - The duplicate chip on grid cards sits right above the title wherever the title is, so a long progress chip no longer pushes it down
