@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- Release calendar, opened from the Feed menu: a week of new chapters from your favourites, by the day each went up
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
 - A chapter that will not load is read from another source with the same favourited title and chapter number; the switch is in reader settings
 
