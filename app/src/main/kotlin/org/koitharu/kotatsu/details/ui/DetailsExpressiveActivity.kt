@@ -243,6 +243,7 @@ class DetailsExpressiveActivity :
 					topInset = with(density) { topInset.intValue.toDp() },
 					bottomContentPadding = with(density) { bottomInset.intValue.toDp() },
 					onScroll = ::onContentScroll,
+					onAccentChanged = ::applyRefreshColors,
 					actions = actions,
 				)
 			}
@@ -269,6 +270,11 @@ class DetailsExpressiveActivity :
 		swipeRefresh.setOnRefreshListener { viewModel.reload() }
 		viewModel.isLoading.observe(this) { swipeRefresh.isRefreshing = it }
 		updateSwipeRefreshEnabled()
+	}
+
+	/** The loading indicator takes the accent of the cover. */
+	private fun applyRefreshColors(accent: Int) {
+		viewBinding.swipeRefreshLayout.setIndicatorColor(accent)
 	}
 
 	private fun updateSwipeRefreshEnabled() {

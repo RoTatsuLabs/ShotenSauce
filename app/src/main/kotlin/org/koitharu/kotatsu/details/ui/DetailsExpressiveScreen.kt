@@ -29,6 +29,7 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -99,6 +100,7 @@ fun DetailsExpressiveScreen(
 	topInset: Dp,
 	bottomContentPadding: Dp,
 	onScroll: (Int) -> Unit,
+	onAccentChanged: (Int) -> Unit,
 	actions: DetailsExpressiveActions,
 ) {
 	val manga = details?.toManga()
@@ -122,6 +124,8 @@ fun DetailsExpressiveScreen(
 		enabled = coverColorsEnabled,
 	)
 	val accentColor = coverAccent ?: scheme.primary
+	// The pull-to-refresh spinner lives outside this screen but should wear the same colour
+	LaunchedEffect(accentColor) { onAccentChanged(accentColor.toArgb()) }
 	val scrollState = rememberScrollState()
 	val centered = style != DetailsUiMode.COMPACT
 
