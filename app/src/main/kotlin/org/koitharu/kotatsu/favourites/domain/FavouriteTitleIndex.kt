@@ -2,12 +2,13 @@ package org.koitharu.kotatsu.favourites.domain
 
 import dagger.Reusable
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import java.text.Normalizer
 import java.util.Locale
 import javax.inject.Inject
 
 /**
  * Finds out whether a title from one source is already favourited from another. Titles are compared
- * ignoring case and symbols, so "Basara", "BASARA" and "Basara!" are one title; alternative names count too.
+ * ignoring case, accents and symbols, so "Basara", "BASARA" and "Basara!" are one title; alternative names count too.
  */
 @Reusable
 class FavouriteTitleIndex @Inject constructor(
@@ -50,6 +51,9 @@ class FavouriteTitleIndex @Inject constructor(
 		val EMPTY = Snapshot(emptyMap())
 
 		internal fun normalize(title: String): String? =
-			title.lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }.takeIf { it.isNotEmpty() }
+			// Latin accents go (é = e); kana and hangul stay composed so が is still not か
+			Normalizer.normalize(Normalizer.normalize(title.lowercase(Locale.ROOT), Normalizer.Form.NFD).filterNot { it in '\u0300'..'\u036F' }, Normalizer.Form.NFC)
+				.filter { it.isLetterOrDigit() }
+				.takeIf { it.isNotEmpty() }
 	}
 }

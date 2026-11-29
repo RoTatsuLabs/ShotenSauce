@@ -104,8 +104,19 @@ open class RemoteListViewModel @Inject constructor(
 	private var randomJob: Job? = null
 
 	override val content = combine(
-		combine(mangaList, observeHiddenIds()) { list, hidden ->
-			list?.skipNsfwIfNeeded()?.let { if (hidden.isEmpty()) it else it.filterNot { m -> m.id in hidden } }
+		combine(mangaList, observeHiddenIds(), observeHideDuplicates()) { list, hidden, hideDuplicates ->
+			val visible = list?.skipNsfwIfNeeded()?.let { if (hidden.isEmpty()) it else it.filterNot { m -> m.id in hidden } }
+			if (hideDuplicates && !visible.isNullOrEmpty()) {
+				val duplicates = mangaListMapper.findDuplicateIds(visible)
+				if (duplicates.isEmpty()) {
+					visible
+				} else {
+					hiddenAny = true
+					visible.filterNot { m -> m.id in duplicates }
+				}
+			} else {
+				visible
+			}
 		},
 		observeListModeWithTriggers(),
 		listError,
@@ -241,6 +252,11 @@ open class RemoteListViewModel @Inject constructor(
 
 	/** Whether favourited titles may be hidden here; the local library must always show them. */
 	protected open fun canHideFavourites(): Boolean = true
+
+	private fun observeHideDuplicates(): Flow<Boolean> {
+		if (!canHideFavourites()) return flowOf(false)
+		return settings.observeAsFlow(AppSettings.KEY_HIDE_DUPLICATES_IN_BROWSE) { isHideDuplicatesInBrowse }
+	}
 
 	private fun observeHiddenIds(): Flow<Set<Long>> {
 		if (!canHideFavourites()) return flowOf(emptySet())
