@@ -184,6 +184,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isNavLabelsVisible: Boolean
 		get() = prefs.getBoolean(KEY_NAV_LABELS, true)
 
+	val isTabSwipeEnabled: Boolean
+		get() = prefs.getBoolean(KEY_TAB_SWIPE, true)
+
 	val isNavBarPinned: Boolean
 		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
 
@@ -1473,6 +1476,11 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_HIDE_FAVOURITES_IN_BROWSE, false)
 		set(value) = prefs.edit { putBoolean(KEY_HIDE_FAVOURITES_IN_BROWSE, value) }
 
+	/** Hides titles that are already favourited from another source in source browse lists. */
+	var isHideDuplicatesInBrowse: Boolean
+		get() = prefs.getBoolean(KEY_HIDE_DUPLICATES_IN_BROWSE, false)
+		set(value) = prefs.edit { putBoolean(KEY_HIDE_DUPLICATES_IN_BROWSE, value) }
+
 	val isBackupTelegramEnabled: Boolean
 		get() = prefs.getBoolean(KEY_BACKUP_TELEGRAM_ENABLED, false)
 
@@ -1777,6 +1785,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_PINNED = "nav_pinned"
+		const val KEY_TAB_SWIPE = "tab_swipe"
 		const val KEY_NAV_LEGACY = "nav_legacy"
 		const val KEY_BAR_BLUR = "bar_blur"
 		const val KEY_BLUR_SENSITIVE_COVERS = "blur_sensitive_covers"
@@ -1967,6 +1976,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_BACKUP_PERIODICAL_COUNT = "backup_periodic_count"
 		const val KEY_BACKUP_SECTIONS = "backup_sections"
 		const val KEY_HIDE_FAVOURITES_IN_BROWSE = "hide_favourites_in_browse"
+		const val KEY_HIDE_DUPLICATES_IN_BROWSE = "hide_duplicates_in_browse"
 		const val KEY_AUTO_TRACK_FAVOURITES = "auto_track_favourites"
 		const val KEY_SMART_CATEGORIES = "smart_categories"
 		fun smartCategoryKey(status: ScrobblingStatus) = "smart_category_" + status.name.lowercase()

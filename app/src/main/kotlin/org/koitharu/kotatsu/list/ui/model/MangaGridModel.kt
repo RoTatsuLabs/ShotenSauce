@@ -21,6 +21,8 @@ data class MangaGridModel(
 	/** Name of the source this title is already favourited from, when that is not this one. */
 	val favouriteElsewhere: String? = null,
 	val favouriteElsewhereSource: MangaSource? = null,
+	/** The favourite the chip leads to. */
+	val favouriteElsewhereId: Long? = null,
 ) : MangaListModel() {
 
 	override fun getChangePayload(previousState: ListModel): Any? = when {
@@ -34,7 +36,8 @@ data class MangaGridModel(
 			previousState.isGridSpacingIncreased != isGridSpacingIncreased ||
 			previousState.isPinned != isPinned ||
 			previousState.favouriteElsewhere != favouriteElsewhere ||
-			previousState.favouriteElsewhereSource != favouriteElsewhereSource -> PAYLOAD_ANYTHING_CHANGED
+			previousState.favouriteElsewhereSource != favouriteElsewhereSource ||
+			previousState.favouriteElsewhereId != favouriteElsewhereId -> PAYLOAD_ANYTHING_CHANGED
 
 		else -> super.getChangePayload(previousState)
 	}
