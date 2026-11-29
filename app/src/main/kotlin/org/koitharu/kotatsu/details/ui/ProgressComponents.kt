@@ -34,7 +34,14 @@ import org.koitharu.kotatsu.details.ui.model.HistoryInfo
 import org.koitharu.kotatsu.list.domain.ReadingProgress
 
 @Composable
-internal fun ProgressBentoCard(historyInfo: HistoryInfo, isLoading: Boolean, accent: Color, modifier: Modifier = Modifier) {
+internal fun ProgressBentoCard(
+	historyInfo: HistoryInfo,
+	isLoading: Boolean,
+	accent: Color,
+	typeLabel: String?,
+	updated: String?,
+	modifier: Modifier = Modifier,
+) {
 	val ctx = LocalContext.current
 	val res = ctx.resources
 	val chaptersText = when {
@@ -58,60 +65,80 @@ internal fun ProgressBentoCard(historyInfo: HistoryInfo, isLoading: Boolean, acc
 		color = MaterialTheme.colorScheme.surfaceContainerHigh,
 		modifier = modifier,
 	) {
-		// The bar sits at the bottom, so a taller neighbouring tile does not leave a gap under it
-		Column(
-			modifier = Modifier.fillMaxHeight().padding(horizontal = 16.dp, vertical = 14.dp),
-			verticalArrangement = Arrangement.SpaceBetween,
-		) {
-			Column {
-				Row(verticalAlignment = Alignment.CenterVertically) {
-					Icon(
-						painter = painterResource(R.drawable.ic_read),
-						contentDescription = null,
-						tint = accent,
-						modifier = Modifier.size(18.dp),
-					)
+		Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				Icon(
+					painter = painterResource(R.drawable.ic_read),
+					contentDescription = null,
+					tint = accent,
+					modifier = Modifier.size(18.dp),
+				)
+				Spacer(Modifier.width(8.dp))
+				Text(
+					text = chaptersText,
+					style = MaterialTheme.typography.labelMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+					maxLines = 2,
+					modifier = Modifier.weight(1f),
+				)
+				if (typeLabel != null) {
 					Spacer(Modifier.width(8.dp))
-					Text(
-						text = chaptersText,
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-						maxLines = 3,
-					)
-				}
-				if (showProgress) {
-					Spacer(Modifier.height(6.dp))
-					Text(
-						text = stringResource(R.string.percent_string_pattern, displayPercent.toString()),
-						style = MaterialTheme.typography.headlineLarge,
-						fontWeight = FontWeight.Light,
-						color = accent,
-					)
+					Pill(text = typeLabel, accent = accent, highlighted = true)
 				}
 			}
-			Column {
-				if (showProgress) {
-					Spacer(Modifier.height(10.dp))
-					val animatedProgress by animateFloatAsState(
-						targetValue = percent,
-						animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
-						label = "readingProgress",
-					)
-					LinearWavyProgressIndicator(
-						progress = { animatedProgress.coerceIn(0f, 1f) },
-						color = accent,
-						trackColor = accent.copy(alpha = 0.22f),
-						modifier = Modifier.fillMaxWidth(),
-					)
+			if (showProgress || updated != null) {
+				Spacer(Modifier.height(6.dp))
+				Row(verticalAlignment = Alignment.Bottom) {
+					if (showProgress) {
+						Text(
+							text = stringResource(R.string.percent_string_pattern, displayPercent.toString()),
+							style = MaterialTheme.typography.displayMedium,
+							fontWeight = FontWeight.Light,
+							color = accent,
+						)
+					}
+					Spacer(Modifier.weight(1f))
+					if (updated != null) {
+						Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
+							Text(
+								text = stringResource(R.string.updated),
+								style = MaterialTheme.typography.labelMedium,
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								maxLines = 1,
+							)
+							Text(
+								text = updated,
+								style = MaterialTheme.typography.titleSmall,
+								fontWeight = FontWeight.SemiBold,
+								color = MaterialTheme.colorScheme.onSurface,
+								textAlign = TextAlign.End,
+								maxLines = 2,
+							)
+						}
+					}
 				}
-				if (timeText != null) {
-					Spacer(Modifier.height(8.dp))
-					Text(
-						text = timeText,
-						style = MaterialTheme.typography.labelMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-					)
-				}
+			}
+			if (showProgress) {
+				Spacer(Modifier.height(10.dp))
+				val animatedProgress by animateFloatAsState(
+					targetValue = percent,
+					animationSpec = MaterialTheme.motionScheme.slowSpatialSpec(),
+					label = "readingProgress",
+				)
+				LinearWavyProgressIndicator(
+					progress = { animatedProgress.coerceIn(0f, 1f) },
+					color = accent,
+					trackColor = accent.copy(alpha = 0.22f),
+					modifier = Modifier.fillMaxWidth(),
+				)
+			}
+			if (timeText != null) {
+				Spacer(Modifier.height(8.dp))
+				Text(
+					text = timeText,
+					style = MaterialTheme.typography.labelMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
+				)
 			}
 		}
 	}
