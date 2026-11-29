@@ -112,6 +112,7 @@ import org.koitharu.kotatsu.stats.ui.StatsActivity
 import org.koitharu.kotatsu.stats.ui.sheet.MangaStatsSheet
 import org.koitharu.kotatsu.details.notes.MangaNotesActivity
 import org.koitharu.kotatsu.suggestions.ui.SuggestionsActivity
+import org.koitharu.kotatsu.tracker.ui.calendar.ReleaseCalendarActivity
 import org.koitharu.kotatsu.tracker.ui.debug.TrackerDebugActivity
 import org.koitharu.kotatsu.tracker.ui.updates.UpdatesActivity
 import java.io.File
@@ -314,6 +315,10 @@ class AppRouter private constructor(
 
     fun openMangaUpdates() {
         startActivity(mangaUpdatesIntent(contextOrNull() ?: return))
+    }
+
+    fun openReleaseCalendar() {
+        startActivity(Intent(contextOrNull() ?: return, ReleaseCalendarActivity::class.java))
     }
 
     fun openTrackerDebug() {

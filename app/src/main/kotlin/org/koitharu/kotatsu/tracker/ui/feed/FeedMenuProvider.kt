@@ -58,6 +58,11 @@ class FeedMenuProvider(
 			true
 		}
 
+		R.id.action_release_calendar -> {
+			router.openReleaseCalendar()
+			true
+		}
+
 		R.id.action_tracker_debug -> {
 			router.openTrackerDebug()
 			true
