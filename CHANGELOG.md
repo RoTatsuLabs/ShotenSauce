@@ -7,6 +7,7 @@
 - Tracker search tries look-alike spellings when a title finds nothing: curly quotes, backticks and fancy dashes become plain ones, then apostrophes are dropped, then every symbol becomes a space
 
 ### Fixed
+- Title details: the pull-to-refresh indicator follows the cover colour and slides back out of sight when you drag back up before letting go
 - Swiping between tabs plays the same change as tapping the navigation bar, following your finger, stops the list under it from scrolling at the same time, and leaves swipes on the floating navigation bar alone
 - Check for updates reads the version from the release tag, so a release named "ShotenSauce 1.2.0" is no longer treated as older than 1.1.5
 
