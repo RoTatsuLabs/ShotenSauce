@@ -100,7 +100,7 @@ fun DetailsExpressiveScreen(
 	topInset: Dp,
 	bottomContentPadding: Dp,
 	onScroll: (Int) -> Unit,
-	onAccentChanged: (Int) -> Unit,
+	onAccentChanged: (accent: Int, container: Int) -> Unit,
 	actions: DetailsExpressiveActions,
 ) {
 	val manga = details?.toManga()
@@ -125,7 +125,9 @@ fun DetailsExpressiveScreen(
 	)
 	val accentColor = coverAccent ?: scheme.primary
 	// The pull-to-refresh spinner lives outside this screen but should wear the same colour
-	LaunchedEffect(accentColor) { onAccentChanged(accentColor.toArgb()) }
+	LaunchedEffect(accentColor, scheme.surfaceContainerHigh) {
+		onAccentChanged(accentColor.toArgb(), scheme.surfaceContainerHigh.toArgb())
+	}
 	val scrollState = rememberScrollState()
 	val centered = style != DetailsUiMode.COMPACT
 

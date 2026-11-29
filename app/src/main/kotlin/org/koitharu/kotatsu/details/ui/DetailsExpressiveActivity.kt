@@ -273,8 +273,10 @@ class DetailsExpressiveActivity :
 	}
 
 	/** The loading indicator takes the accent of the cover. */
-	private fun applyRefreshColors(accent: Int) {
+	private fun applyRefreshColors(accent: Int, container: Int) {
 		viewBinding.swipeRefreshLayout.setIndicatorColor(accent)
+		// A touch of the accent over the card colour, so the disc belongs to the page instead of the theme's default
+		viewBinding.swipeRefreshLayout.setIndicatorContainerColor(ColorUtils.blendARGB(container, accent, 0.18f))
 	}
 
 	private fun updateSwipeRefreshEnabled() {

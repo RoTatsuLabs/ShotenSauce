@@ -121,10 +121,10 @@
     <string name="release_calendar_empty">No chapters from your favourites came out this day</string>
     <string name="source_fallback">Fall back to another source</string>
     <string name="source_fallback_summary">When a chapter will not load, read it from another source that has the same title in your favourites</string>
-    <string name="release_schedule_weekly">Usually updates on %1$s</string>
+    <string name="release_schedule_weekly">Usually %1$s</string>
     <plurals name="release_schedule_every">
-        <item quantity="one">Updates about every day</item>
-        <item quantity="other">Updates about every %1$d days</item>
+        <item quantity="one">Every day</item>
+        <item quantity="other">Every ~%1$d days</item>
     </plurals>
     <string name="newest">Newest</string>
     <string name="by_rating">Rating</string>

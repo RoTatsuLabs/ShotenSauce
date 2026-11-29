@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
@@ -142,21 +143,29 @@ internal fun ProgressBentoCard(
 					modifier = Modifier.fillMaxWidth(),
 				)
 			}
-			if (schedule != null) {
-				Spacer(Modifier.height(8.dp))
-				Text(
-					text = schedule,
-					style = MaterialTheme.typography.labelMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
-			}
-			if (timeText != null) {
-				Spacer(Modifier.height(8.dp))
-				Text(
-					text = timeText,
-					style = MaterialTheme.typography.labelMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+			if (timeText != null || schedule != null) {
+				Spacer(Modifier.height(10.dp))
+				Row(verticalAlignment = Alignment.CenterVertically) {
+					if (timeText != null) {
+						Text(
+							text = timeText,
+							style = MaterialTheme.typography.labelMedium,
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							maxLines = 1,
+						)
+					}
+					Spacer(Modifier.weight(1f))
+					if (schedule != null) {
+						Spacer(Modifier.width(12.dp))
+						Text(
+							text = schedule,
+							style = MaterialTheme.typography.labelMedium,
+							color = accent,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+						)
+					}
+				}
 			}
 		}
 	}
