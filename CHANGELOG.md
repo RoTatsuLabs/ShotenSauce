@@ -6,6 +6,7 @@
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
 
 ### Improved
+- About has a "Pre-release versions" switch so the update check can also offer beta builds
 - Linking a tracker by hand puts the entry that clearly matches the title first in the results
 - Title details: tapping the "Updated" part of the progress card lists the newest chapters with their dates
 - Swiping between tabs gives a small tick once the swipe is long enough to change the tab, and has its own switch in appearance settings

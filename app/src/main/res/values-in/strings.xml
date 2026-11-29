@@ -189,6 +189,8 @@
     <string name="enter_password">Masukkan kata sandi</string>
     <string name="about">Tentang</string>
     <string name="check_for_updates">Periksa pembaruan</string>
+    <string name="update_prereleases">Versi pra-rilis</string>
+    <string name="update_prereleases_summary">Tawarkan juga versi beta dan pra-rilis lain saat memeriksa pembaruan</string>
     <string name="app_version">Versi %s</string>
     <string name="internal_storage">Penyimpanan internal</string>
     <string name="external_storage">Penyimpanan eksternal</string>

@@ -12,6 +12,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.network.BaseHttpClient
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.asArrayList
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.util.await
@@ -28,6 +29,7 @@ private const val CONTENT_TYPE_APK = "application/vnd.android.package-archive"
 class AppUpdateRepository @Inject constructor(
 	@BaseHttpClient private val okHttp: OkHttpClient,
 	@ApplicationContext context: Context,
+	private val settings: AppSettings,
 ) {
 
 	private val availableUpdate = MutableStateFlow<AppVersion?>(null)
@@ -74,7 +76,7 @@ class AppUpdateRepository @Inject constructor(
 			val currentVersion = VersionId(currentVersionName)
 			val available = getAvailableVersions().asArrayList()
 			available.sortBy { it.versionId }
-			if (currentVersion.isStable) {
+			if (currentVersion.isStable && !settings.isUpdatePrereleases) {
 				available.retainAll { it.versionId.isStable }
 			}
 			available.maxByOrNull { it.versionId }
