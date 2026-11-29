@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,12 +73,22 @@ internal fun InfoBento(
 	if (showRecent && details != null) {
 		RecentChaptersDialog(details = details, onDismiss = { showRecent = false })
 	}
+	val schedule = remember(details) { details?.let { ReleaseSchedule.detect(it.allChapters.map { c -> c.uploadDate }) } }
+	val scheduleText = when (schedule) {
+		is ReleaseSchedule.Weekly -> stringResource(
+			R.string.release_schedule_weekly,
+			schedule.day.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
+		)
+		is ReleaseSchedule.Every -> pluralStringResource(R.plurals.release_schedule_every, schedule.days, schedule.days)
+		null -> null
+	}
 	ProgressBentoCard(
 		historyInfo = historyInfo,
 		isLoading = isLoading,
 		accent = accent,
 		typeLabel = typeLabel,
 		updated = updated,
+		schedule = scheduleText,
 		onUpdatedClick = if (updated != null) ({ showRecent = true }) else null,
 		modifier = modifier
 			.fillMaxWidth()
