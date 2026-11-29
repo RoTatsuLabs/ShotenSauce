@@ -6,6 +6,7 @@
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
 
 ### Improved
+- Title details: the progress card says when a title usually updates (a weekday or every few days), worked out from its latest chapter dates
 - About has a "Pre-release versions" switch so the update check can also offer beta builds
 - Linking a tracker by hand puts the entry that clearly matches the title first in the results
 - Title details: tapping the "Updated" part of the progress card lists the newest chapters with their dates

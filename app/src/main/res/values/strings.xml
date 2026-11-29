@@ -117,6 +117,11 @@
     <string name="sort_section_source">Server-side</string>
     <string name="updated">Updated</string>
     <string name="recent_chapters">Recent chapters</string>
+    <string name="release_schedule_weekly">Usually updates on %1$s</string>
+    <plurals name="release_schedule_every">
+        <item quantity="one">Updates about every day</item>
+        <item quantity="other">Updates about every %1$d days</item>
+    </plurals>
     <string name="newest">Newest</string>
     <string name="by_rating">Rating</string>
     <string name="sort_order">Sorting order</string>

@@ -36,6 +36,10 @@
     <string name="popular">Populer</string>
     <string name="updated">Diperbarui</string>
     <string name="recent_chapters">Chapter terbaru</string>
+    <string name="release_schedule_weekly">Biasanya update hari %1$s</string>
+    <plurals name="release_schedule_every">
+        <item quantity="other">Update sekitar tiap %1$d hari</item>
+    </plurals>
     <string name="newest">Terbaru</string>
     <string name="by_rating">Nilai</string>
     <string name="sort_order">Urutkan</string>

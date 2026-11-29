@@ -42,6 +42,7 @@ internal fun ProgressBentoCard(
 	accent: Color,
 	typeLabel: String?,
 	updated: String?,
+	schedule: String? = null,
 	modifier: Modifier = Modifier,
 	/** Taps on the "Updated" column; null leaves it plain text. */
 	onUpdatedClick: (() -> Unit)? = null,
@@ -139,6 +140,14 @@ internal fun ProgressBentoCard(
 					color = accent,
 					trackColor = accent.copy(alpha = 0.22f),
 					modifier = Modifier.fillMaxWidth(),
+				)
+			}
+			if (schedule != null) {
+				Spacer(Modifier.height(8.dp))
+				Text(
+					text = schedule,
+					style = MaterialTheme.typography.labelMedium,
+					color = MaterialTheme.colorScheme.onSurfaceVariant,
 				)
 			}
 			if (timeText != null) {
