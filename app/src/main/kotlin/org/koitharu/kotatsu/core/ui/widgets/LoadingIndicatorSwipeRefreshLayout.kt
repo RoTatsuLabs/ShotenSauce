@@ -87,6 +87,11 @@ class LoadingIndicatorSwipeRefreshLayout @JvmOverloads constructor(
 		indicator.setIndicatorColor(color)
 	}
 
+	/** The disc behind the indicator, so it can sit on the same surface as the content below it. */
+	fun setIndicatorContainerColor(@ColorInt color: Int) {
+		indicator.setContainerColor(color)
+	}
+
 	override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
 		super.onMeasure(widthMeasureSpec, heightMeasureSpec)
 		measureChild(indicator, widthMeasureSpec, heightMeasureSpec)
