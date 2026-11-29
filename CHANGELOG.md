@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Improved
+- Title details: reading progress, the type and the last update share one card, with the type as a chip and the update beside the percentage
 - Tracker search tries look-alike spellings when a title finds nothing: curly quotes, backticks and fancy dashes become plain ones, then apostrophes are dropped, then every symbol becomes a space
 
 ### Fixed
