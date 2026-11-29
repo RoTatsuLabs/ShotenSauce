@@ -11,6 +11,13 @@
 		app:showAsAction="never" />
 
 	<item
+		android:id="@+id/action_release_calendar"
+		android:icon="@drawable/ic_history"
+		android:orderInCategory="55"
+		android:title="@string/release_calendar"
+		app:showAsAction="never" />
+
+	<item
 		android:id="@+id/action_tracker_debug"
 		android:icon="@drawable/ic_script"
 		android:orderInCategory="60"

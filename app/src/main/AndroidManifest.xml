@@ -917,6 +917,9 @@
 			android:name="org.koitharu.kotatsu.settings.about.AppUpdateActivity"
 			android:label="@string/app_update_available" />
 		<activity
+			android:name="org.koitharu.kotatsu.tracker.ui.calendar.ReleaseCalendarActivity"
+			android:label="@string/release_calendar" />
+		<activity
 			android:name="org.koitharu.kotatsu.tracker.ui.debug.TrackerDebugActivity"
 			android:label="@string/tracker_debug_info" />
 		<activity

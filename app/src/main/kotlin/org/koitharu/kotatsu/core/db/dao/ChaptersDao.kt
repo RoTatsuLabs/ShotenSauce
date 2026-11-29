@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import org.koitharu.kotatsu.core.db.entity.ChapterEntity
+import org.koitharu.kotatsu.tracker.ui.calendar.CalendarChapterRow
 
 @Dao
 abstract class ChaptersDao {
@@ -16,6 +17,16 @@ abstract class ChaptersDao {
 	// The table caches every opened manga; only history and favourites are worth a backup
 	@Query("SELECT DISTINCT manga_id FROM chapters WHERE manga_id IN (SELECT manga_id FROM history WHERE deleted_at = 0 UNION SELECT manga_id FROM favourites WHERE deleted_at = 0)")
 	abstract suspend fun findLibraryMangaIds(): List<Long>
+
+	/** Chapters of favourites uploaded in [from, to), newest first, for the release calendar. */
+	@Query(
+		"SELECT c.chapter_id AS chapter_id, c.manga_id AS manga_id, c.name AS chapter_title, c.number AS number, " +
+			"c.volume AS volume, c.upload_date AS upload_date, m.title AS manga_title, m.cover_url AS cover_url, " +
+			"m.source AS source FROM chapters c INNER JOIN manga m ON m.manga_id = c.manga_id " +
+			"WHERE c.manga_id IN (SELECT manga_id FROM favourites WHERE deleted_at = 0) " +
+			"AND c.upload_date >= :from AND c.upload_date < :to ORDER BY c.upload_date DESC",
+	)
+	abstract suspend fun findUploadedBetween(from: Long, to: Long): List<CalendarChapterRow>
 
 	@Query("SELECT COUNT(*) FROM chapters WHERE manga_id = :mangaId")
 	abstract suspend fun count(mangaId: Long): Int
