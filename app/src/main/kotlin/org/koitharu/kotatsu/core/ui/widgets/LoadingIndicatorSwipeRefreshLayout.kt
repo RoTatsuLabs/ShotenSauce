@@ -47,6 +47,16 @@ class LoadingIndicatorSwipeRefreshLayout @JvmOverloads constructor(
 		}
 	}
 
+	// The resting offsets of a custom spinner position (see setProgressViewOffset), or null for the default one.
+	private var customStart: Int? = null
+	private var customEnd: Int? = null
+
+	override fun setProgressViewOffset(scale: Boolean, start: Int, end: Int) {
+		super.setProgressViewOffset(scale, start, end)
+		customStart = start
+		customEnd = end
+	}
+
 	private val nativeCircle: ImageView?
 		get() {
 			for (i in 0 until childCount) {
@@ -154,6 +164,22 @@ class LoadingIndicatorSwipeRefreshLayout @JvmOverloads constructor(
 			return
 		}
 
+		val start = customStart
+		val end = customEnd
+		if (start != null && end != null && end > start) {
+			// With a custom start the circle never leaves the screen, so the indicator slides in from above
+			// by itself: it follows the pull back out of sight instead of stopping at the start offset.
+			val progress = ((circle.y - start) / (end - start)).coerceIn(0f, 1f)
+			if (!isRefreshing && progress <= 0.01f) {
+				indicator.alpha = 0f
+				return
+			}
+			val restY = end + (circle.height - indicator.height) / 2f
+			val hiddenY = -indicator.height.toFloat()
+			indicator.alpha = if (isRefreshing) 1f else (progress * 4f).coerceAtMost(1f)
+			indicator.translationY = hiddenY + (restY - hiddenY) * progress
+			return
+		}
 		val shouldShow = isRefreshing || circle.isVisible
 		// Use alpha (not visibility) — safe to call inside dispatchDraw().
 		indicator.alpha = if (shouldShow) 1f else 0f
