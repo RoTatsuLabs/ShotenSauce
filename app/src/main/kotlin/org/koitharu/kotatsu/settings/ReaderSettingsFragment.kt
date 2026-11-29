@@ -119,6 +119,7 @@ private fun ReaderScreen(
 	}
 
 	var readerMode by rememberStringPref(AppSettings.KEY_READER_MODE, ReaderMode.STANDARD.name)
+	var sourceFallback by rememberBooleanPref(AppSettings.KEY_SOURCE_FALLBACK, true)
 	var readerModeDetect by rememberBooleanPref(AppSettings.KEY_READER_MODE_DETECT, true)
 	var zoomMode by rememberStringPref(AppSettings.KEY_ZOOM_MODE, ZoomMode.FIT_CENTER.name)
 	var readerZoomButtons by rememberBooleanPref(AppSettings.KEY_READER_ZOOM_BUTTONS, false)
@@ -185,6 +186,16 @@ private fun ReaderScreen(
 
 						shape = pos.shape,
 						enabled = !isWebtoonMode,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.source_fallback),
+						subtitle = stringResource(R.string.source_fallback_summary),
+						checked = sourceFallback,
+						onCheckedChange = { sourceFallback = it },
+						icon = R.drawable.ic_swap,
+						shape = pos.shape,
 					)
 				}
 				item { pos ->

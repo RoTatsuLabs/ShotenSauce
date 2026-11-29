@@ -4,6 +4,7 @@
 
 ### New
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
+- A chapter that will not load is read from another source with the same favourited title and chapter number; the switch is in reader settings
 
 ### Improved
 - Title details: the progress card says when a title usually updates (a weekday or every few days), worked out from its latest chapter dates

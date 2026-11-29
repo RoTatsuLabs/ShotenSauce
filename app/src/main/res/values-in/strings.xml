@@ -36,6 +36,8 @@
     <string name="popular">Populer</string>
     <string name="updated">Diperbarui</string>
     <string name="recent_chapters">Chapter terbaru</string>
+    <string name="source_fallback">Cadangan sumber lain</string>
+    <string name="source_fallback_summary">Jika chapter gagal dimuat, baca dari sumber lain yang punya judul sama di favorit</string>
     <string name="release_schedule_weekly">Biasanya update hari %1$s</string>
     <plurals name="release_schedule_every">
         <item quantity="other">Update sekitar tiap %1$d hari</item>
