@@ -186,10 +186,81 @@ class MainNavigationDelegate(
 		suppressTransition = !animated
 		try {
 			navBar.selectedItemId = target.itemId
+			// The change is done now, not on the next loop, so a following swipe starts from the new tab
+			if (!animated) runCatching { fragmentManager.executePendingTransactions() }
 		} finally {
 			suppressTransition = false
 		}
 		return true
+	}
+
+	/** Every tab page back in place after a swipe: only the shown one is visible and none is displaced. */
+	fun resetTabViews() {
+		val primary = primaryFragment
+		for (fragment in fragmentManager.fragments) {
+			if (getItemId(fragment) == 0) continue
+			val view = fragment.view ?: continue
+			view.animate().cancel()
+			view.translationX = 0f
+			view.alpha = 1f
+			view.scaleX = 1f
+			view.scaleY = 1f
+			if (fragment !== primary && fragment.isHidden) view.visibility = View.GONE
+		}
+	}
+
+	/** The neighbouring tab's page while a swipe shows it beside the current one. */
+	var previewView: View? = null
+		private set
+
+	/**
+	 * Shows the page of the tab [step] places away while a swipe is under way. Null when that
+	 * tab has not been opened yet, so there is nothing to show.
+	 */
+	fun previewAdjacent(step: Int): View? {
+		var view = previewView
+		if (view == null) {
+			val items = (0 until navBar.menu.size()).map { navBar.menu.getItem(it) }.filter { it.isVisible }
+			val index = items.indexOfFirst { it.itemId == navBar.selectedItemId }
+			val itemId = items.getOrNull(index + step)?.itemId ?: return null
+			val fragmentClass = tabFragmentClass(itemId) ?: return null
+			var fragment = fragmentManager.findFragmentByTag(fragmentClass.name)
+			if (fragment == null) {
+				// A tab nobody has opened yet is added hidden, like the others, so there is a page to slide in
+				if (fragmentManager.isStateSaved) return null
+				fragment = instantiateFragment(fragmentClass).apply {
+					arguments = buildBundle(1) {
+						putBoolean(AppRouter.KEY_IS_BOTTOMTAB, true)
+					}
+				}
+				fragmentManager.beginTransaction()
+					.setReorderingAllowed(true)
+					.add(R.id.container, fragment, fragmentClass.name)
+					.hide(fragment)
+					.setMaxLifecycle(fragment, Lifecycle.State.STARTED)
+					.commitNow()
+			}
+			if (!fragment.isAdded || !fragment.isHidden) return null
+			view = fragment.view ?: return null
+			// Like a tab that is being opened: it starts at the top
+			fragment.resetContentToTop()
+			view.visibility = View.VISIBLE
+			previewView = view
+		}
+		return view
+	}
+
+	/** Puts the previewed page away; [hide] when it stays unselected. */
+	fun clearPreview(hide: Boolean) {
+		previewView?.run {
+			animate().cancel()
+			translationX = 0f
+			alpha = 1f
+			scaleX = 1f
+			scaleY = 1f
+			if (hide) visibility = View.GONE
+		}
+		previewView = null
 	}
 
 	fun syncSelectedItem() {
@@ -233,18 +304,20 @@ class MainNavigationDelegate(
 		listeners.remove(listener)
 	}
 
+	private fun tabFragmentClass(@IdRes itemId: Int): Class<out Fragment>? = when (itemId) {
+		R.id.nav_history -> HistoryListFragment::class.java
+		R.id.nav_favorites -> FavouritesContainerFragment::class.java
+		R.id.nav_explore -> ExploreFragment::class.java
+		R.id.nav_feed -> FeedFragment::class.java
+		R.id.nav_local -> LocalListFragment::class.java
+		R.id.nav_suggestions -> SuggestionsFragment::class.java
+		R.id.nav_bookmarks -> AllBookmarksFragment::class.java
+		R.id.nav_updated -> UpdatesFragment::class.java
+		else -> null
+	}
+
 	private fun onNavigationItemSelected(@IdRes itemId: Int): Boolean {
-		val newFragment = when (itemId) {
-			R.id.nav_history -> HistoryListFragment::class.java
-			R.id.nav_favorites -> FavouritesContainerFragment::class.java
-			R.id.nav_explore -> ExploreFragment::class.java
-			R.id.nav_feed -> FeedFragment::class.java
-			R.id.nav_local -> LocalListFragment::class.java
-			R.id.nav_suggestions -> SuggestionsFragment::class.java
-			R.id.nav_bookmarks -> AllBookmarksFragment::class.java
-			R.id.nav_updated -> UpdatesFragment::class.java
-			else -> return false
-		}
+		val newFragment = tabFragmentClass(itemId) ?: return false
 		if (!setPrimaryFragment(newFragment, itemId)) {
 			// probably already selected
 			onNavigationItemReselected()
@@ -316,6 +389,8 @@ class MainNavigationDelegate(
 			// Reset it to the top so every tab always opens at the top. Done here, before the first
 			// frame is drawn (and while the fade-in is still near-transparent), so there's no visible jump.
 			shown.resetContentToTop()
+			// A swipe leaves the page it slid out displaced; it is hidden by now, so put it back
+			if (transition == TabTransition.NONE) current?.view?.translationX = 0f
 			onFragmentChanged(shown, fromUser = true, transition)
 		}
 		transaction.commit()
