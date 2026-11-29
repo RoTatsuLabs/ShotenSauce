@@ -339,6 +339,7 @@ class SettingsSearchHelper @Inject constructor(
 		section(R.string.about, AboutSettingsFragment::class.java) { sectionCrumbs ->
 			group(sectionCrumbs, "Updates") { crumbs ->
 				addItem("app_version", R.string.check_for_updates, breadcrumbs = crumbs, fragmentClass = AboutSettingsFragment::class.java)
+				addItem(AppSettings.KEY_UPDATE_PRERELEASES, R.string.update_prereleases, R.string.update_prereleases_summary, crumbs, AboutSettingsFragment::class.java)
 				addItem("changelog", R.string.changelog, R.string.changelog_summary, crumbs, AboutSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, "Links") { crumbs ->

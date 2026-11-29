@@ -252,6 +252,8 @@
     <string name="about">About</string>
     <string name="app_version">Version %s</string>
     <string name="check_for_updates">Check for updates</string>
+    <string name="update_prereleases">Pre-release versions</string>
+    <string name="update_prereleases_summary">Also offer beta and other pre-release versions when checking for updates</string>
     <string name="no_update_available">No updates available</string>
     <string name="right_to_left">Right-to-left</string>
     <string name="r_to_l">R-to-L</string>
