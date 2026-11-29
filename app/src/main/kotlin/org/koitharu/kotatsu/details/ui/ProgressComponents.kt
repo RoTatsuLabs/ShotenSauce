@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.ui
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -41,6 +43,8 @@ internal fun ProgressBentoCard(
 	typeLabel: String?,
 	updated: String?,
 	modifier: Modifier = Modifier,
+	/** Taps on the "Updated" column; null leaves it plain text. */
+	onUpdatedClick: (() -> Unit)? = null,
 ) {
 	val ctx = LocalContext.current
 	val res = ctx.resources
@@ -99,7 +103,12 @@ internal fun ProgressBentoCard(
 					}
 					Spacer(Modifier.weight(1f))
 					if (updated != null) {
-						Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(bottom = 6.dp)) {
+						Column(
+							horizontalAlignment = Alignment.End,
+							modifier = Modifier
+								.then(if (onUpdatedClick != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onUpdatedClick) else Modifier)
+								.padding(bottom = 6.dp),
+						) {
 							Text(
 								text = stringResource(R.string.updated),
 								style = MaterialTheme.typography.labelMedium,
