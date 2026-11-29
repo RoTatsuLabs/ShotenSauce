@@ -339,6 +339,7 @@ private fun AppearanceScreen(
 	var listCheckpoint by rememberBooleanPref(AppSettings.KEY_LIST_CHECKPOINT, true)
 	var hideFavourites by rememberBooleanPref(AppSettings.KEY_HIDE_FAVOURITES_IN_BROWSE, false)
 	var hideDuplicates by rememberBooleanPref(AppSettings.KEY_HIDE_DUPLICATES_IN_BROWSE, false)
+	var hideRead by rememberBooleanPref(AppSettings.KEY_HIDE_READ_IN_BROWSE, false)
 	var readingIndicator by rememberReadingIndicatorPref(AppSettings.KEY_PROGRESS_INDICATORS)
 	val badgeDefaults = remember { ctx.resources.getStringArray(R.array.values_list_badges_default).toSet() }
 	var mangaListBadges by rememberStringSetPref(AppSettings.KEY_MANGA_LIST_BADGES, badgeDefaults)
@@ -635,6 +636,16 @@ private fun AppearanceScreen(
 						checked = hideDuplicates,
 						onCheckedChange = { hideDuplicates = it },
 						icon = R.drawable.ic_duplicate,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.hide_read),
+						subtitle = stringResource(R.string.hide_read_summary),
+						checked = hideRead,
+						onCheckedChange = { hideRead = it },
+						icon = R.drawable.ic_read,
 						shape = pos.shape,
 					)
 				}

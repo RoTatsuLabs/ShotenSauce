@@ -50,6 +50,9 @@ class MangaDataRepository @Inject constructor(
 ) {
 
 	/** Ids of every favourited manga, re-emitted whenever favourites change. */
+	/** Ids of every manga that has been started, re-emitted as the history changes. */
+	fun observeStartedIds(): Flow<Set<Long>> = db.getHistoryDao().observeStartedIds().map { it.toSet() }
+
 	fun observeFavouriteIds(): Flow<Set<Long>> = db.getFavouritesDao().observeMangaIds().map { it.toSet() }
 
 	suspend fun saveReaderMode(manga: Manga, mode: ReaderMode) {

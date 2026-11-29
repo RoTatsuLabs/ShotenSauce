@@ -870,6 +870,8 @@
     <string name="hide_favourites_summary">Leave titles you already favourited out of source lists</string>
     <string name="hide_duplicates">Hide duplicates</string>
     <string name="hide_duplicates_summary">Leave titles already favourited from another source out of source lists</string>
+    <string name="hide_read">Hide read</string>
+    <string name="hide_read_summary">Leave titles you have already started reading out of source lists</string>
     <string name="backup_contents">Backup contents</string>
     <string name="backup_telegram">Telegram</string>
     <string name="backup_telegram_enable">Send backups to Telegram</string>

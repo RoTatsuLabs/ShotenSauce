@@ -45,6 +45,12 @@ class ListConfigViewModel @Inject constructor(
 			settings.isHideFavouritesInBrowse = value
 		}
 
+	var isHideRead: Boolean
+		get() = settings.isHideReadInBrowse
+		set(value) {
+			settings.isHideReadInBrowse = value
+		}
+
 	var isHideDuplicates: Boolean
 		get() = settings.isHideDuplicatesInBrowse
 		set(value) {

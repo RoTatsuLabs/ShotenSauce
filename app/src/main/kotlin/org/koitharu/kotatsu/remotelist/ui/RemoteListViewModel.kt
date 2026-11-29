@@ -260,10 +260,15 @@ open class RemoteListViewModel @Inject constructor(
 
 	private fun observeHiddenIds(): Flow<Set<Long>> {
 		if (!canHideFavourites()) return flowOf(emptySet())
-		return settings.observeAsFlow(AppSettings.KEY_HIDE_FAVOURITES_IN_BROWSE) { isHideFavouritesInBrowse }
+		val favourites = settings.observeAsFlow(AppSettings.KEY_HIDE_FAVOURITES_IN_BROWSE) { isHideFavouritesInBrowse }
 			.flatMapLatest { hide ->
 				if (hide) mangaDataRepository.observeFavouriteIds() else flowOf(emptySet())
 			}
+		val read = settings.observeAsFlow(AppSettings.KEY_HIDE_READ_IN_BROWSE) { isHideReadInBrowse }
+			.flatMapLatest { hide ->
+				if (hide) mangaDataRepository.observeStartedIds() else flowOf(emptySet())
+			}
+		return combine(favourites, read) { a, b -> a + b }
 			.onEach { hiddenAny = it.isNotEmpty() }
 	}
 
