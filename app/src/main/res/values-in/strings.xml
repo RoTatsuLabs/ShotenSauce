@@ -790,6 +790,8 @@
     <string name="hide_favourites_summary">Jangan tampilkan judul yang sudah kamu favoritkan di daftar sumber</string>
     <string name="hide_duplicates">Sembunyikan duplikat</string>
     <string name="hide_duplicates_summary">Jangan tampilkan judul yang sudah difavoritkan dari sumber lain di daftar sumber</string>
+    <string name="hide_read">Sembunyikan yang sudah dibaca</string>
+    <string name="hide_read_summary">Jangan tampilkan judul yang sudah mulai kamu baca di daftar sumber</string>
     <plurals name="auto_track_review_count">
         <item quantity="other">%d judul tidak punya kecocokan yang jelas. Ketuk untuk memilih sendiri.</item>
     </plurals>
