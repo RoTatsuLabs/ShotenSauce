@@ -210,6 +210,7 @@ fun DetailsExpressiveScreen(
 			if (scrobblings.isNotEmpty()) {
 				ScrobblingSection(
 					items = scrobblings,
+					manga = manga,
 					imageLoader = imageLoader,
 					accent = accentColor,
 					onCardClick = actions.onScrobblingCardClick,
