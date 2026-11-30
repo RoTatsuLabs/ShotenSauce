@@ -321,6 +321,7 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_EYE_REMINDER, R.string.eye_reminder, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, ctx.getString(R.string.tracking)) { crumbs ->
+				addItem(AppSettings.KEY_TRACKER_SYNC, R.string.sync_between_trackers, R.string.sync_between_trackers_summary, crumbs, ServicesSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SCROBBLING_PROGRESS_SYNC, R.string.sync_progress_from_tracking, R.string.sync_progress_from_tracking_summary, crumbs, ServicesSettingsFragment::class.java)
 				addItem("smart_reading_status", R.string.smart_reading_status, R.string.smart_reading_status_summary, crumbs + ctx.getString(R.string.tracking_options), SmartStatusSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SMART_COMPLETION, R.string.smart_status_complete, R.string.smart_status_complete_summary, crumbs + ctx.getString(R.string.smart_reading_status), SmartStatusSettingsFragment::class.java)

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- Sync between trackers, shown once you are signed in to two or more: drag them into a priority order, and chapters, rating and status from the highest one that has them are copied to the other trackers a title is linked to when you open it; chapters only move forward
 - Source lists have a "Hide read" switch next to "Hide duplicates" that leaves out titles you have already started reading
 - Release calendar, opened from the Feed menu: a week of new chapters from your favourites, by the day each went up
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
