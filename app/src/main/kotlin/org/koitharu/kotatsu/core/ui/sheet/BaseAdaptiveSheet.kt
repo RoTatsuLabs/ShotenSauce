@@ -18,6 +18,9 @@ import androidx.appcompat.app.AppCompatDialogFragment
 import androidx.appcompat.view.ActionMode
 import androidx.core.view.OnApplyWindowInsetsListener
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updateLayoutParams
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -40,6 +43,7 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 
 	private var waitingForDismissAllowingStateLoss = false
 	private var isFitToContentsDisabled = false
+	private var isStatusBarHidden = false
 
 	protected lateinit var exceptionResolver: ExceptionResolver
 		private set
@@ -67,6 +71,7 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 		super.onAttach(context)
 		val entryPoint = EntryPointAccessors.fromApplication<BaseActivityEntryPoint>(context)
 		exceptionResolver = entryPoint.exceptionResolverFactory.create(this)
+		isStatusBarHidden = entryPoint.settings.isStatusBarHidden
 	}
 
 	final override fun onCreateView(
@@ -102,6 +107,7 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 		val sheetView = dialog?.findViewById<View>(materialR.id.m3_side_sheet)
 			?: dialog?.findViewById<View>(materialR.id.design_bottom_sheet)
 		sheetView?.clipToOutline = true
+		dialog?.let(::hideStatusBarIfNeeded)
 	}
 
 	override fun onDestroyView() {
@@ -126,7 +132,22 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 		).also {
 			dialog.onBackPressedDispatcher.addCallback(it)
 		}
+		hideStatusBarIfNeeded(dialog)
 		return dialog
+	}
+
+	/**
+	 * The sheet lives in a window of its own, which shows the status bar unless told otherwise. With the
+	 * status bar hidden in the app, opening a sheet would bring it back for a moment, the host layout would
+	 * shift and the sheet would first appear at the top before sliding into place.
+	 */
+	private fun hideStatusBarIfNeeded(dialog: Dialog) {
+		if (!isStatusBarHidden) return
+		val window = dialog.window ?: return
+		WindowCompat.getInsetsController(window, window.decorView).apply {
+			hide(WindowInsetsCompat.Type.statusBars())
+			systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+		}
 	}
 
 	// Reads the colour the sheet is actually drawn with (its MaterialShapeDrawable fill / solid colour)
