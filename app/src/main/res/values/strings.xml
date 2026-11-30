@@ -406,6 +406,10 @@
     <string name="edit_category">Edit category</string>
     <string name="tracking">Tracking</string>
     <string name="tracking_options">Tracking options</string>
+    <string name="sync_between_trackers">Sync between trackers</string>
+    <string name="sync_between_trackers_summary">Copy chapters, rating and status from the highest priority tracker to the others a title is linked to</string>
+    <string name="tracker_priority">Tracker priority</string>
+    <string name="tracker_priority_message">Drag to reorder. The tracker on top wins when they disagree. Chapters only move forward.</string>
     <string name="tracking_options_summary">Auto-track, reading status and review</string>
     <string name="alternative_titles">Alternative titles</string>
     <string name="info_source">Source</string>

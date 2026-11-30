@@ -1194,6 +1194,13 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isRelatedMangaEnabled: Boolean
 		get() = prefs.getBoolean(KEY_RELATED_MANGA, true)
 
+	/** Copies chapters, rating and status between the trackers a title is linked to, by [trackerPriority]. */
+	val isTrackerSyncEnabled: Boolean
+		get() = prefs.getBoolean(KEY_TRACKER_SYNC, false)
+
+	val trackerPriority: List<org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService>
+		get() = org.koitharu.kotatsu.scrobbling.common.domain.TrackerPriority.parse(prefs.getString(KEY_TRACKER_PRIORITY, null))
+
 	val isScrobblingProgressSyncEnabled: Boolean
 		get() = prefs.getBoolean(KEY_SCROBBLING_PROGRESS_SYNC, true)
 
@@ -1792,6 +1799,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DISABLE_NSFW_LEGACY = "no_nsfw"
 		const val KEY_RELATED_MANGA = "related_manga"
 		const val KEY_SCROBBLING_PROGRESS_SYNC = "scrobbling_progress_sync"
+		const val KEY_TRACKER_SYNC = "tracker_sync"
+		const val KEY_TRACKER_PRIORITY = "tracker_priority"
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_PINNED = "nav_pinned"

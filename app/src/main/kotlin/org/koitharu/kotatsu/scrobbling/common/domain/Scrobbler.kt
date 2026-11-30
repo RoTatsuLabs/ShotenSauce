@@ -31,6 +31,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import java.util.EnumMap
+import kotlin.math.abs
 
 abstract class Scrobbler(
 	protected val db: MangaDatabase,
@@ -200,6 +201,32 @@ abstract class Scrobbler(
 			setStartDate = forceStartDate || isStartingToRead || (isFinishing && isNotStarted(entity.status)),
 			setFinishDate = isFinishing,
 		)
+	}
+
+	/**
+	 * Brings this tracker level with what a higher priority one says. Chapters only ever move forward,
+	 * a rating within the service's own rounding of the current one is left alone, and a null argument
+	 * leaves that field as it is.
+	 */
+	suspend fun adopt(
+		mangaId: Long,
+		chapter: Int?,
+		@FloatRange(from = 0.0, to = 1.0) rating: Float?,
+		status: ScrobblingStatus?,
+	) {
+		var entity = db.getScrobblingDao().find(scrobblerService.id, mangaId) ?: return
+		if (chapter != null && chapter > entity.chapter) {
+			repository.updateRate(entity.id, entity.mangaId, chapter)
+			entity = db.getScrobblingDao().find(scrobblerService.id, mangaId) ?: return
+		}
+		val scale = repository.scoreMax.takeIf { it > 0f } ?: ratingMax
+		val tolerance = if (scale > 1f) 0.5f / scale else 0.005f
+		val newRating = rating?.takeIf { abs(it - entity.rating) > tolerance }
+		val current = statuses.findKeyByValue(entity.status)
+		val newStatus = status?.takeIf { it != current && statuses.containsKey(it) }
+		if (newRating != null || newStatus != null) {
+			updateScrobblingInfo(mangaId, newRating ?: entity.rating, newStatus ?: current, entity.comment)
+		}
 	}
 
 	fun observeScrobblingInfo(mangaId: Long): Flow<ScrobblingInfo?> {

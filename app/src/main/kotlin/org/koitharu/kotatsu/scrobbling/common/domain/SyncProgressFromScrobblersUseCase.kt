@@ -22,6 +22,7 @@ class SyncProgressFromScrobblersUseCase @Inject constructor(
 	private val historyRepository: HistoryRepository,
 	private val settings: AppSettings,
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
+	private val syncBetweenTrackers: SyncBetweenTrackersUseCase,
 ) {
 
 	/**
@@ -51,6 +52,7 @@ class SyncProgressFromScrobblersUseCase @Inject constructor(
 		val remoteChapter = remotes
 			.filterNot { (scrobbler, entity) -> scrobbler.isNotStarted(entity.status) }
 			.maxOfOrNull { (_, entity) -> entity.chapter }
+		syncBetweenTrackers(remotes)
 		var pulled: Int? = null
 		if (remoteChapter != null) {
 			val targetIndex = findRemoteProgressIndex(chapters, remoteChapter)

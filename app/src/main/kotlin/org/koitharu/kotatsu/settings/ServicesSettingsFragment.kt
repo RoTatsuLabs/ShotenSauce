@@ -54,6 +54,8 @@ import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberIntPref
+import org.koitharu.kotatsu.settings.compose.rememberStringPref
+import org.koitharu.kotatsu.scrobbling.common.domain.TrackerPriority
 import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import javax.inject.Inject
 
@@ -78,8 +80,18 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 		setContent {
 			DropSauceTheme {
 				val summaries by scrobblerSummary.asStateFlow().collectAsState()
+				// Re-counted whenever the summaries change, which they do after signing in or out
+				val tracked = remember(summaries) { ScrobblerService.values().filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
 				ServicesScreen(
 					scrobblerSummaries = summaries,
+					tracked = tracked,
+					onOpenPriority = {
+						(activity as? SettingsActivity)?.openFragment(
+							TrackerPrioritySettingsFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
 					onOpenTracking = {
 						(activity as? SettingsActivity)?.openFragment(
 							TrackingSettingsFragment::class.java,
@@ -178,6 +190,8 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 @Composable
 private fun ServicesScreen(
 	scrobblerSummaries: Map<ScrobblerService, String?>,
+	tracked: Set<ScrobblerService>,
+	onOpenPriority: () -> Unit,
 	onOpenTracking: () -> Unit,
 	onOpenSuggestions: () -> Unit,
 	onOpenStatistics: () -> Unit,
@@ -189,6 +203,9 @@ private fun ServicesScreen(
 	var statsEnabled by rememberBooleanPref(AppSettings.KEY_STATS_ENABLED, true)
 	var readingTime by rememberBooleanPref(AppSettings.KEY_READING_TIME, true)
 	var syncProgress by rememberBooleanPref(AppSettings.KEY_SCROBBLING_PROGRESS_SYNC, true)
+	var syncTrackers by rememberBooleanPref(AppSettings.KEY_TRACKER_SYNC, false)
+	val priorityValue by rememberStringPref(AppSettings.KEY_TRACKER_PRIORITY, TrackerPriority.DEFAULT_STRING)
+	val priority = TrackerPriority.parse(priorityValue)
 
 	var eyeReminder by rememberBooleanPref(AppSettings.KEY_EYE_REMINDER, false)
 	var eyeReminderInterval by rememberIntPref(
@@ -311,6 +328,28 @@ private fun ServicesScreen(
 							icon = R.drawable.ic_sync_alt,
 							shape = pos.shape,
 						)
+					}
+					// Nothing to reconcile with fewer than two trackers signed in
+					if (tracked.size >= 2) item { pos ->
+						SwitchSettingsItem(
+							title = stringResource(R.string.sync_between_trackers),
+							subtitle = stringResource(R.string.sync_between_trackers_summary),
+							checked = syncTrackers,
+							onCheckedChange = { syncTrackers = it },
+							icon = R.drawable.ic_compare_arrows,
+							shape = pos.shape,
+						)
+					}
+					if (tracked.size >= 2 && syncTrackers) {
+						item { pos ->
+							ActionSettingsItem(
+								title = stringResource(R.string.tracker_priority),
+								subtitle = priority.filter { it in tracked }.joinToString(" > ") { resources.getString(it.titleResId) },
+								icon = R.drawable.ic_sync_alt,
+								shape = pos.shape,
+								onClick = onOpenPriority,
+							)
+						}
 					}
 					item { pos ->
 						NavigationSettingsItem(

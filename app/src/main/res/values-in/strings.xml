@@ -225,6 +225,10 @@
     <string name="canceled">Dibatalkan</string>
     <string name="tracking">Pelacakan</string>
     <string name="tracking_options">Opsi pelacakan</string>
+    <string name="sync_between_trackers">Sinkronisasi antar tracker</string>
+    <string name="sync_between_trackers_summary">Salin chapter, rating, dan status dari tracker berprioritas tertinggi ke tracker lain yang tertaut pada judul</string>
+    <string name="tracker_priority">Prioritas tracker</string>
+    <string name="tracker_priority_message">Seret untuk mengurutkan. Tracker paling atas menang jika data berbeda. Chapter hanya maju.</string>
     <string name="tracking_options_summary">Lacak otomatis, status baca, dan tinjauan</string>
     <string name="alternative_titles">Judul lain</string>
     <string name="info_source">Sumber</string>
