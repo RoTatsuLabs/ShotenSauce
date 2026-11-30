@@ -66,6 +66,7 @@ fun LibraryDuplicatesScreen(
 			Text(
 				text = stringResource(R.string.library_duplicates_none),
 				style = MaterialTheme.typography.titleMedium,
+				color = MaterialTheme.colorScheme.onSurface,
 				textAlign = TextAlign.Center,
 			)
 			Text(
