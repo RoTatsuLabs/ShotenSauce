@@ -13,11 +13,11 @@
 - Title details: the progress card shows when a title usually updates (a weekday or every few days, worked out from its latest chapter dates) on one line with the time left
 - About has a "Pre-release versions" switch so the update check can also offer beta builds
 - Linking a tracker by hand puts the entry that clearly matches the title first in the results
-- Title details: tapping the "Updated" part of the progress card lists the newest chapters with their dates
+- Title details: tapping the release schedule on the progress card lists the newest chapters with their dates
 - Swiping between tabs gives a small tick once the swipe is long enough to change the tab; it is off by default and has its own switch in appearance settings
 - Tapping the duplicate chip on a grid card opens the favourite it matches; titles with different accents (e.g. é and e) now count as the same
 - The duplicate chip on grid cards sits right above the title wherever the title is, so a long progress chip no longer pushes it down
-- Title details: reading progress, the type and the last update share one card, with the type as a chip and the update beside the percentage
+- Title details: reading progress and the type share one card, with the type as a chip beside the chapter
 - Tracker search tries look-alike spellings when a title finds nothing: curly quotes, backticks and fancy dashes become plain ones, then apostrophes are dropped, then every symbol becomes a space
 
 ### Fixed
