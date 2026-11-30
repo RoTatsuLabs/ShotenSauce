@@ -102,6 +102,7 @@ import eu.kanade.tachiyomi.util.system.toast
 import org.koitharu.kotatsu.core.util.ext.copyToClipboard
 import org.koitharu.kotatsu.details.data.MangaDetails
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
@@ -342,6 +343,7 @@ internal fun TagsSection(
 @Composable
 internal fun ScrobblingSection(
 	items: List<ScrobblingInfo>,
+	manga: Manga?,
 	imageLoader: ImageLoader,
 	accent: Color,
 	onCardClick: (Int) -> Unit,
@@ -373,7 +375,8 @@ internal fun ScrobblingSection(
 						contentScale = ContentScale.Crop,
 						modifier = Modifier
 							.size(80.dp, 116.dp)
-							.clip(RoundedCornerShape(14.dp)),
+							.clip(RoundedCornerShape(14.dp))
+							.coverBlur(manga),
 					)
 					Spacer(Modifier.width(16.dp))
 					Column(

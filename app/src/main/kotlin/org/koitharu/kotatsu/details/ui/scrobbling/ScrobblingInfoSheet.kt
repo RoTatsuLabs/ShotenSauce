@@ -60,6 +60,7 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 				if (info != null) {
 					ScrobblingInfoContent(
 						info = info,
+						manga = viewModel.getMangaOrNull(),
 						imageLoader = coil,
 						bottomInset = with(density) { bottomInset.intValue.toDp() },
 						// Status is whatever the tracker last reported, so a rating change has to

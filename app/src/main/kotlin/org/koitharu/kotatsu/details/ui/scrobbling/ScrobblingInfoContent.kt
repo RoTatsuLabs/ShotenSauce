@@ -44,6 +44,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardType
 import org.koitharu.kotatsu.core.ui.dialog.showTextInputDialog
+import org.koitharu.kotatsu.core.ui.image.coverBlur
+import org.koitharu.kotatsu.parsers.model.Manga
 import java.util.Locale
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
@@ -90,6 +92,7 @@ private const val STATUS_COLUMNS = 3
 @Composable
 fun ScrobblingInfoContent(
 	info: ScrobblingInfo,
+	manga: Manga?,
 	imageLoader: ImageLoader,
 	bottomInset: Dp,
 	onRatingChange: (Float) -> Unit,
@@ -121,6 +124,7 @@ fun ScrobblingInfoContent(
 	) {
 		HeroRow(
 			info = info,
+			manga = manga,
 			imageLoader = imageLoader,
 			rating = localRating,
 			onRatingChange = { localRating = it },
@@ -177,6 +181,7 @@ fun ScrobblingInfoContent(
 @Composable
 private fun HeroRow(
 	info: ScrobblingInfo,
+	manga: Manga?,
 	imageLoader: ImageLoader,
 	rating: Float,
 	onRatingChange: (Float) -> Unit,
@@ -201,7 +206,8 @@ private fun HeroRow(
 			modifier = Modifier
 				.size(92.dp, 127.dp)
 				.clip(RoundedCornerShape(16.dp))
-				.clickable(onClick = onCoverClick),
+				.clickable(onClick = onCoverClick)
+				.coverBlur(manga),
 		)
 		Spacer(Modifier.width(16.dp))
 		Column(modifier = Modifier.weight(1f)) {

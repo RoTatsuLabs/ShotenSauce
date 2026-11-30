@@ -9,6 +9,7 @@
 - A chapter that will not load is read from another source with the same favourited title and chapter number; the switch is in reader settings
 
 ### Improved
+- Tracker covers on the title page and in the tracker sheet are blurred together with the title's own cover when "Blur sensitive covers" is on
 - The duplicate icon on cards is white instead of orange
 - Title details: the progress card shows when a title usually updates (a weekday or every few days, worked out from its latest chapter dates) on one line with the time left
 - About has a "Pre-release versions" switch so the update check can also offer beta builds
