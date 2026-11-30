@@ -1162,8 +1162,6 @@
     <string name="bar_blur_summary">Blur the content behind the status bar and the navigation bar</string>
     <string name="pin_navigation_ui">Pin navigation UI</string>
     <string name="pin_navigation_ui_summary">Do not hide navigation bar and search view on scroll</string>
-    <string name="tab_swipe">Swipe between tabs</string>
-    <string name="tab_swipe_summary">Change the main tab by swiping sideways, with a tick when the swipe is long enough</string>
     <string name="search_suggestions">Search suggestions</string>
     <string name="recent_queries">Recent queries</string>
     <string name="suggested_queries">Suggested queries</string>

@@ -551,8 +551,6 @@
     <string name="blocked_by_server_message">Anda diblokir oleh server. Coba gunakan koneksi jaringan yang berbeda (VPN, Proxy, dll.)</string>
     <string name="less_frequently">Lebih jarang</string>
     <string name="pin_navigation_ui_summary">Jangan sembunyikan bilah navigasi dan tampilan pencarian saat menggulir</string>
-    <string name="tab_swipe">Geser antar tab</string>
-    <string name="tab_swipe_summary">Ganti tab utama dengan menggeser ke samping, dengan getaran kecil saat geseran cukup panjang</string>
     <string name="chapters_deleted_pattern">%1$s dihapus, %2$s dibersihkan</string>
     <string name="suggested_queries">Pertanyaan yang disarankan</string>
     <string name="source_pinned">Sumber disematkan</string>

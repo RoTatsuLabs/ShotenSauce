@@ -353,7 +353,6 @@ private fun AppearanceScreen(
 	var mainFab by rememberBooleanPref(AppSettings.KEY_MAIN_FAB, true)
 	var navLabels by rememberBooleanPref(AppSettings.KEY_NAV_LABELS, true)
 	var navPinned by rememberBooleanPref(AppSettings.KEY_NAV_PINNED, true)
-	var tabSwipe by rememberBooleanPref(AppSettings.KEY_TAB_SWIPE, false)
 	var navLegacy by rememberBooleanPref(AppSettings.KEY_NAV_LEGACY, false)
 	var barBlur by rememberBooleanPref(AppSettings.KEY_BAR_BLUR, true)
 	var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
@@ -809,16 +808,6 @@ private fun AppearanceScreen(
 						checked = barBlur,
 						onCheckedChange = { barBlur = it },
 						icon = R.drawable.ic_blur,
-						shape = pos.shape,
-					)
-				}
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.tab_swipe),
-						subtitle = stringResource(R.string.tab_swipe_summary),
-						checked = tabSwipe,
-						onCheckedChange = { tabSwipe = it },
-						icon = R.drawable.ic_gesture_horizontal,
 						shape = pos.shape,
 					)
 				}

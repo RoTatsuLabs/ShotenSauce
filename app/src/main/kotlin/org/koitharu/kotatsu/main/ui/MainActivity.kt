@@ -1,8 +1,5 @@
 package org.koitharu.kotatsu.main.ui
 
-import android.animation.Animator
-import android.animation.AnimatorListenerAdapter
-import android.animation.ValueAnimator
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.net.Uri
@@ -12,9 +9,7 @@ import android.os.Process
 import android.os.SystemClock
 import androidx.activity.result.contract.ActivityResultContracts
 import android.view.MotionEvent
-import android.view.HapticFeedbackConstants
 import android.view.View
-import android.view.animation.AnimationUtils
 import android.view.ViewGroup.MarginLayoutParams
 import android.widget.LinearLayout
 import androidx.activity.viewModels
@@ -61,7 +56,6 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.browser.AdListUpdateService
@@ -134,144 +128,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 	override val bottomNav: SlidingBottomNavigationView?
 		get() = viewBinding.bottomNav
-
-	private val tabEdgeSwipe by lazy { TabEdgeSwipe(this, ::dragTab, ::finishTabDrag) }
-
-	private var tabSwipeAllowed = true
-	private var tabDragging = false
-	private var tabSwallowing = false
-
-	private var tabSettle: ((fromAnimation: Boolean) -> Unit)? = null
-	private var tabAnimator: ValueAnimator? = null
-	private var tabProgress = 0f
-	private var tabSide = 1f
-	private var tabHapticFired = false
-
-	private val tabExitInterpolator by lazy { AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_linear_in) }
-	private val tabEnterInterpolator by lazy { AnimationUtils.loadInterpolator(this, R.interpolator.nav_tab_enter) }
-	private val tabFadeInInterpolator by lazy { AnimationUtils.loadInterpolator(this, R.interpolator.nav_tab_fade_in) }
-
-	/**
-	 * The change of tab as the nav bar does it, driven by [progress] (0..1): the page that leaves fades
-	 * and drifts away first, then the next one holds back a moment and arrives, so a swipe and a tap look
-	 * the same. [side] is the sign of the finger's movement.
-	 */
-	private fun applyTabProgress(outgoing: View, incoming: View?, side: Float, progress: Float) {
-		val density = resources.displayMetrics.density
-		val exit = tabExitInterpolator.getInterpolation((progress / TAB_EXIT_SHARE).coerceIn(0f, 1f))
-		outgoing.alpha = 1f - exit
-		outgoing.translationX = side * 18f * density * exit
-		outgoing.scaleX = 1f - 0.015f * exit
-		outgoing.scaleY = outgoing.scaleX
-		if (incoming != null) {
-			val arrive = ((progress - TAB_EXIT_SHARE) / (1f - TAB_EXIT_SHARE)).coerceIn(0f, 1f)
-			val move = tabEnterInterpolator.getInterpolation(arrive)
-			incoming.alpha = tabFadeInInterpolator.getInterpolation(arrive)
-			incoming.translationX = -side * 24f * density * (1f - move)
-			incoming.scaleX = 0.97f + 0.03f * move
-			incoming.scaleY = incoming.scaleX
-		}
-	}
-
-	/** The tab slides as it does from the nav bar, following how far the finger has gone. */
-	private fun dragTab(dx: Float, step: Int) {
-		val view = navigationDelegate.primaryFragment?.view ?: return
-		tabDragging = true
-		if (!navigationDelegate.hasAdjacent(step)) {
-			view.translationX = dx * TAB_DRAG_RESISTANCE / 3f
-			return
-		}
-		tabSide = if (dx < 0f) -1f else 1f
-		tabProgress = (abs(dx) / (view.width * TAB_DRAG_SPAN)).coerceIn(0f, 1f)
-		// A tick once the swipe is long enough to change the tab on release; again if it is pulled back under
-		val pastCommit = abs(dx) >= view.width * TAB_COMMIT_SHARE
-		if (pastCommit != tabHapticFired) {
-			tabHapticFired = pastCommit
-			if (pastCommit) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-		}
-		val incoming = navigationDelegate.previewAdjacent(step)
-		applyTabProgress(view, incoming, tabSide, tabProgress)
-	}
-
-	private fun finishTabDrag(step: Int, commit: Boolean) {
-		tabHapticFired = false
-		val outgoing = navigationDelegate.primaryFragment?.view ?: return
-		val preview = navigationDelegate.previewView
-		val side = tabSide
-		val go = commit && navigationDelegate.hasAdjacent(step)
-		var done = false
-		// Also run early when a new touch arrives before the slide has ended, so swipes can follow each other fast
-		val finalize = { fromAnimation: Boolean ->
-			if (!done) {
-				done = true
-				tabSettle = null
-				if (!fromAnimation) tabAnimator?.cancel()
-				tabAnimator = null
-				outgoing.alpha = 1f
-				outgoing.translationX = 0f
-				outgoing.scaleX = 1f
-				outgoing.scaleY = 1f
-				navigationDelegate.clearPreview(hide = !go)
-				// A tab that could not be previewed changes the usual way
-				if (go) navigationDelegate.selectAdjacent(step, animated = preview == null)
-				navigationDelegate.resetTabViews()
-			}
-		}
-		tabSettle = finalize
-		val from = tabProgress
-		val to = if (go) 1f else 0f
-		if (preview == null && !go || from == to) {
-			finalize(true)
-			return
-		}
-		val full = resources.getInteger(R.integer.nav_tab_enter_duration).toLong()
-		tabAnimator = ValueAnimator.ofFloat(from, to).apply {
-			duration = (full * abs(to - from)).toLong().coerceAtLeast(TAB_SETTLE_MS)
-			addUpdateListener { applyTabProgress(outgoing, preview, side, it.animatedValue as Float) }
-			addListener(object : AnimatorListenerAdapter() {
-				override fun onAnimationEnd(animation: Animator) = finalize(true)
-			})
-			start()
-		}
-	}
-
-	private fun isOnNavigation(ev: MotionEvent): Boolean {
-		val rect = android.graphics.Rect()
-		return listOfNotNull<View>(viewBinding.bottomNav, viewBinding.navRail).any {
-			it.isShown && it.getGlobalVisibleRect(rect) && rect.contains(ev.rawX.toInt(), ev.rawY.toInt())
-		}
-	}
-
-	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
-		if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
-			tabSettle?.invoke(false)
-			tabDragging = false
-			tabSwallowing = false
-			// The floating bar has swipes of its own
-			tabSwipeAllowed = !isOnNavigation(ev)
-		}
-		tabEdgeSwipe.onTouch(
-			root = viewBinding.root,
-			e = ev,
-			isEnabled = !actionModeDelegate.isActionModeStarted && tabSwipeAllowed && settings.isTabSwipeEnabled,
-		)
-		if (tabDragging && !tabSwallowing) {
-			// The swipe is now a tab change: what was under the finger stops scrolling
-			tabSwallowing = true
-			val cancel = MotionEvent.obtain(ev)
-			cancel.action = MotionEvent.ACTION_CANCEL
-			super.dispatchTouchEvent(cancel)
-			cancel.recycle()
-		}
-		if (tabSwallowing) {
-			if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
-				tabSwallowing = false
-				tabDragging = false
-			}
-			return true
-		}
-		return super.dispatchTouchEvent(ev)
-	}
 
 	override val listCheckpointButton: ListCheckpointView
 		get() = viewBinding.buttonCheckpoint
@@ -913,16 +769,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private companion object {
-		const val TAB_DRAG_RESISTANCE = 0.6f
-		/** Share of the swipe taken by the page that leaves; the nav bar gives it the first 30%. */
-		const val TAB_EXIT_SHARE = 0.3f
-		/** Drag, as a share of the width, that plays the whole change. */
-		const val TAB_DRAG_SPAN = 0.45f
-
-		/** Same share of the width as TabEdgeSwipe treats as a long swipe. */
-		const val TAB_COMMIT_SHARE = 0.3f
-		const val TAB_SETTLE_MS = 160L
-
 		private const val FAB_SHRINK_DELAY_MS = 1500L
 		private const val SECRET_HOLD_MS = 3000L
 		private const val ACTION_MODE_TOP_BAR_FADE_DURATION_MS = 150L

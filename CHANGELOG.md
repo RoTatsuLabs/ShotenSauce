@@ -14,7 +14,6 @@
 - About has a "Pre-release versions" switch so the update check can also offer beta builds
 - Linking a tracker by hand puts the entry that clearly matches the title first in the results
 - Title details: tapping the release schedule on the progress card lists the newest chapters with their dates
-- Swiping between tabs gives a small tick once the swipe is long enough to change the tab; it is off by default and has its own switch in appearance settings
 - Tapping the duplicate chip on a grid card opens the favourite it matches; titles with different accents (e.g. é and e) now count as the same
 - The duplicate chip on grid cards sits right above the title wherever the title is, so a long progress chip no longer pushes it down
 - Title details: reading progress and the type share one card, with the type as a chip beside the chapter
@@ -24,8 +23,10 @@
 - With the status bar hidden, bottom sheets no longer start at the top of the screen before sliding down
 - Title details: the disc behind the pull-to-refresh indicator takes the colours of the page instead of the theme default
 - Title details: the pull-to-refresh indicator follows the cover colour and slides back out of sight when you drag back up before letting go
-- Swiping between tabs plays the same change as tapping the navigation bar, following your finger, stops the list under it from scrolling at the same time, and leaves swipes on the floating navigation bar alone
 - Check for updates reads the version from the release tag, so a release named "ShotenSauce 1.2.0" is no longer treated as older than 1.1.5
+
+### Changes
+- Swiping sideways to switch main tabs is removed
 
 ## 1.2.0 (2026-11-27)
 

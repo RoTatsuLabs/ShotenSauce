@@ -192,9 +192,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isSourceFallback: Boolean
 		get() = prefs.getBoolean(KEY_SOURCE_FALLBACK, true)
 
-	val isTabSwipeEnabled: Boolean
-		get() = prefs.getBoolean(KEY_TAB_SWIPE, false)
-
 	val isNavBarPinned: Boolean
 		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
 
@@ -1798,7 +1795,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_PINNED = "nav_pinned"
-		const val KEY_TAB_SWIPE = "tab_swipe"
 		const val KEY_SOURCE_FALLBACK = "source_fallback"
 		const val KEY_UPDATE_PRERELEASES = "update_prereleases"
 		const val KEY_NAV_LEGACY = "nav_legacy"
