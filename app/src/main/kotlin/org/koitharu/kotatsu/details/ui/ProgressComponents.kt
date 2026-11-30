@@ -42,11 +42,10 @@ internal fun ProgressBentoCard(
 	isLoading: Boolean,
 	accent: Color,
 	typeLabel: String?,
-	updated: String?,
 	schedule: String? = null,
 	modifier: Modifier = Modifier,
-	/** Taps on the "Updated" column; null leaves it plain text. */
-	onUpdatedClick: (() -> Unit)? = null,
+	/** Taps on the release schedule, which lists the newest chapters; null leaves it plain text. */
+	onScheduleClick: (() -> Unit)? = null,
 ) {
 	val ctx = LocalContext.current
 	val res = ctx.resources
@@ -92,42 +91,14 @@ internal fun ProgressBentoCard(
 					Pill(text = typeLabel, accent = accent, highlighted = true)
 				}
 			}
-			if (showProgress || updated != null) {
+			if (showProgress) {
 				Spacer(Modifier.height(6.dp))
-				Row(verticalAlignment = Alignment.Bottom) {
-					if (showProgress) {
-						Text(
-							text = stringResource(R.string.percent_string_pattern, displayPercent.toString()),
-							style = MaterialTheme.typography.displayMedium,
-							fontWeight = FontWeight.Light,
-							color = accent,
-						)
-					}
-					Spacer(Modifier.weight(1f))
-					if (updated != null) {
-						Column(
-							horizontalAlignment = Alignment.End,
-							modifier = Modifier
-								.then(if (onUpdatedClick != null) Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onUpdatedClick) else Modifier)
-								.padding(bottom = 6.dp),
-						) {
-							Text(
-								text = stringResource(R.string.updated),
-								style = MaterialTheme.typography.labelMedium,
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-								maxLines = 1,
-							)
-							Text(
-								text = updated,
-								style = MaterialTheme.typography.titleSmall,
-								fontWeight = FontWeight.SemiBold,
-								color = MaterialTheme.colorScheme.onSurface,
-								textAlign = TextAlign.End,
-								maxLines = 2,
-							)
-						}
-					}
-				}
+				Text(
+					text = stringResource(R.string.percent_string_pattern, displayPercent.toString()),
+					style = MaterialTheme.typography.displayMedium,
+					fontWeight = FontWeight.Light,
+					color = accent,
+				)
 			}
 			if (showProgress) {
 				Spacer(Modifier.height(10.dp))
@@ -163,6 +134,11 @@ internal fun ProgressBentoCard(
 							color = accent,
 							maxLines = 1,
 							overflow = TextOverflow.Ellipsis,
+							modifier = if (onScheduleClick != null) {
+								Modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onScheduleClick)
+							} else {
+								Modifier
+							},
 						)
 					}
 				}

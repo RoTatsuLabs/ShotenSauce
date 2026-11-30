@@ -28,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,12 +38,10 @@ import androidx.compose.ui.unit.sp
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isLocal
-import org.koitharu.kotatsu.core.util.ext.calculateTimeAgo
 import org.koitharu.kotatsu.details.data.MangaDetails
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
-import java.time.Instant
 import java.util.Locale
 
 /**
@@ -60,15 +57,6 @@ internal fun InfoBento(
 	accent: Color,
 	modifier: Modifier = Modifier,
 ) {
-	val context = LocalContext.current
-	val lastChapterDate = details?.allChapters?.maxOfOrNull { it.uploadDate } ?: 0L
-	val updated = remember(lastChapterDate, context) {
-		if (lastChapterDate > 0L) {
-			calculateTimeAgo(Instant.ofEpochMilli(lastChapterDate), showMonths = true)?.format(context)
-		} else {
-			null
-		}
-	}
 	var showRecent by remember { mutableStateOf(false) }
 	if (showRecent && details != null) {
 		RecentChaptersDialog(details = details, onDismiss = { showRecent = false })
@@ -87,9 +75,8 @@ internal fun InfoBento(
 		isLoading = isLoading,
 		accent = accent,
 		typeLabel = typeLabel,
-		updated = updated,
 		schedule = scheduleText,
-		onUpdatedClick = if (updated != null) ({ showRecent = true }) else null,
+		onScheduleClick = if (scheduleText != null) ({ showRecent = true }) else null,
 		modifier = modifier
 			.fillMaxWidth()
 			.padding(horizontal = SCREEN_PADDING, vertical = 4.dp),
