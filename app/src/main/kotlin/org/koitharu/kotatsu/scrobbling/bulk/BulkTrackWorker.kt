@@ -3,7 +3,6 @@ package org.koitharu.kotatsu.scrobbling.bulk
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
-import android.os.SystemClock
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -35,15 +34,15 @@ import org.koitharu.kotatsu.core.util.ext.trySetForeground
 import org.koitharu.kotatsu.parsers.exception.TooManyRequestExceptions
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.scrobbling.autotrack.TitleMatch
+import org.koitharu.kotatsu.scrobbling.autotrack.TrackerRateLimitedException
+import org.koitharu.kotatsu.scrobbling.autotrack.TrackerRateLimiter
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackItem.LinkState
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackItem.Match
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackState.Phase
 import org.koitharu.kotatsu.scrobbling.common.domain.LinkScrobblerUseCase
 import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
 import org.koitharu.kotatsu.scrobbling.common.domain.TrackerCall
-import org.koitharu.kotatsu.scrobbling.common.domain.isTitleMatch
-import org.koitharu.kotatsu.scrobbling.common.domain.isTitleRelated
-import org.koitharu.kotatsu.scrobbling.common.domain.withoutBracketNotes
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
@@ -64,6 +63,7 @@ class BulkTrackWorker @AssistedInject constructor(
 	private val mangaDataRepository: MangaDataRepository,
 	private val linkScrobblerUseCase: LinkScrobblerUseCase,
 	private val workManager: WorkManager,
+	private val limiter: TrackerRateLimiter,
 ) : CoroutineWorker(context, params) {
 
 	private val notificationManager by lazy { NotificationManagerCompat.from(applicationContext) }
@@ -143,23 +143,24 @@ class BulkTrackWorker @AssistedInject constructor(
 
 	private suspend fun scanOne(scrobbler: Scrobbler, manga: Manga, call: TrackerCall): BulkTrackItem {
 		val type = if (manga.source.isNovelSource) ScrobblerMangaType.NOVEL else ScrobblerMangaType.MANGA
-		// Trackers find nothing for "Title (Author)" or "Title [Omnibus]", so the notes never go in a search
-		val names = (listOf(manga.title) + manga.altTitles).map { it.withoutBracketNotes() }.filter { it.isNotBlank() }.distinct()
-		var results = emptyList<ScrobblerManga>()
-		// An alternative title only costs a search when the main one found nothing
-		for (query in names.take(2)) {
-			call { results = scrobbler.findManga(query, 0, type) }
-			if (results.isNotEmpty()) break
+		val found = LinkedHashMap<Long, ScrobblerManga>()
+		var exact: ScrobblerManga? = null
+		// The title first, then its look-alike spellings and alternative titles, only while nothing is clear
+		for (query in TitleMatch.searchQueries(manga)) {
+			call { scrobbler.findManga(query, 0, type).forEach { found.putIfAbsent(it.id, it) } }
+			exact = TitleMatch.pick(manga, found.values.toList())
+			if (exact != null) break
 		}
-		val best = results.filter { r -> r.isBestMatch || names.any { isTitleMatch(it, r.titles) } }.distinctBy { it.id }
-		// Some trackers answer a search they can't match with popular titles: only results sharing a word
-		// with the title are suggested. The rest stay saved, so tapping the row still shows them.
-		val related = results.filter { it in best || isTitleRelated(names, it.titles + it.name) }
-		val candidates = (best + related + results).distinctBy { it.id }
+		val results = found.values.toList()
 		// Shikimori's search only returns comics, so a novel's "exact" match is its manga: never pre-tick that
-		val exact = best.singleOrNull()?.takeUnless { type.isNovel && scrobbler.scrobblerService == ScrobblerService.SHIKIMORI }
+		if (type.isNovel && scrobbler.scrobblerService == ScrobblerService.SHIKIMORI) exact = null
+		// The nearest entry leads the list when nothing is clear; ones that cannot be the same work (another
+		// type, Boys' Love against Girls' Love) go last. All stay saved, so tapping the row still shows them.
+		val closest = exact ?: TitleMatch.closest(manga, results)
+		val ordered = results.partition { !TitleMatch.conflicts(manga, it) }.let { it.first + it.second }
+		val candidates = (listOfNotNull(closest) + ordered).distinctBy { it.id }
 		return when {
-			related.isEmpty() -> manga.toItem(Match.NOT_FOUND, candidates)
+			closest == null -> manga.toItem(Match.NOT_FOUND, candidates)
 			exact == null -> manga.toItem(Match.UNSURE, candidates)
 			else -> {
 				val otherId = db.getScrobblingDao().findMangaIdByTarget(scrobbler.scrobblerService.id, exact.id)
@@ -222,30 +223,23 @@ class BulkTrackWorker @AssistedInject constructor(
 	)
 
 	/**
-	 * A pause before every call keeps under the tracker's limit. If it still says "slow down", the call
-	 * waits as long as the tracker asks and tries again, so a run never skips titles over it.
+	 * Every call waits for the shared tracker limiter, which keeps budget for what the user does by hand.
+	 * If the tracker still says "slow down" (or the limiter is holding back for a long timeout), the call
+	 * waits as long as asked and tries again, so a run never skips titles over it.
 	 */
-	private fun pacedCall(service: ScrobblerService): TrackerCall {
-		val gap = when (service) {
-			// 30 requests a minute while AniList is degraded; MangaBaka allows 30 searches a minute
-			ScrobblerService.ANILIST, ScrobblerService.MANGABAKA -> 2_100L
-			ScrobblerService.SHIKIMORI -> 700L
-			else -> 1_000L
-		}
-		var last = 0L
-		return { block ->
-			var attempt = 0
-			while (true) {
-				val wait = last + gap - SystemClock.elapsedRealtime()
-				if (wait > 0) delay(wait)
-				last = SystemClock.elapsedRealtime()
-				try {
-					block()
-					break
-				} catch (e: TooManyRequestExceptions) {
-					if (++attempt > MAX_RETRIES) throw e
-					delay(e.getRetryDelay().takeIf { it > 0 } ?: DEFAULT_RETRY_DELAY)
-				}
+	private fun pacedCall(service: ScrobblerService): TrackerCall = { block ->
+		var attempt = 0
+		while (true) {
+			try {
+				limiter.awaitBackground(service)
+				block()
+				break
+			} catch (e: TrackerRateLimitedException) {
+				if (++attempt > MAX_RETRIES) throw e
+				delay((e.retryAfterSeconds * 1_000L).coerceIn(1_000L, MAX_RETRY_DELAY))
+			} catch (e: TooManyRequestExceptions) {
+				if (++attempt > MAX_RETRIES) throw e
+				delay(e.getRetryDelay().takeIf { it > 0 } ?: DEFAULT_RETRY_DELAY)
 			}
 		}
 	}
@@ -324,6 +318,7 @@ class BulkTrackWorker @AssistedInject constructor(
 		// About a minute's lockout each time, so this rides out roughly 20 minutes of a busy tracker
 		private const val MAX_RETRIES = 20
 		private const val DEFAULT_RETRY_DELAY = 60_000L
+		private const val MAX_RETRY_DELAY = 300_000L
 		private const val MAX_ERRORS_IN_ROW = 3
 
 		fun start(workManager: WorkManager) {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Improved
+- Link your library matches titles the way Track untracked favourites did: alternative titles, look-alike spellings and a check that the type fits, with the closest entry first when nothing is clear, and it shares the tracker rate limit with the rest of the app
+
+### Changes
+- Track untracked favourites in the tracking options is replaced by Link your library; "Send progress again" keeps the pass that sends every favourite's progress once more
+
 ## 1.2.0 (2026-11-27)
 
 ### New
