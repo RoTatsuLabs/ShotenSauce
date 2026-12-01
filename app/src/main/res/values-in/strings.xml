@@ -782,6 +782,10 @@
     <string name="smart_prompt_complete_message">Kamu sampai chapter terakhir %1$s. Ubah ke %2$s di %3$s?</string>
     <string name="smart_prompt_confirm">Ubah ke %1$s</string>
     <string name="smart_prompt_decline">Nanti saja</string>
+    <string name="smart_prompt_multi_title">Perbarui tracker Anda?</string>
+    <string name="smart_prompt_multi_message">Bacaan Anda mengubah status berikut:\n\n%1$s</string>
+    <string name="smart_prompt_line">%1$s di %2$s: %3$s</string>
+    <string name="smart_prompt_confirm_all">Perbarui semua</string>
     <string name="smart_categories">Kategori pintar</string>
     <string name="smart_categories_summary">Saat status judul berubah di tracker, judul itu pindah ke kategori yang kamu ikat ke status tersebut. Kategori tanpa ikatan tidak pernah disentuh</string>
     <string name="smart_categories_entry_summary">Susun favorit berdasarkan status tracker</string>

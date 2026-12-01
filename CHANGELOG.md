@@ -15,6 +15,7 @@
 - Import from trackers adds the titles of your AniList, MyAnimeList, Shikimori and Kitsu lists to favourites, laid out like Link your library: pick trackers, statuses and where they go, scan, tick, add; scanning again retries every title that is not in favourites yet
 
 ### Fixed
+- Asking before a status changes now shows one dialog for all your trackers instead of one per tracker, so no tracker is left a chapter behind
 - The secret space no longer asks you to create a PIN every time you enter; the PIN was lost because the app restarted before it was saved
 
 ### Improved
