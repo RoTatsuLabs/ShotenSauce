@@ -30,6 +30,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
@@ -779,20 +780,41 @@ class ReaderActivity :
     }
 
     private var isAskingSmartStatus = false
+    private val smartQueue = ArrayList<SmartStatusPrompt>()
+    private var smartJob: Job? = null
 
     private fun askSmartStatus(prompt: SmartStatusPrompt) {
-        if (isAskingSmartStatus || SmartStatusPrompts.isDeclined(prompt)) return
+        if (SmartStatusPrompts.isDeclined(prompt)) return
+        smartQueue.removeAll { it.mangaId == prompt.mangaId && it.service == prompt.service }
+        smartQueue.add(prompt)
+        if (isAskingSmartStatus) return
+        smartJob?.cancel()
+        // The trackers each report on their own, a moment apart; wait for all of them to ask once
+        smartJob = lifecycleScope.launch {
+            delay(SMART_STATUS_GATHER_MS)
+            showSmartQueue()
+        }
+    }
+
+    private fun showSmartQueue() {
+        if (smartQueue.isEmpty() || isAskingSmartStatus) return
+        val batch = smartQueue.toList()
+        smartQueue.clear()
         isAskingSmartStatus = true
         showSmartStatusDialog(
             activity = this,
-            prompt = prompt,
+            prompts = batch,
             onConfirm = {
                 isAskingSmartStatus = false
-                lifecycleScope.launch { runCatchingCancellable { prompt.apply() }.onFailure { it.printStackTraceDebug() } }
+                lifecycleScope.launch {
+                    batch.forEach { runCatchingCancellable { it.apply() }.onFailure { e -> e.printStackTraceDebug() } }
+                }
+                showSmartQueue()
             },
             onDecline = {
                 isAskingSmartStatus = false
-                SmartStatusPrompts.decline(prompt)
+                batch.forEach { SmartStatusPrompts.decline(it) }
+                showSmartQueue()
             },
         )
     }
@@ -1240,6 +1262,8 @@ class ReaderActivity :
     }
 
     companion object {
+
+        private const val SMART_STATUS_GATHER_MS = 700L
 
         private const val TOAST_DURATION = 2000L
         private const val FAB_FADE_DURATION = 200L

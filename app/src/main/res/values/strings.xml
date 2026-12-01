@@ -874,6 +874,10 @@
     <string name="smart_prompt_complete_message">You reached the last chapter of %1$s. Set it to %2$s on %3$s?</string>
     <string name="smart_prompt_confirm">Set %1$s</string>
     <string name="smart_prompt_decline">Not now</string>
+    <string name="smart_prompt_multi_title">Update your trackers?</string>
+    <string name="smart_prompt_multi_message">Reading changes these statuses:\n\n%1$s</string>
+    <string name="smart_prompt_line">%1$s on %2$s: %3$s</string>
+    <string name="smart_prompt_confirm_all">Update all</string>
     <string name="smart_categories">Smart categories</string>
     <string name="smart_categories_summary">When a title\'s status changes on a tracker, it moves to the category you bind to that status. Categories without a binding are never touched</string>
     <string name="smart_categories_entry_summary">File favorites by their tracker status</string>
