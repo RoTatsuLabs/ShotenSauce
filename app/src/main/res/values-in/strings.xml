@@ -734,7 +734,7 @@
     <string name="auto_track_favourites_summary">Lacak judul di tracker yang kamu masuki saat ditambahkan ke favorit</string>
     <string name="auto_track_resend">Kirim ulang progres</string>
     <string name="auto_track_untracked">Lacak favorit yang belum terlacak</string>
-    <string name="auto_track_idle">Melacak favorit yang belum ada di tracker</string>
+    <string name="auto_track_idle">Kirim ulang progres semua favorit ke trackernya</string>
     <string name="auto_track_waiting">Menunggu koneksi atau batas laju tracker</string>
     <string name="auto_track_progress">Melacak %1$d dari %2$d</string>
     <string name="auto_track_done_text">%1$d dilacak, %2$d perlu ditinjau, %3$d gagal</string>
