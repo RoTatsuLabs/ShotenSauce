@@ -1622,4 +1622,79 @@
     <string name="notes_group_blocks">Blok</string>
     <string name="notes_group_insert">Sisipkan</string>
     <string name="notes_chapter_label">Chapter %1$s</string>
+    <string name="chips">Chip</string>
+    <string name="extension_layout">Tata letak ekstensi</string>
+    <string name="mark_all_as_read">Tandai semua sudah dibaca</string>
+    <string name="feed_updated_ago">Diperbarui %s</string>
+    <string name="feed_updated_minutes_ago">Diperbarui %d mnt lalu</string>
+    <string name="feed_updated_hours_ago">Diperbarui %d jam lalu</string>
+    <string name="feed_updated_yesterday">Diperbarui kemarin</string>
+    <string name="feed_updated_just_now">Baru saja diperbarui</string>
+    <string name="feed_never_updated">Belum pernah diperbarui</string>
+    <string name="feed_updating_progress">Memperbarui %1$d/%2$d…</string>
+    <string name="feed_updating">Memperbarui…</string>
+    <string name="feed_settings">Pengaturan feed</string>
+    <string name="feed_clear_read_only">Hanya yang sudah dibaca</string>
+    <string name="feed_clear_everything">Semua entri</string>
+    <string name="suggestions_loop">Kembali ke saran pertama</string>
+    <string name="dont_suggest_again">Jangan sarankan lagi</string>
+    <string name="suggestion_hidden">Tidak akan disarankan lagi</string>
+    <string name="app_icon_static">Statis</string>
+    <string name="theme_name_erza">Erza</string>
+    <string name="comick_permissions_required">Comick memerlukan izin perubahan library dan sinkronisasi berkelanjutan. Masuk lagi dan centang keduanya di halaman Comick</string>
+    <plurals name="novel_count">
+        <item quantity="other">%d novel</item>
+    </plurals>
+    <string name="pinned">Disematkan</string>
+    <string name="pdf_search_page">Halaman %1$d</string>
+    <string name="deselect_all">Batalkan semua pilihan</string>
+    <string name="expand_all">Buka semua</string>
+    <string name="collapse_all">Tutup semua</string>
+    <string name="bulk_track">Tautkan library</string>
+    <string name="bulk_track_summary">Tautkan semua judulmu ke tracker sekaligus</string>
+    <string name="bulk_track_information">Cara kerjanya</string>
+    <string name="bulk_track_info">Pilih tracker dan kategori yang mau ditautkan, lalu pindai. Pemindaian hanya mencari di tracker, jadi daftarmu belum berubah. Judul dengan nama yang persis sama dicentang otomatis; sisanya menunggu di Perlu dicek, tempat kamu bisa mengetuk judul untuk memilih entri yang benar. Kalau sudah sesuai, tautkan judul yang dicentang. Kedua langkah berjalan di latar belakang, sesuai kecepatan yang diizinkan tracker. Setelah itu kamu bisa menautkan tracker lain</string>
+    <string name="bulk_track_no_trackers">Masuk ke tracker di pengaturan pelacakan terlebih dahulu</string>
+    <string name="bulk_track_all_linked">Semuanya sudah tertaut</string>
+    <string name="bulk_track_scan">Pindai library</string>
+    <string name="bulk_track_scanning">Memindai library-mu</string>
+    <string name="bulk_track_scanning_progress">Memindai %1$d dari %2$d</string>
+    <string name="bulk_track_scan_done">Pemindaian library selesai</string>
+    <string name="bulk_track_ready">Centang yang terlihat benar, lalu tautkan</string>
+    <string name="bulk_track_linking">Menautkan library-mu</string>
+    <string name="bulk_track_linking_progress">Menautkan %1$d dari %2$d</string>
+    <string name="bulk_track_link_done">Penautan library selesai</string>
+    <string name="bulk_track_paused">Dijeda</string>
+    <string name="bulk_track_continue_scan">Lanjutkan pemindaian</string>
+    <string name="bulk_track_continue_link">Lanjutkan penautan</string>
+    <string name="bulk_track_tab_needs_you">Perlu dicek</string>
+    <string name="bulk_track_tab_matched">Cocok</string>
+    <string name="bulk_track_nothing_needs_you">Tidak ada yang perlu dicek</string>
+    <string name="bulk_track_nothing_matched">Belum ada yang cocok</string>
+    <string name="bulk_track_not_found">Tidak ada yang cocok, ketuk untuk mencari</string>
+    <string name="bulk_track_error">Gagal mencari, ketuk untuk mencoba lagi</string>
+    <string name="bulk_track_duplicate">Sudah dipakai oleh %s</string>
+    <string name="bulk_track_linked_state">Tertaut</string>
+    <string name="bulk_track_link_failed">Gagal menautkan, akan dicoba lagi</string>
+    <plurals name="bulk_track_titles">
+        <item quantity="other">%d judul</item>
+    </plurals>
+    <plurals name="bulk_track_to_link">
+        <item quantity="other">%d judul untuk ditautkan</item>
+    </plurals>
+    <plurals name="bulk_track_link_button">
+        <item quantity="other">Tautkan %d judul</item>
+    </plurals>
+    <plurals name="bulk_track_matched">
+        <item quantity="other">%d cocok</item>
+    </plurals>
+    <plurals name="bulk_track_needs_you">
+        <item quantity="other">%d perlu dicek</item>
+    </plurals>
+    <plurals name="bulk_track_linked">
+        <item quantity="other">%d tertaut</item>
+    </plurals>
+    <string name="unlink">Lepas tautan</string>
+    <string name="unlink_tracker_title">Lepas tautan dari %s?</string>
+    <string name="also_remove_from_tracker">Hapus juga dari daftar %s-mu</string>
 </resources>
