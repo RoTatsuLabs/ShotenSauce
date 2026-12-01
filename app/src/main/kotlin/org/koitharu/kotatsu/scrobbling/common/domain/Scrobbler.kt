@@ -75,6 +75,15 @@ abstract class Scrobbler(
 		return repository.findManga(query, offset, type)
 	}
 
+	/** The user's whole list on this tracker, with each status turned into the app's own. */
+	suspend fun loadList(): List<TrackedEntry> = repository.loadList().map { entry ->
+		TrackedEntry(
+			manga = entry.manga,
+			status = entry.status?.let { statuses.findKeyByValue(it) },
+			chapter = entry.chapter,
+		)
+	}
+
 	/**
 	 * Links [targetId] to [mangaId] without discarding what the tracker already knows: a rating, a
 	 * reading status or a chapter count set on the website always wins over anything the app can infer
@@ -332,3 +341,10 @@ suspend fun Scrobbler.tryScrobble(manga: Manga, chapterId: Long): Boolean {
 		it.printStackTraceDebug()
 	}.isSuccess
 }
+
+/** A title of the user's list on a tracker. */
+data class TrackedEntry(
+	val manga: ScrobblerManga,
+	val status: ScrobblingStatus?,
+	val chapter: Int,
+)

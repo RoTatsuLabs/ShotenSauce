@@ -12,6 +12,8 @@
 - The secret space opens with a secret code typed in the search bar instead of holding Incognito; set it up by holding the app logo in About for two seconds until it plays the launch animation, then sending any search
 - The secret space settings can change the secret code
 
+- Import from trackers adds the titles of your AniList, MyAnimeList, Shikimori and Kitsu lists to favourites, laid out like Link your library: pick trackers, statuses and where they go, scan, tick, add; scanning again retries every title that is not in favourites yet
+
 ### Fixed
 - The secret space no longer asks you to create a PIN every time you enter; the PIN was lost because the app restarted before it was saved
 

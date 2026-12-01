@@ -1,0 +1,314 @@
+package org.koitharu.kotatsu.scrobbling.importer
+
+import android.content.Context
+import androidx.room.withTransaction
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlin.coroutines.cancellation.CancellationException
+import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.toEntities
+import org.koitharu.kotatsu.core.db.entity.toEntity
+import org.koitharu.kotatsu.core.model.isNovelSource
+import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.secret.SecretSpace
+import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
+import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
+import org.koitharu.kotatsu.list.domain.ListSortOrder
+import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
+import org.koitharu.kotatsu.scrobbling.autotrack.TrackerRateLimiter
+import org.koitharu.kotatsu.scrobbling.common.domain.LinkScrobblerUseCase
+import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
+import org.koitharu.kotatsu.scrobbling.common.domain.TrackedEntry
+import org.koitharu.kotatsu.scrobbling.common.domain.TrackerCall
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
+import org.koitharu.kotatsu.search.domain.SearchKind
+import org.koitharu.kotatsu.search.domain.SearchV2Helper
+import org.koitharu.kotatsu.core.parser.MangaDataRepository
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Brings the titles of the user's tracker lists into favourites, in two steps like Link your library: a scan
+ * looks every entry up in the enabled sources, then the ticked ones are added and linked. Anything that is not
+ * in favourites yet is looked at again on the next scan, so a title that found no source before gets another chance.
+ */
+@Singleton
+class TrackerImporter @Inject constructor(
+	@ApplicationContext private val context: Context,
+	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
+	private val db: MangaDatabase,
+	private val settings: AppSettings,
+	private val favourites: FavouritesRepository,
+	private val sources: MangaSourcesRepository,
+	private val searchFactory: SearchV2Helper.Factory,
+	private val linkScrobbler: LinkScrobblerUseCase,
+	private val mangaDataRepository: MangaDataRepository,
+	private val limiter: TrackerRateLimiter,
+	val store: TrackerImportStore,
+) {
+
+	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+	private var job: Job? = null
+	private val _session = MutableStateFlow(ImportSession())
+	val session: StateFlow<ImportSession> = _session.asStateFlow()
+
+	/** Signed-in trackers that can hand over their list. */
+	fun trackers(): List<ScrobblerService> = scrobblers.filter { it.isEnabled }.map { it.scrobblerService }
+
+	fun scan(services: Set<Int>, statuses: Set<String>) {
+		if (SecretSpace.isActive || _session.value.isBusy) return
+		job = scope.launch {
+			_session.value = ImportSession(phase = ImportPhase.SCANNING)
+			try {
+				store.load()
+				runScan(services, statuses)
+				_session.update { it.copy(phase = ImportPhase.READY) }
+			} catch (e: CancellationException) {
+				_session.update { it.copy(phase = ImportPhase.READY) }
+				throw e
+			} catch (e: Exception) {
+				e.printStackTraceDebug()
+				_session.update { it.copy(phase = ImportPhase.READY) }
+			}
+		}
+	}
+
+	fun add() {
+		if (_session.value.isBusy) return
+		job = scope.launch {
+			val todo = _session.value.items.filter { it.checked && it.chosen != null }
+			_session.update { it.copy(phase = ImportPhase.ADDING, done = 0, total = todo.size) }
+			val categories = HashMap<String, Long>()
+			var added = 0
+			try {
+				for (item in todo) {
+					val candidate = item.candidates[item.chosen ?: continue]
+					val ok = runCatchingCancellable { addItem(item, candidate, categories) }
+						.onFailure { it.printStackTraceDebug() }
+						.isSuccess
+					if (ok) {
+						added++
+						store.update { it.copy(handled = it.handled + item.key) }
+						_session.update { s -> s.copy(items = s.items.filterNot { it.key == item.key }) }
+					}
+					_session.update { it.copy(done = it.done + 1) }
+				}
+			} finally {
+				_session.update { it.copy(phase = ImportPhase.DONE, added = it.added + added) }
+			}
+		}
+	}
+
+	fun cancel() {
+		job?.cancel()
+	}
+
+	/** Back to the setup page. */
+	fun reset() {
+		if (!_session.value.isBusy) _session.value = ImportSession()
+	}
+
+	fun toggle(key: String) = edit(key) { if (it.chosen != null) it.copy(checked = !it.checked) else it }
+
+	fun toggleAll(checked: Boolean) = _session.update { s ->
+		s.copy(items = s.items.map { if (it.chosen != null) it.copy(checked = checked) else it })
+	}
+
+	fun pick(key: String, index: Int) = edit(key) {
+		if (index in it.candidates.indices) it.copy(chosen = index, checked = true) else it
+	}
+
+	private fun edit(key: String, block: (ImportItem) -> ImportItem) = _session.update { s ->
+		s.copy(items = s.items.map { if (it.key == key) block(it) else it })
+	}
+
+	private suspend fun runScan(services: Set<Int>, statuses: Set<String>) {
+		val queue = ArrayList<Pair<Scrobbler, TrackedEntry>>()
+		for (scrobbler in scrobblers.filter { it.isEnabled && it.scrobblerService.id in services }) {
+			val service = scrobbler.scrobblerService
+			val list = runCatchingCancellable { scrobbler.loadList() }
+				.onFailure { it.printStackTraceDebug() }
+				.getOrNull() ?: continue
+			for (entry in list) {
+				val status = entry.status ?: continue
+				if (status.name !in statuses) continue
+				val key = "${service.id}:${entry.manga.id}"
+				if (key in store.state.value.handled) continue
+				if (db.getScrobblingDao().findMangaIdByTarget(service.id, entry.manga.id) != null) {
+					store.update { it.copy(handled = it.handled + key) }
+					continue
+				}
+				queue.add(scrobbler to entry)
+			}
+		}
+		_session.update { it.copy(total = queue.size, done = 0) }
+		for ((scrobbler, entry) in queue) {
+			currentCoroutineContext().ensureActive()
+			val item = runCatchingCancellable { lookUp(scrobbler.scrobblerService.id, entry) }
+				.onFailure { it.printStackTraceDebug() }
+				.getOrElse { failed(scrobbler.scrobblerService.id, entry) }
+			_session.update { it.copy(items = it.items + item, done = it.done + 1) }
+		}
+	}
+
+	private fun failed(serviceId: Int, entry: TrackedEntry) = baseItem(serviceId, entry, emptyList(), null)
+
+	private suspend fun lookUp(serviceId: Int, entry: TrackedEntry): ImportItem {
+		val found = search(entry.manga)
+		val pick = SourceMatch.pick(entry.manga, found)
+		val related = SourceMatch.related(entry.manga, found, MAX_CANDIDATES)
+		val all = (listOfNotNull(pick) + related).distinctBy { it.id }
+		// Kept in the database so a candidate can be added later without searching again
+		db.withTransaction {
+			for (manga in all) {
+				val tags = manga.tags.toEntities()
+				db.getTagsDao().upsert(tags)
+				db.getMangaDao().upsert(manga.toEntity(), tags)
+			}
+		}
+		return baseItem(serviceId, entry, all, if (pick != null) 0 else null)
+	}
+
+	private fun baseItem(serviceId: Int, entry: TrackedEntry, found: List<Manga>, chosen: Int?) = ImportItem(
+		key = "$serviceId:${entry.manga.id}",
+		service = serviceId,
+		remoteId = entry.manga.id,
+		title = entry.manga.name,
+		cover = entry.manga.cover,
+		status = (entry.status ?: ScrobblingStatus.PLANNED).name,
+		chapter = entry.chapter,
+		type = SourceMatch.typeOf(entry.manga).name,
+		candidates = found.map { ImportCandidate(it.id, it.title, it.source.name, it.coverUrl) },
+		chosen = chosen,
+		checked = chosen != null,
+	)
+
+	private suspend fun addItem(item: ImportItem, candidate: ImportCandidate, categories: MutableMap<String, Long>) {
+		val scrobbler = scrobblers.first { it.scrobblerService.id == item.service }
+		val manga = checkNotNull(mangaDataRepository.findMangaById(candidate.mangaId, withChapters = false))
+		val status = ScrobblingStatus.entries.firstOrNull { it.name == item.status } ?: ScrobblingStatus.PLANNED
+		val entry = ImportEntry(item.service, item.remoteId, status, ImportType.entries.first { it.name == item.type })
+		addEntry(scrobbler, entry, manga, categories, item.remoteId)
+	}
+
+	private suspend fun search(entry: ScrobblerManga): List<Manga> {
+		val novel = SourceMatch.typeOf(entry) == ImportType.NOVEL
+		val enabled = sources.getEnabledSources().filter { it.isNovelSource == novel }.take(MAX_SOURCES)
+		val found = ArrayList<Manga>()
+		for (query in SourceMatch.queries(entry)) {
+			for (batch in enabled.chunked(PARALLEL)) {
+				coroutineScope {
+					batch.map { source ->
+						async {
+							runCatchingCancellable { searchFactory.create(source)(query, SearchKind.SIMPLE)?.manga }
+								.onFailure { it.printStackTraceDebug() }
+								.getOrNull().orEmpty()
+						}
+					}.awaitAll()
+				}.forEach { found.addAll(it.take(MAX_PER_SOURCE)) }
+			}
+			if (SourceMatch.pick(entry, found) != null) break
+		}
+		return found.distinctBy { it.id }
+	}
+
+	private suspend fun addEntry(
+		scrobbler: Scrobbler,
+		entry: ImportEntry,
+		manga: Manga,
+		categories: MutableMap<String, Long>,
+		remoteId: Long,
+	) {
+		val categoryId = categoryFor(entry, categories)
+		favourites.addToCategory(categoryId, listOf(manga))
+		val service = scrobbler.scrobblerService
+		val call: TrackerCall = { block ->
+			limiter.awaitBackground(service)
+			block()
+		}
+		// The title is already a favourite here, so a tracker hiccup only leaves it unlinked
+		runCatchingCancellable { linkScrobbler(scrobbler, manga, remoteId, call, isBulk = true) }
+			.onFailure { it.printStackTraceDebug() }
+	}
+
+	private suspend fun categoryFor(entry: ImportEntry, cache: MutableMap<String, Long>): Long {
+		when (settings.trackerImportMode) {
+			AppSettings.TRACKER_IMPORT_EXISTING -> {
+				val chosen = settings.trackerImportCategory
+				if (chosen > 0 && favourites.observeCategories().first().any { it.id == chosen }) return chosen
+				return titled(context.getString(R.string.tracker_import_category_default), cache)
+			}
+
+			AppSettings.TRACKER_IMPORT_PER_TYPE -> {
+				val title = context.getString(
+					when (entry.type) {
+						ImportType.MANGA -> R.string.content_type_manga
+						ImportType.MANHWA -> R.string.content_type_manhwa
+						ImportType.MANHUA -> R.string.content_type_manhua
+						ImportType.NOVEL -> R.string.content_type_novel
+					},
+				)
+				return titled(title, cache)
+			}
+
+			else -> return titled(context.getString(statusTitle(entry.status)), cache)
+		}
+	}
+
+	private suspend fun titled(title: String, cache: MutableMap<String, Long>): Long {
+		cache[title]?.let { return it }
+		val existing = favourites.observeCategories().first().firstOrNull { it.title.equals(title, ignoreCase = true) }
+		val id = existing?.id ?: favourites.createCategory(
+			title = title,
+			sortOrder = ListSortOrder.NEWEST,
+			isTrackerEnabled = false,
+			isNewChaptersDownloadEnabled = false,
+			isVisibleOnShelf = true,
+		).id
+		cache[title] = id
+		return id
+	}
+
+	private fun statusTitle(status: ScrobblingStatus) = when (status) {
+		ScrobblingStatus.PLANNED -> R.string.status_planned
+		ScrobblingStatus.READING -> R.string.status_reading
+		ScrobblingStatus.RE_READING -> R.string.status_re_reading
+		ScrobblingStatus.COMPLETED -> R.string.status_completed
+		ScrobblingStatus.ON_HOLD -> R.string.status_on_hold
+		ScrobblingStatus.DROPPED -> R.string.status_dropped
+	}
+
+	private class ImportEntry(
+		val service: Int,
+		val remoteId: Long,
+		val status: ScrobblingStatus,
+		val type: ImportType,
+	)
+
+	private companion object {
+
+		const val MAX_SOURCES = 12
+		const val PARALLEL = 4
+		const val MAX_PER_SOURCE = 8
+		const val MAX_CANDIDATES = 8
+	}
+}

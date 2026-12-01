@@ -30,6 +30,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerListEntry
 import java.security.SecureRandom
 import java.time.LocalDate
 import javax.inject.Inject
@@ -38,6 +39,7 @@ import javax.inject.Singleton
 private const val REDIRECT_URI = "kotatsu://mal-auth"
 private const val BASE_WEB_URL = "https://myanimelist.net"
 private const val BASE_API_URL = "https://api.myanimelist.net/v2"
+private const val LIST_PAGE_SIZE = 100
 private const val MANGA_PAGE_SIZE = 20
 private val NOVEL_MEDIA_TYPES = setOf("novel", "light_novel")
 
@@ -259,6 +261,42 @@ class MALRepository @Inject constructor(
 		)
 		db.getScrobblingDao().upsert(entity)
 		return entity
+	}
+
+	override suspend fun loadList(): List<TrackerListEntry> {
+		val result = ArrayList<TrackerListEntry>()
+		var offset = 0
+		while (true) {
+			val url = BASE_API_URL.toHttpUrl().newBuilder()
+				.addPathSegment("users")
+				.addPathSegment("@me")
+				.addPathSegment("mangalist")
+				.addQueryParameter("offset", offset.toString())
+				.addQueryParameter("limit", LIST_PAGE_SIZE.toString())
+				.addQueryParameter("nsfw", "true")
+				.addQueryParameter(
+					"fields",
+					"list_status,media_type,main_picture,alternative_titles,start_date,num_chapters",
+				)
+				.build()
+			val response = okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson()
+			check(response.has("data")) { "Invalid response: \"$response\"" }
+			val data = response.getJSONArray("data")
+			for (i in 0 until data.length()) {
+				val item = data.getJSONObject(i)
+				val status = item.optJSONObject("list_status")
+				result.add(
+					TrackerListEntry(
+						manga = jsonToManga(item, ""),
+						status = status?.getStringOrNull("status"),
+						chapter = status?.optInt("num_chapters_read") ?: 0,
+					),
+				)
+			}
+			if (data.length() < LIST_PAGE_SIZE || !response.optJSONObject("paging").let { it != null && it.has("next") }) break
+			offset += data.length()
+		}
+		return result
 	}
 
 	override fun logout() {

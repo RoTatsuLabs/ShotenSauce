@@ -34,6 +34,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerListEntry
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -203,6 +204,69 @@ class AniListRepository @Inject constructor(
 		)
 		val data = response.getJSONObject("data").getJSONObject("Page").getJSONArray("media")
 		return data.mapJSON { ScrobblerManga(it, query) }
+	}
+
+	override suspend fun loadList(): List<TrackerListEntry> {
+		val userId = (storage.user ?: loadUser()).id
+		val result = ArrayList<TrackerListEntry>()
+		var chunk = 1
+		while (true) {
+			val response = doRequest(
+				REQUEST_QUERY,
+				"""
+				MediaListCollection(userId: $userId, type: MANGA, chunk: $chunk, perChunk: 500) {
+					hasNextChunk
+					lists {
+						entries {
+							status
+							progress
+							media {
+								id
+								title {
+									userPreferred
+									native
+									romaji
+									english
+								}
+								countryOfOrigin
+								genres
+								tags {
+									name
+								}
+								synonyms
+								format
+								startDate { year }
+								chapters
+								coverImage {
+									medium
+								}
+								siteUrl
+							}
+						}
+					}
+				}
+			""",
+			)
+			val collection = response.getJSONObject("data").getJSONObject("MediaListCollection")
+			val lists = collection.getJSONArray("lists")
+			for (i in 0 until lists.length()) {
+				val entries = lists.getJSONObject(i).getJSONArray("entries")
+				for (j in 0 until entries.length()) {
+					val entry = entries.getJSONObject(j)
+					result.add(
+						TrackerListEntry(
+							manga = ScrobblerManga(entry.getJSONObject("media"), ""),
+							status = entry.getStringOrNull("status"),
+							chapter = entry.optInt("progress"),
+						),
+					)
+				}
+			}
+			if (!collection.optBoolean("hasNextChunk")) break
+			chunk++
+		}
+		// A title on a custom list shows up once per list it is on
+		return result.distinctBy { it.manga.id }
 	}
 
 	override suspend fun createRate(mangaId: Long, scrobblerMangaId: Long): Boolean {

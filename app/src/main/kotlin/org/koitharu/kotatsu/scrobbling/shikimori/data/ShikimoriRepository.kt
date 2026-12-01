@@ -30,9 +30,11 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerListEntry
 import javax.inject.Inject
 import javax.inject.Singleton
 
+private const val LIST_PAGE_SIZE = 100
 private const val DOMAIN = "shikimori.one"
 private const val REDIRECT_URI = "kotatsu://shikimori-auth"
 private const val BASE_URL = "https://$DOMAIN/"
@@ -120,6 +122,37 @@ class ShikimoriRepository @Inject constructor(
 		val response = okHttp.newCall(request).await().parseJsonArray()
 		val list = response.mapJSON { ScrobblerManga(it, query) }
 		return if (pageOffset != 0) list.drop(pageOffset) else list
+	}
+
+	override suspend fun loadList(): List<TrackerListEntry> {
+		val user = cachedUser ?: loadUser()
+		val result = ArrayList<TrackerListEntry>()
+		var page = 1
+		while (true) {
+			val url = BASE_URL.toHttpUrl().newBuilder()
+				.addPathSegment("api")
+				.addPathSegment("users")
+				.addPathSegment(user.id.toString())
+				.addPathSegment("manga_rates")
+				.addQueryParameter("page", page.toString())
+				.addQueryParameter("limit", LIST_PAGE_SIZE.toString())
+				.build()
+			val response = okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJsonArray()
+			for (i in 0 until response.length()) {
+				val rate = response.getJSONObject(i)
+				val manga = rate.optJSONObject("manga") ?: continue
+				result.add(
+					TrackerListEntry(
+						manga = ScrobblerManga(manga, ""),
+						status = rate.getStringOrNull("status"),
+						chapter = rate.optInt("chapters"),
+					),
+				)
+			}
+			if (response.length() < LIST_PAGE_SIZE) break
+			page++
+		}
+		return result
 	}
 
 	override suspend fun createRate(mangaId: Long, scrobblerMangaId: Long): Boolean {
