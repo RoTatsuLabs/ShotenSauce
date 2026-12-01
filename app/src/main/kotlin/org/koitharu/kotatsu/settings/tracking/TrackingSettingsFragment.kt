@@ -35,13 +35,12 @@ import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.koitharu.kotatsu.core.ui.dialog.DialogAction
-import org.koitharu.kotatsu.core.ui.dialog.showActionChoiceDialog
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoTrackStore
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoTrackWorker
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoTracker
+import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackFragment
 import org.koitharu.kotatsu.settings.SettingsActivity
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
@@ -90,7 +89,14 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 					autoTrackStatus = status,
 					autoTrackProgress = progress,
 					reviewCount = reviewTotal,
-					onTrackUntracked = ::confirmTrackUntracked,
+					onTrackUntracked = ::resendProgress,
+					onOpenBulkTrack = {
+						(activity as? SettingsActivity)?.openFragment(
+							BulkTrackFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
 					onCancelTrack = { viewLifecycleOwner.lifecycleScope.launch { autoTrackScheduler.stop() } },
 					onOpenSmartCategories = {
 						(activity as? SettingsActivity)?.openFragment(
@@ -156,43 +162,14 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 		)
 	}
 
-	private fun confirmTrackUntracked() {
-		val context = context ?: return
+	/** Picks every favourite up again: tracked ones get their progress sent once more, loose ones a search. */
+	private fun resendProgress() {
 		viewLifecycleOwner.lifecycleScope.launch {
-			val active = autoTracker.enabledScrobblers
-			if (active.isEmpty()) {
-				showInfo(R.string.auto_track_untracked, getString(R.string.auto_track_no_trackers))
+			if (autoTracker.enabledScrobblers.isEmpty()) {
+				showInfo(R.string.auto_track_resend, getString(R.string.auto_track_no_trackers))
 				return@launch
 			}
-			val counts = withContext(Dispatchers.Default) {
-				AutoTracker.Scope.entries.associateWith { scope ->
-					autoTracker.findPending(scope).map { it.mangaId }.distinct().size
-				}
-			}
-			val labels = mapOf(
-				AutoTracker.Scope.UNTRACKED to R.string.auto_track_scope_untracked,
-				AutoTracker.Scope.WITH_REVIEW to R.string.auto_track_scope_review,
-				AutoTracker.Scope.ALL to R.string.auto_track_scope_all,
-			)
-			val actions = AutoTracker.Scope.entries
-				.filter { (counts[it] ?: 0) > 0 }
-				// A scope that covers the same titles as the one before it adds nothing
-				.distinctBy { counts[it] }
-				.map { scope ->
-					DialogAction(label = context.getString(labels.getValue(scope), counts.getValue(scope))) {
-						autoTrackScheduler.start(scope = scope)
-					}
-				}
-			if (actions.isEmpty()) {
-				showInfo(R.string.auto_track_untracked, getString(R.string.auto_track_nothing))
-				return@launch
-			}
-			showActionChoiceDialog(
-				context = context,
-				icon = R.drawable.ic_sync,
-				title = context.getString(R.string.auto_track_untracked),
-				actions = actions,
-			)
+			autoTrackScheduler.start(scope = AutoTracker.Scope.ALL)
 		}
 	}
 }
@@ -203,6 +180,7 @@ private fun TrackingScreen(
 	autoTrackProgress: AutoTrackWorker.Progress?,
 	reviewCount: Int,
 	onTrackUntracked: () -> Unit,
+	onOpenBulkTrack: () -> Unit,
 	onCancelTrack: () -> Unit,
 	onOpenSmartCategories: () -> Unit,
 	onOpenSmartStatus: () -> Unit,
@@ -294,8 +272,17 @@ private fun TrackingScreen(
 					)
 				}
 				item { pos ->
+					NavigationSettingsItem(
+						title = stringResource(R.string.bulk_track),
+						subtitle = stringResource(R.string.bulk_track_summary),
+						icon = R.drawable.ic_bulk_track,
+						shape = pos.shape,
+						onClick = onOpenBulkTrack,
+					)
+				}
+				item { pos ->
 					SettingsItem(
-						title = stringResource(R.string.auto_track_untracked),
+						title = stringResource(R.string.auto_track_resend),
 						subtitle = autoTrackStatus,
 						icon = R.drawable.ic_sync_alt,
 						shape = pos.shape,
