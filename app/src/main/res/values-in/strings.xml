@@ -1273,7 +1273,6 @@
     <string name="migration_skip_title">Jangan migrasikan yang ini</string>
     <string name="migration_progress_summary">%1$d diganti, %2$d gagal</string>
     <string name="recommended">Disarankan</string>
-    <string name="mihon_sources">Sumber Mihon</string>
     <string name="no_sources_to_migrate">Tidak ada sumber katalog</string>
     <string name="no_sources_to_migrate_summary">Sumber akan muncul di sini saat favorit atau riwayat berisi manga dari sumber tersebut.</string>
     <string name="broken_sources_migration_started">Migrasi sumber dimulai di latar belakang</string>
