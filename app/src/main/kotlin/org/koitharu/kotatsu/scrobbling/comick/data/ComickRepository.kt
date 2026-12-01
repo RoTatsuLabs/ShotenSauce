@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.scrobbling.comick.data
 
+import org.koitharu.kotatsu.scrobbling.common.data.deleteRemote
 import android.content.Context
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -21,6 +22,7 @@ import org.koitharu.kotatsu.scrobbling.anilist.data.AniListRepository
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerRepository
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerStorage
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblingEntity
+import org.koitharu.kotatsu.scrobbling.common.domain.isTitleMatch
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaStatus
@@ -133,6 +135,10 @@ class ComickRepository @Inject constructor(
 		storage.clear()
 	}
 
+	override suspend fun deleteRate(entity: ScrobblingEntity) {
+		okHttp.deleteRemote("$API_URL/me/library/${entity.targetId.toHid()}")
+	}
+
 	override suspend fun unregister(mangaId: Long) {
 		db.getScrobblingDao().delete(ScrobblerService.COMICK.id, mangaId)
 	}
@@ -155,9 +161,17 @@ class ComickRepository @Inject constructor(
 				altName = null,
 				cover = json.getStringOrNull("cover_url"),
 				url = json.getString("url"),
-				isBestMatch = title.equals(query, ignoreCase = true),
+				isBestMatch = isTitleMatch(query, listOf(title)),
 				names = cleanAltNames(title, json.optJSONArray("titles").stringList("title")),
 				country = json.getStringOrNull("country"),
+				// No format field: the country tells comics apart, the same way Mihon does it
+				kind = when (json.getStringOrNull("country")) {
+					"kr" -> "manhwa"
+					"cn" -> "manhua"
+					else -> "manga"
+				},
+				year = json.optInt("year").takeIf { it > 0 },
+				titles = listOf(title),
 			)
 		}
 	}
