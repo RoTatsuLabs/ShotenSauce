@@ -1439,6 +1439,18 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		?.takeIf { it.isNotEmpty() }
 		?: BackupSection.selectable.toSet()
 
+	/** [ScrobblingStatus] names whose titles are imported; all of them until the user narrows it down. */
+	val trackerImportStatuses: Set<String>
+		get() = prefs.getStringSet(KEY_TRACKER_IMPORT_STATUSES, null) ?: ScrobblingStatus.entries.mapTo(HashSet()) { it.name }
+
+	/** One of [TRACKER_IMPORT_PER_STATUS], [TRACKER_IMPORT_EXISTING] or [TRACKER_IMPORT_PER_TYPE]. */
+	val trackerImportMode: String
+		get() = prefs.getString(KEY_TRACKER_IMPORT_MODE, null) ?: TRACKER_IMPORT_PER_STATUS
+
+	/** The favourites category every imported title goes to in the [TRACKER_IMPORT_EXISTING] mode; 0 when unset. */
+	val trackerImportCategory: Long
+		get() = prefs.getString(KEY_TRACKER_IMPORT_CATEGORY, null)?.toLongOrNull() ?: 0L
+
 	/** Tracks every manga added to favourites on the trackers the user is signed in to. */
 	var isAutoTrackFavourites: Boolean
 		get() = prefs.getBoolean(KEY_AUTO_TRACK_FAVOURITES, false)
@@ -1999,6 +2011,12 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_HIDE_DUPLICATES_IN_BROWSE = "hide_duplicates_in_browse"
 		const val KEY_HIDE_READ_IN_BROWSE = "hide_read_in_browse"
 		const val KEY_AUTO_TRACK_FAVOURITES = "auto_track_favourites"
+		const val KEY_TRACKER_IMPORT_STATUSES = "tracker_import_statuses"
+		const val KEY_TRACKER_IMPORT_MODE = "tracker_import_mode"
+		const val KEY_TRACKER_IMPORT_CATEGORY = "tracker_import_category"
+		const val TRACKER_IMPORT_PER_STATUS = "status"
+		const val TRACKER_IMPORT_EXISTING = "existing"
+		const val TRACKER_IMPORT_PER_TYPE = "type"
 		const val KEY_SMART_CATEGORIES = "smart_categories"
 		fun smartCategoryKey(status: ScrobblingStatus) = "smart_category_" + status.name.lowercase()
 		/** The old single switch; only read to give the separate rules below their first values. */

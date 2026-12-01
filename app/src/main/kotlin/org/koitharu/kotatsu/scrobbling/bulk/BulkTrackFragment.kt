@@ -343,7 +343,7 @@ private fun SetupPage(state: BulkTrackUiState, actions: BulkTrackActions) {
 }
 
 @Composable
-private fun SetupRow(
+internal fun SetupRow(
 	title: String,
 	subtitle: String,
 	onClick: () -> Unit,
@@ -581,7 +581,7 @@ private fun ResultRow(
 
 /** A cover with its name under it; with no [title], an empty slot that says "nothing here yet" without words. */
 @Composable
-private fun EntrySide(
+internal fun EntrySide(
 	cover: Any?,
 	title: String?,
 	imageLoader: ImageLoader,
@@ -631,8 +631,8 @@ private fun EntrySide(
 	}
 }
 
-private val COVER_WIDTH = 40.dp
-private val COVER_HEIGHT = 56.dp
+internal val COVER_WIDTH = 40.dp
+internal val COVER_HEIGHT = 56.dp
 
 @Composable
 private fun BottomBar(state: BulkTrackUiState, actions: BulkTrackActions) {
