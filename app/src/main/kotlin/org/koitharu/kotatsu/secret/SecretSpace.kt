@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.app.Application
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -16,7 +17,10 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import eu.kanade.tachiyomi.util.lang.Hash
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import java.io.File
-import java.util.UUID
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
 
 /**
  * A second, fully separate copy of the app data. The space is chosen per process: entering or leaving
@@ -34,7 +38,20 @@ object SecretSpace {
 	private const val KEY_HASH = "hash"
 	private const val KEY_SALT = "salt"
 	private const val KEY_BIOMETRIC = "bio"
+	private const val KEY_HOLD_ENTRY = "hold_entry"
 	private const val KEY_SEEDED = "ss_seeded"
+	private const val KEY_ITERATIONS = "iter"
+	private const val KEY_WIPE_AFTER = "wipe_after"
+	private const val KEY_LOG = "intrusions"
+	private const val DURESS = "d_"
+	private const val CODE = "c_"
+	private const val ARM_MS = 5 * 60_000L
+	private const val MAX_LOG = 20
+	private const val KEY_FAILS = "fails"
+	private const val KEY_LOCKED_UNTIL = "locked_until"
+	private const val PBKDF2_ITERATIONS = 120_000
+	private const val FREE_ATTEMPTS = 4
+	private const val MAX_LOCK_MS = 15 * 60_000L
 	private val SEED_SKIP = setOf(
 		AppSettings.KEY_HIDE_FAVOURITES_IN_BROWSE,
 		// Nothing from the secret space may be sent to an outside tracker
@@ -62,6 +79,7 @@ object SecretSpace {
 			marker.delete()
 		}
 		if (!isActive) {
+			SecretBackup.applyStaged(base)
 			wipeIfRequested(base)
 			return base
 		}
@@ -136,7 +154,7 @@ object SecretSpace {
 	/** How long the app may stay in the background before the space locks; negative means never. */
 	var leaveDelayMs: Long
 		get() = gate().getLong(KEY_LEAVE_DELAY, DEFAULT_LEAVE_DELAY_MS)
-		set(value) = gate().edit { putLong(KEY_LEAVE_DELAY, value) }
+		set(value) = gate().edit(commit = true) { putLong(KEY_LEAVE_DELAY, value) }
 
 	/** Size of the data stored in the secret space. */
 	fun usedBytes(base: Context): Long {
@@ -152,24 +170,197 @@ object SecretSpace {
 	val hasPin: Boolean
 		get() = gate().getString(KEY_HASH, null) != null
 
+	val hasDuressPin: Boolean
+		get() = gate().getString(DURESS + KEY_HASH, null) != null
+
+	/** True when the secret space is opened by holding Incognito, the old way, instead of the code in the search bar. */
+	var isHoldEntry: Boolean
+		get() = gate().getBoolean(KEY_HOLD_ENTRY, false)
+		set(value) = gate().edit(commit = true) { putBoolean(KEY_HOLD_ENTRY, value) }
+
+	val hasCode: Boolean
+		get() = gate().getString(CODE + KEY_HASH, null) != null
+
+	@Volatile
+	private var armedUntil = 0L
+
+	/**
+	 * Arms the setup: the next search sent from the search bar opens it. Does nothing, and returns false,
+	 * once both the PIN and the secret code exist, so a finished setup leaves no trace to trigger.
+	 */
+	fun arm(): Boolean {
+		if (isActive || (hasPin && hasCode)) {
+			return false
+		}
+		armedUntil = System.currentTimeMillis() + ARM_MS
+		return true
+	}
+
+	/** True once after [arm], as long as it has not run out. */
+	fun consumeArm(): Boolean {
+		val armed = System.currentTimeMillis() < armedUntil
+		armedUntil = 0L
+		return armed
+	}
+
+	fun setCode(code: String) = store(CODE, code)
+
+	/** Whether [text] is the secret code typed in the search bar. */
+	fun isCode(text: String): Boolean = text.length >= 6 && hasCode && !isHoldEntry && matches(CODE, text.trim())
+
 	var isBiometricEnabled: Boolean
 		get() = gate().getBoolean(KEY_BIOMETRIC, false)
-		set(value) = gate().edit { putBoolean(KEY_BIOMETRIC, value) }
+		set(value) = gate().edit(commit = true) { putBoolean(KEY_BIOMETRIC, value) }
 
+	/** Wrong PINs after which the secret space is deleted without any notice; 0 means never. */
+	var wipeAfterFails: Int
+		get() = gate().getInt(KEY_WIPE_AFTER, 0)
+		set(value) = gate().edit(commit = true) { putInt(KEY_WIPE_AFTER, value) }
+
+	/** Milliseconds left until another PIN attempt is allowed; 0 when not locked out. */
+	val lockoutRemainingMs: Long
+		get() = (gate().getLong(KEY_LOCKED_UNTIL, 0L) - System.currentTimeMillis()).coerceIn(0L, MAX_LOCK_MS)
+
+	/** Times of the latest wrong PINs, oldest first. */
+	val intrusionLog: List<Long>
+		get() = gate().getString(KEY_LOG, "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }
+
+	fun clearIntrusionLog() {
+		gate().edit(commit = true) { remove(KEY_LOG) }
+	}
+
+	enum class PinResult { OK, DURESS, WRONG, LOCKED }
+
+	/**
+	 * Written synchronously on purpose: the app process is killed right after, and an asynchronous
+	 * write would be lost, which made the space ask for a new PIN on every entry.
+	 */
 	fun setPin(pin: String) {
-		val salt = UUID.randomUUID().toString()
-		gate().edit {
-			putString(KEY_SALT, salt)
-			putString(KEY_HASH, Hash.sha256(salt + pin))
+		store("", pin) {
+			putInt(KEY_FAILS, 0)
+			putLong(KEY_LOCKED_UNTIL, 0L)
 		}
 	}
 
-	fun verifyPin(pin: String): Boolean {
-		val prefs = gate()
-		val salt = prefs.getString(KEY_SALT, null) ?: return false
-		val hash = prefs.getString(KEY_HASH, null) ?: return false
-		return Hash.sha256(salt + pin) == hash
+	/** Sets the PIN that opens an empty space and deletes the real one. Fails when it equals the real PIN. */
+	fun setDuressPin(pin: String): Boolean {
+		if (matches("", pin)) {
+			return false
+		}
+		store(DURESS, pin)
+		return true
 	}
+
+	fun removeDuressPin() {
+		gate().edit(commit = true) {
+			remove(DURESS + KEY_HASH)
+			remove(DURESS + KEY_SALT)
+			remove(DURESS + KEY_ITERATIONS)
+		}
+	}
+
+	/** Checks the PIN. Wrong tries are counted, logged and lock the check out for a growing time. */
+	fun checkPin(pin: String, allowDuress: Boolean): PinResult {
+		if (lockoutRemainingMs > 0) {
+			return PinResult.LOCKED
+		}
+		val prefs = gate()
+		if (matches("", pin)) {
+			if (prefs.getInt(KEY_ITERATIONS, 0) == 0) {
+				// Older versions kept a plain salted SHA-256; upgrade it on the first correct PIN
+				setPin(pin)
+			} else {
+				resetFails()
+			}
+			return PinResult.OK
+		}
+		if (allowDuress && hasDuressPin && matches(DURESS, pin)) {
+			return PinResult.DURESS
+		}
+		registerFailure()
+		return PinResult.WRONG
+	}
+
+	fun verifyPin(pin: String): Boolean = checkPin(pin, false) == PinResult.OK
+
+	/** Opens the duress space: everything real is deleted first, then an empty space starts. */
+	fun enterDecoy(activity: Activity) {
+		wipeData(raw)
+		gate().edit(commit = true) {
+			putInt(KEY_FAILS, 0)
+			putLong(KEY_LOCKED_UNTIL, 0L)
+			remove(KEY_LOG)
+		}
+		enter(activity)
+	}
+
+	private fun resetFails() {
+		gate().edit(commit = true) {
+			putInt(KEY_FAILS, 0)
+			putLong(KEY_LOCKED_UNTIL, 0L)
+		}
+	}
+
+	private fun registerFailure() {
+		val prefs = gate()
+		val fails = prefs.getInt(KEY_FAILS, 0) + 1
+		val log = (intrusionLog + System.currentTimeMillis()).takeLast(MAX_LOG).joinToString(",")
+		prefs.edit(commit = true) {
+			putInt(KEY_FAILS, fails)
+			putString(KEY_LOG, log)
+			if (fails >= FREE_ATTEMPTS) {
+				val wait = (30_000L shl (fails - FREE_ATTEMPTS).coerceAtMost(5)).coerceAtMost(MAX_LOCK_MS)
+				putLong(KEY_LOCKED_UNTIL, System.currentTimeMillis() + wait)
+			}
+		}
+		val limit = prefs.getInt(KEY_WIPE_AFTER, 0)
+		if (limit > 0 && fails >= limit) {
+			wipeSilently()
+		}
+	}
+
+	/** Deletes the space and the PIN in the background, leaving a fresh, never-used space behind. */
+	private fun wipeSilently() {
+		gate().edit(commit = true) { clear() }
+		wipeFile(raw).apply {
+			parentFile?.mkdirs()
+			writeText("1")
+		}
+		markerFile(raw).delete()
+		wipeIfRequested(raw)
+	}
+
+	private fun store(prefix: String, pin: String, extra: SharedPreferences.Editor.() -> Unit = {}) {
+		val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+		val hash = derive(pin, salt, PBKDF2_ITERATIONS).toHex()
+		gate().edit(commit = true) {
+			putString(prefix + KEY_SALT, salt.toHex())
+			putInt(prefix + KEY_ITERATIONS, PBKDF2_ITERATIONS)
+			putString(prefix + KEY_HASH, hash)
+			extra()
+		}
+	}
+
+	private fun matches(prefix: String, pin: String): Boolean {
+		val prefs = gate()
+		val saltText = prefs.getString(prefix + KEY_SALT, null) ?: return false
+		val hash = prefs.getString(prefix + KEY_HASH, null) ?: return false
+		val iterations = prefs.getInt(prefix + KEY_ITERATIONS, 0)
+		return if (iterations == 0) {
+			MessageDigest.isEqual(Hash.sha256(saltText + pin).toByteArray(), hash.toByteArray())
+		} else {
+			MessageDigest.isEqual(derive(pin, saltText.fromHex(), iterations), hash.fromHex())
+		}
+	}
+
+	private fun derive(pin: String, salt: ByteArray, iterations: Int): ByteArray =
+		SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+			.generateSecret(PBEKeySpec(pin.toCharArray(), salt, iterations, 256))
+			.encoded
+
+	private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
+
+	private fun String.fromHex() = ByteArray(length / 2) { substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
 	/** Restarts the app into the secret space. */
 	fun enter(activity: Activity) {
@@ -198,15 +389,20 @@ object SecretSpace {
 		}
 		Thread {
 			runCatching {
-				val storage = base.createDeviceProtectedStorageContext()
-				for (name in listOf("databases", "shared_prefs", "files", "cache", "code_cache")) {
-					File(storage.dataDir, name).deleteRecursively()
-				}
-				storage.noBackupFilesDir.listFiles()?.filter { it.name != WIPE }?.forEach { it.deleteRecursively() }
-				base.getExternalFilesDirs(null).forEach { dir -> dir?.let { File(it, EXTERNAL_DIR).deleteRecursively() } }
+				wipeData(base)
 				flag.delete()
 			}
 		}.start()
+	}
+
+	/** Deletes the data of the secret space, including its PIN. */
+	private fun wipeData(base: Context) {
+		val storage = base.createDeviceProtectedStorageContext()
+		for (name in listOf("databases", "shared_prefs", "files", "cache", "code_cache")) {
+			File(storage.dataDir, name).deleteRecursively()
+		}
+		storage.noBackupFilesDir.listFiles()?.filter { it.name != WIPE }?.forEach { it.deleteRecursively() }
+		base.getExternalFilesDirs(null).forEach { dir -> dir?.let { File(it, EXTERNAL_DIR).deleteRecursively() } }
 	}
 
 	/** Restarts the app into the main space. */
