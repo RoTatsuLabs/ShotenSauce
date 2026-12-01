@@ -732,6 +732,7 @@
     <string name="tracking_progress_synced">Progres baca disinkronkan sampai chapter %1$d</string>
     <string name="auto_track_favourites">Lacak otomatis favorit</string>
     <string name="auto_track_favourites_summary">Lacak judul di tracker yang kamu masuki saat ditambahkan ke favorit</string>
+    <string name="auto_track_resend">Kirim ulang progres</string>
     <string name="auto_track_untracked">Lacak favorit yang belum terlacak</string>
     <string name="auto_track_idle">Melacak favorit yang belum ada di tracker</string>
     <string name="auto_track_waiting">Menunggu koneksi atau batas laju tracker</string>
