@@ -130,7 +130,7 @@ class AutoTracker @Inject constructor(
 		if (match == null) return Outcome.NEEDS_REVIEW
 		val history = historyRepository.getOne(manga)
 		limiter.awaitBackground(service)
-		val canPushProgress = scrobbler.linkManga(
+		scrobbler.linkManga(
 			mangaId = manga.id,
 			targetId = match.id,
 			fallbackStatus = when {
@@ -139,6 +139,7 @@ class AutoTracker @Inject constructor(
 				else -> ScrobblingStatus.READING
 			},
 		)
+		val canPushProgress = !scrobbler.hasRemoteProgress(manga.id)
 		// A tracker that is already ahead keeps its count, exactly as when linking by hand
 		if (history != null && canPushProgress) {
 			limiter.awaitBackground(service)

@@ -3,8 +3,8 @@ package org.koitharu.kotatsu.history.ui
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -14,8 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -77,6 +75,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegate
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
 import org.koitharu.kotatsu.list.ui.model.ListModel
@@ -148,7 +147,7 @@ private fun SectionHeader(
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.padding(horizontal = 2.dp, vertical = 4.dp)
+			.padding(horizontal = 2.dp, vertical = 2.dp)
 			.graphicsLayer {
 				scaleX = scale
 				scaleY = scale
@@ -170,8 +169,8 @@ private fun SectionHeader(
 				onLongClickLabel = if (isSelecting) null else stringResource(android.R.string.selectAll),
 				onLongClick = { listener.onSectionLongClick(section) },
 			)
-			.heightIn(min = 48.dp)
-			.padding(start = 12.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+			.heightIn(min = 40.dp)
+			.padding(start = 8.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		Row(
@@ -180,7 +179,7 @@ private fun SectionHeader(
 		) {
 			Text(
 				text = remember(section.key) { section.getTitle(context) },
-				style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+				style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp, lineHeight = 20.sp),
 				fontWeight = FontWeight.SemiBold,
 				color = colors.primary,
 				maxLines = 1,
@@ -198,7 +197,7 @@ private fun SectionHeader(
 		) {
 			CoverStack(section.previews, container, imageLoader)
 		}
-		Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+		Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
 			AnimatedContent(
 				targetState = isSelecting,
 				transitionSpec = {
@@ -222,33 +221,33 @@ private fun CountBadge(section: HistorySection, selected: Int) {
 	val isActive = selected > 0
 	val container by animateColorAsState(if (isActive) colors.primary else colors.secondaryContainer, label = "badge")
 	val content by animateColorAsState(if (isActive) colors.onPrimary else colors.onSecondaryContainer, label = "badgeText")
-	// Ordered by what changes most, so the number rolls the right way when it does.
-	val value = Triple(selected, section.count, section.isCountExact)
-	AnimatedContent(
-		targetState = value,
+	val total = if (section.isCountExact) section.count.toString() else "${section.count}+"
+	val style = MaterialTheme.typography.labelMedium
+	// Only the selected number rolls; the total after the slash stays put.
+	Row(
 		modifier = Modifier
 			.clip(CircleShape)
-			.background(container),
-		transitionSpec = {
-			val up = compareValuesBy(targetState, initialState, { it.first }, { it.second }) > 0
-			(slideInVertically(spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMedium)) { if (up) it else -it } + fadeIn()) togetherWith
-				(slideOutVertically { if (up) -it else it } + fadeOut()) using SizeTransform(clip = true)
-		},
-		label = "count",
-	) { (sel, count, exact) ->
-		Text(
-			text = when {
-				sel > 0 && exact -> "$sel/$count"
-				sel > 0 -> "$sel/$count+"
-				exact -> count.toString()
-				else -> "$count+"
-			},
-			style = MaterialTheme.typography.labelMedium,
+			.background(container)
+			.animateContentSize(spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMedium))
+			.padding(horizontal = 8.dp, vertical = 2.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		RollingNumber(
+			value = selected,
+			text = if (selected > 0) selected.toString() else total,
+			style = style,
 			fontWeight = FontWeight.SemiBold,
 			color = content,
-			maxLines = 1,
-			modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
 		)
+		if (selected > 0) {
+			Text(
+				text = "/$total",
+				style = style,
+				fontWeight = FontWeight.SemiBold,
+				color = content,
+				maxLines = 1,
+			)
+		}
 	}
 }
 
@@ -275,7 +274,7 @@ private fun CoverStack(previews: List<Manga>, ring: Color, imageLoader: ImageLoa
 				contentDescription = null,
 				contentScale = ContentScale.Crop,
 				modifier = Modifier
-					.graphicsLayer { translationY = if (index % 2 == 0) 0f else 2.dp.toPx() } // a loose, hand-stacked look
+					.graphicsLayer { translationY = if (index % 2 == 0) 0f else 2.dp.toPx() }
 					.size(28.dp)
 					.clip(CircleShape)
 					.border(2.dp, ring, CircleShape)
@@ -294,7 +293,7 @@ private fun Chevron(isCollapsed: Boolean) {
 	)
 	Box(
 		modifier = Modifier
-			.size(32.dp)
+			.size(28.dp)
 			.clip(CircleShape)
 			.background(MaterialTheme.colorScheme.surfaceContainerHigh),
 		contentAlignment = Alignment.Center,
@@ -304,18 +303,12 @@ private fun Chevron(isCollapsed: Boolean) {
 			contentDescription = null,
 			tint = MaterialTheme.colorScheme.onSurfaceVariant,
 			modifier = Modifier
-				.size(22.dp)
-				// Rotated while drawing rather than as a layer property: the logs showed the spring running
-				// at full frame rate on lower sections while the arrow on screen stayed put.
+				.size(20.dp)
 				.drawWithContent { rotate(rotation) { this@drawWithContent.drawContent() } },
 		)
 	}
 }
 
-/**
- * A ring that fills up as entries of the section get picked (tapping picks the rest); once the
- * whole section is in, it blooms into a filled cookie with a check, echoing Explore's shape morph.
- */
 @Composable
 private fun SelectMark(selected: Int, total: Int, isAll: Boolean) {
 	val colors = MaterialTheme.colorScheme
