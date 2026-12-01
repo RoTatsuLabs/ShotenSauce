@@ -827,7 +827,7 @@
     <string name="auto_track_favourites_summary">Track a title on your signed-in trackers when you add it to favourites</string>
     <string name="auto_track_resend">Send progress again</string>
     <string name="auto_track_untracked">Track untracked favourites</string>
-    <string name="auto_track_idle">Tracks favourites that are not on a tracker yet</string>
+    <string name="auto_track_idle">Sends the progress of every favourite to its trackers again</string>
     <string name="auto_track_waiting">Waiting for a connection or for the tracker\'s rate limit</string>
     <string name="auto_track_progress">Tracking %1$d of %2$d</string>
     <string name="auto_track_done_text">%1$d tracked, %2$d need review, %3$d failed</string>
