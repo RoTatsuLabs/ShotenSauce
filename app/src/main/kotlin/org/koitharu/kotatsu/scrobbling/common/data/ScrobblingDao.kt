@@ -39,9 +39,6 @@ abstract class ScrobblingDao {
 	@Query("SELECT manga_id AS mangaId, scrobbler, target_id AS targetId FROM scrobblings")
 	abstract suspend fun findAllLinks(): List<ScrobblingLink>
 
-	@Query("SELECT manga_id FROM scrobblings WHERE scrobbler = :scrobbler")
-	abstract suspend fun findMangaIds(scrobbler: Int): LongArray
-
 	@Query("SELECT * FROM scrobblings WHERE scrobbler = :scrobbler")
 	abstract suspend fun findAllOf(scrobbler: Int): List<ScrobblingEntity>
 
