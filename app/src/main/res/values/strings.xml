@@ -1664,6 +1664,30 @@
     <string name="secret_code_short">The code must have at least 6 characters</string>
     <string name="secret_code_mismatch">The codes don\'t match</string>
     <string name="secret_code_saved">Secret code saved</string>
+    <string name="tracker_import">Import from trackers</string>
+    <string name="tracker_import_summary">Add the titles on your tracker lists to favourites</string>
+    <string name="tracker_import_statuses">Statuses to import</string>
+    <string name="tracker_import_put_in">Put them in</string>
+    <string name="tracker_import_mode_status">A category per status</string>
+    <string name="tracker_import_mode_existing">An existing category</string>
+    <string name="tracker_import_mode_type">A category per type</string>
+    <string name="tracker_import_category">Category</string>
+    <string name="tracker_import_category_default">From trackers</string>
+    <string name="tracker_import_info">Pick the trackers, the statuses and where the titles should go, then scan. The scan only searches your sources, nothing is added yet. Clear matches are ticked for you; tap any other title to pick its source. Add the ticked titles when you are happy. Scan again any time: everything that is not in favourites yet is tried again</string>
+    <string name="tracker_import_signed_in">Signed in</string>
+    <string name="tracker_import_scan">Scan lists</string>
+    <string name="tracker_import_scan_again">Scan again</string>
+    <string name="tracker_import_adding_progress">Adding %1$d of %2$d</string>
+    <plurals name="tracker_import_add">
+        <item quantity="one">Add %1$d to favourites</item>
+        <item quantity="other">Add %1$d to favourites</item>
+    </plurals>
+    <plurals name="tracker_import_added">
+        <item quantity="one">%1$d title added to favourites</item>
+        <item quantity="other">%1$d titles added to favourites</item>
+    </plurals>
+    <string name="tracker_import_search">Search in sources</string>
+    <string name="tracker_import_not_found">Not found in your sources</string>
     <string name="secret_lock_now">Lock now</string>
     <string name="secret_lock_now_summary">Leave the secret space and return to the main app</string>
     <string name="secret_storage_used">Storage used</string>

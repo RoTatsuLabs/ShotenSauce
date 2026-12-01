@@ -33,12 +33,14 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.stringList
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerListEntry
 import org.koitharu.kotatsu.scrobbling.kitsu.data.KitsuInterceptor.Companion.VND_JSON
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private const val BASE_WEB_URL = "https://kitsu.app"
+private const val LIST_PAGE_SIZE = 100
 
 // Kitsu stores reading dates as UTC timestamps and rejects a plain date
 private val KITSU_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter
@@ -291,6 +293,67 @@ class KitsuRepository(
 			result.add(getStringOrNull(key) ?: continue)
 		}
 		return result
+	}
+
+	override suspend fun loadList(): List<TrackerListEntry> {
+		val userId = (cachedUser ?: loadUser()).id
+		val result = ArrayList<TrackerListEntry>()
+		var offset = 0
+		while (true) {
+			val request = Request.Builder()
+				.get()
+				.url(
+					"$BASE_WEB_URL/api/edge/library-entries?filter[userId]=$userId&filter[kind]=manga" +
+						"&include=manga&page[limit]=$LIST_PAGE_SIZE&page[offset]=$offset",
+				)
+			val response = okHttp.newCall(request.build()).await().parseJson().ensureSuccess()
+			val data = response.getJSONArray("data")
+			val included = HashMap<Long, JSONObject>()
+			response.optJSONArray("included")?.let { arr ->
+				for (i in 0 until arr.length()) {
+					val item = arr.getJSONObject(i)
+					if (item.optString("type") == "manga") included[item.getAsLong("id")] = item
+				}
+			}
+			for (i in 0 until data.length()) {
+				val entry = data.getJSONObject(i)
+				val attrs = entry.getJSONObject("attributes")
+				val mangaId = entry.getJSONObject("relationships").getJSONObject("manga")
+					.optJSONObject("data")?.getAsLong("id") ?: continue
+				val manga = included[mangaId] ?: continue
+				result.add(
+					TrackerListEntry(
+						manga = kitsuManga(manga),
+						status = attrs.getStringOrNull("status"),
+						chapter = attrs.getIntOrDefault("progress", 0),
+					),
+				)
+			}
+			if (data.length() < LIST_PAGE_SIZE) break
+			offset += data.length()
+		}
+		return result
+	}
+
+	private fun kitsuManga(jo: JSONObject): ScrobblerManga {
+		val attrs = jo.getJSONObject("attributes")
+		val titles = attrs.getJSONObject("titles").valuesToStringList().ifEmpty {
+			listOfNotNull(attrs.getStringOrNull("canonicalTitle"))
+		}
+		val allTitles = titles + attrs.optJSONArray("abbreviatedTitles")?.toStringSet().orEmpty()
+		return ScrobblerManga(
+			id = jo.getAsLong("id"),
+			name = attrs.getStringOrNull("canonicalTitle") ?: titles.first(),
+			altName = titles.drop(1).joinToString().ifEmpty { null },
+			cover = attrs.optJSONObject("posterImage")?.getStringOrNull("small").orEmpty(),
+			url = "$BASE_WEB_URL/manga/${attrs.getString("slug")}",
+			isBestMatch = false,
+			names = allTitles,
+			kind = attrs.getStringOrNull("subtype"),
+			year = attrs.getStringOrNull("startDate")?.take(4)?.toIntOrNull(),
+			chapters = attrs.optInt("chapterCount").takeIf { it > 0 },
+			titles = allTitles,
+		)
 	}
 
 	private inline fun JSONObject.putJO(name: String, init: JSONObject.() -> Unit) {

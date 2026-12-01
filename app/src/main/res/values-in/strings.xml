@@ -1579,6 +1579,28 @@
     <string name="secret_code_short">Kode minimal 6 karakter</string>
     <string name="secret_code_mismatch">Kode tidak sama</string>
     <string name="secret_code_saved">Kode rahasia tersimpan</string>
+    <string name="tracker_import">Impor dari tracker</string>
+    <string name="tracker_import_summary">Tambahkan judul di daftar tracker ke favorit</string>
+    <string name="tracker_import_statuses">Status yang diimpor</string>
+    <string name="tracker_import_put_in">Masukkan ke</string>
+    <string name="tracker_import_mode_status">Kategori per status</string>
+    <string name="tracker_import_mode_existing">Kategori yang sudah ada</string>
+    <string name="tracker_import_mode_type">Kategori per tipe</string>
+    <string name="tracker_import_category">Kategori</string>
+    <string name="tracker_import_category_default">Dari tracker</string>
+    <string name="tracker_import_info">Pilih tracker, status, dan tujuan judulnya, lalu pindai. Pemindaian hanya mencari di sumber Anda, belum ada yang ditambahkan. Yang cocok sudah dicentang; ketuk judul lain untuk memilih sumbernya. Tambahkan judul yang dicentang kalau sudah pas. Pindai lagi kapan saja: semua yang belum ada di favorit dicoba lagi</string>
+    <string name="tracker_import_signed_in">Sudah masuk</string>
+    <string name="tracker_import_scan">Pindai daftar</string>
+    <string name="tracker_import_scan_again">Pindai lagi</string>
+    <string name="tracker_import_adding_progress">Menambahkan %1$d dari %2$d</string>
+    <plurals name="tracker_import_add">
+        <item quantity="other">Tambahkan %1$d ke favorit</item>
+    </plurals>
+    <plurals name="tracker_import_added">
+        <item quantity="other">%1$d judul ditambahkan ke favorit</item>
+    </plurals>
+    <string name="tracker_import_search">Cari di sumber</string>
+    <string name="tracker_import_not_found">Tidak ditemukan di sumber Anda</string>
     <string name="secret_lock_now">Kunci sekarang</string>
     <string name="secret_lock_now_summary">Keluar dari ruang rahasia dan kembali ke aplikasi utama</string>
     <string name="secret_storage_used">Penyimpanan terpakai</string>

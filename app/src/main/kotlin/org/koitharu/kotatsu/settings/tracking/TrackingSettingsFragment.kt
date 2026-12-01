@@ -98,6 +98,13 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 						)
 					},
 					onCancelTrack = { viewLifecycleOwner.lifecycleScope.launch { autoTrackScheduler.stop() } },
+					onOpenImport = {
+						(activity as? SettingsActivity)?.openFragment(
+							TrackerImportSettingsFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
 					onOpenSmartCategories = {
 						(activity as? SettingsActivity)?.openFragment(
 							SmartCategoriesSettingsFragment::class.java,
@@ -182,6 +189,7 @@ private fun TrackingScreen(
 	onTrackUntracked: () -> Unit,
 	onOpenBulkTrack: () -> Unit,
 	onCancelTrack: () -> Unit,
+	onOpenImport: () -> Unit,
 	onOpenSmartCategories: () -> Unit,
 	onOpenSmartStatus: () -> Unit,
 	onOpenReview: () -> Unit,
@@ -278,6 +286,15 @@ private fun TrackingScreen(
 						icon = R.drawable.ic_bulk_track,
 						shape = pos.shape,
 						onClick = onOpenBulkTrack,
+					)
+				}
+				item { pos ->
+					NavigationSettingsItem(
+						title = stringResource(R.string.tracker_import),
+						subtitle = stringResource(R.string.tracker_import_summary),
+						icon = R.drawable.ic_sync_alt,
+						shape = pos.shape,
+						onClick = onOpenImport,
 					)
 				}
 				item { pos ->

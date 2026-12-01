@@ -9,6 +9,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerListEntry
 
 interface ScrobblerRepository {
 
@@ -38,6 +39,12 @@ interface ScrobblerRepository {
 	suspend fun findManga(query: String, offset: Int, type: ScrobblerMangaType): List<ScrobblerManga>
 
 	suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo
+
+	/**
+	 * Every title on the signed-in user's list, whatever its status. Read only. Services whose list
+	 * cannot be read yet return nothing.
+	 */
+	suspend fun loadList(): List<TrackerListEntry> = emptyList()
 
 	/**
 	 * Registers the manga on the service, or adopts the entry already there.
