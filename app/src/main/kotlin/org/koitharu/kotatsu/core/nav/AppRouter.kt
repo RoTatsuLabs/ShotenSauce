@@ -622,12 +622,14 @@ class AppRouter private constructor(
         }.showDistinct()
     }
 
-    fun showScrobblingSelectorSheet(manga: Manga, scrobblerService: ScrobblerService?) {
-        ScrobblingSelectorSheet().withArgs(2) {
+    /** @param isBulkPick opens on Link your library's saved results and hands the pick back to it. */
+    fun showScrobblingSelectorSheet(manga: Manga, scrobblerService: ScrobblerService?, isBulkPick: Boolean = false) {
+        ScrobblingSelectorSheet().withArgs(3) {
             putParcelable(KEY_MANGA, ParcelableManga(manga))
             if (scrobblerService != null) {
                 putInt(KEY_ID, scrobblerService.id)
             }
+            putBoolean(KEY_BULK_PICK, isBulkPick)
         }.show()
     }
 
@@ -887,6 +889,10 @@ class AppRouter private constructor(
             Intent(context, SettingsActivity::class.java)
                 .setAction(ACTION_TRACKER)
 
+        fun bulkTrackIntent(context: Context) =
+            Intent(context, SettingsActivity::class.java)
+                .setAction(ACTION_BULK_TRACK)
+
         fun proxySettingsIntent(context: Context) =
             Intent(context, SettingsActivity::class.java)
                 .setAction(ACTION_PROXY)
@@ -966,6 +972,8 @@ class AppRouter private constructor(
         const val ACTION_MANAGE_DISCORD = "${BuildConfig.APPLICATION_ID}.action.MANAGE_DISCORD"
         const val ACTION_SUGGESTIONS = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SUGGESTIONS"
         const val ACTION_TRACKER = "${BuildConfig.APPLICATION_ID}.action.MANAGE_TRACKER"
+        const val ACTION_BULK_TRACK = "${BuildConfig.APPLICATION_ID}.action.BULK_TRACK"
+        const val KEY_BULK_PICK = "bulk_pick"
 
         private const val TYPE_TEXT = "text/plain"
         private const val TYPE_CBZ = "application/x-cbz"

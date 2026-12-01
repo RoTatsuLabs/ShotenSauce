@@ -2,39 +2,17 @@
 
 ## Unreleased
 
+## 1.2.0 (2026-11-27)
+
 ### New
+- Link your whole library to a tracker in one go, instead of one title at a time
+- Unlinking a tracker can also remove the title from your list on its website
 - Sync between trackers, shown once you are signed in to two or more: drag them into a priority order, and chapters, rating and status from the highest one that has them are copied to the other trackers a title is linked to when you open it; chapters only move forward
 - Source lists have a "Hide read" switch next to "Hide duplicates" that leaves out titles you have already started reading
 - Release calendar, opened from the Feed menu: a week of new chapters from your favourites, by the day each went up
 - Source lists have a "Hide duplicates" switch, in the display sheet and in appearance settings, that leaves out titles already favourited from another source
 - A chapter that will not load is read from another source with the same favourited title and chapter number; the switch is in reader settings
-
-### Improved
-- Tracker covers on the title page and in the tracker sheet are blurred together with the title's own cover when "Blur sensitive covers" is on
-- The duplicate icon on cards is white instead of orange
-- Title details: the progress card shows when a title usually updates (a weekday or every few days, worked out from its latest chapter dates) on one line with the time left
-- About has a "Pre-release versions" switch so the update check can also offer beta builds
-- Linking a tracker by hand puts the entry that clearly matches the title first in the results
-- Title details: tapping the release schedule on the progress card lists the newest chapters with their dates
-- Tapping the duplicate chip on a grid card opens the favourite it matches; titles with different accents (e.g. é and e) now count as the same
-- The duplicate chip on grid cards sits right above the title wherever the title is, so a long progress chip no longer pushes it down
-- Title details: reading progress and the type share one card, with the type as a chip beside the chapter
-- Tracker search tries look-alike spellings when a title finds nothing: curly quotes, backticks and fancy dashes become plain ones, then apostrophes are dropped, then every symbol becomes a space
-
-### Fixed
-- With the status bar hidden, bottom sheets no longer start at the top of the screen before sliding down
-- Title details: the disc behind the pull-to-refresh indicator takes the colours of the page instead of the theme default
-- Title details: the pull-to-refresh indicator follows the cover colour and slides back out of sight when you drag back up before letting go
-- Check for updates reads the version from the release tag, so a release named "ShotenSauce 1.2.0" is no longer treated as older than 1.1.5
-
-### Changes
-- Swiping sideways to switch main tabs is removed
-
-## 1.2.0 (2026-11-27)
-
-### New
 - Favourites: pull a category down to check all of its titles for new chapters
-- Swipe sideways on any main tab to open the neighbouring one, once nothing on screen can still scroll that way, and the page follows your finger
 - Personal notes on a title, on their own screen: Markdown like Discord and Telegram (bold, italic, underline, strikethrough, spoilers, code, quotes, lists, checklists), `@ch12` mentions that open the reader, and a compact toolbar
 - Title details show the type (Manga, Manhwa, Manhua, Webtoon...) in an info grid with rating, language and last update, and a card lists every alternative title
 - Track untracked favourites can be run again any time: also search titles that need review again, or send progress for every favourite again
@@ -49,6 +27,21 @@
 - History got a refresh: tidier date sections (today, yesterday, this week, then by month) with how many you read in each, tap a section to fold it away and the app remembers (or open them all again from the ⋮ menu), and hold one to select everything in it
 
 ### Improved
+- Tracker search results show the type, year and chapter count, so the right one's easy to spot
+- Redesigned the updates feed, with last updated time, source filters and clearing read entries
+- Pop-up messages always show above the nav bar now, and you can swipe them down to dismiss
+- History's date sections are more compact, and you can fold them all at once too
+- Migrating extensions keeps manga and novels apart, picks the match with most chapters and shows chapter differences
+- Tracker covers on the title page and in the tracker sheet are blurred together with the title's own cover when "Blur sensitive covers" is on
+- The duplicate icon on cards is white instead of orange
+- Title details: the progress card shows when a title usually updates (a weekday or every few days, worked out from its latest chapter dates) on one line with the time left
+- About has a "Pre-release versions" switch so the update check can also offer beta builds
+- Linking a tracker by hand puts the entry that clearly matches the title first in the results
+- Title details: tapping the release schedule on the progress card lists the newest chapters with their dates
+- Tapping the duplicate chip on a grid card opens the favourite it matches; titles with different accents (e.g. é and e) now count as the same
+- The duplicate chip on grid cards sits right above the title wherever the title is, so a long progress chip no longer pushes it down
+- Title details: reading progress and the type share one card, with the type as a chip beside the chapter
+- Tracker search tries look-alike spellings when a title finds nothing: curly quotes, backticks and fancy dashes become plain ones, then apostrophes are dropped, then every symbol becomes a space
 - Google Drive sync is removed, with its settings entry, sign-in step in the welcome screen and Google Play Services dependency
 - Import from tracker shows what each field is now against what the tracker has, preselects only real changes, applies them all one way (replace, append or fill), and lets you pick the cover quality
 - Smart reading status has its own screen: choose when titles start, resume or re-read, and how finishing works, with an optional prompt before any change; "Sync progress from tracking services" moved to Services
@@ -88,17 +81,22 @@
 - MangaBaka's icon shows in colour in the trackers menu instead of a blank silhouette
 - Option pickers across settings and the reader got the new expressive look, the picked one turns into a pill with a checkmark, and so do the filter chips in history
 - The Expressive theme is now called Dynamic
-- New scrollbar: a thin line that swells into a chunky handle when you grab it, with a rounder label riding on it and a light tick as you pass each section
 
 ### Fixed
-- Newer Keiyoushi extensions like MangaFire no longer fail on a manga's page with a "must not be called concurrently" error
-- The dictionary popup opens at half the screen instead of jumping to full screen for long meanings
-- Restoring a Mihon backup brings back the right tracker ratings and statuses
-- Opening a chapter no longer occasionally lands on a neighbouring chapter instead of the one you tapped
-- Changing a cover from the full-screen cover view shows the new one right away
-- Dynamic theme no longer shows black text and icons on some phones like Vivo
-- A crash report no longer pops up again on every start after you copied it
-- Suggestion notifications come one at a time again instead of up to four at once
+- SFW only mode still showing titles from 18+ extensions in favourites, history, feed and suggestions
+- Getting new chapter notifications way more often than the check frequency you picked
+- Copy details on the crash popup copying nothing or crashing the app
+- Other small bug fixes
+- With the status bar hidden, bottom sheets no longer start at the top of the screen before sliding down
+- Title details: the disc behind the pull-to-refresh indicator takes the colours of the page instead of the theme default
+- Title details: the pull-to-refresh indicator follows the cover colour and slides back out of sight when you drag back up before letting go
+- Check for updates reads the version from the release tag, so a release named "ShotenSauce 1.2.0" is no longer treated as older than 1.1.5
+- Newer Keiyoushi extensions like MangaFire failing on a manga's page
+- Wrong tracker ratings and statuses after restoring a Mihon backup
+- Opening a chapter sometimes opening the one next to it
+- Black text and icons in the Dynamic theme on some phones
+- The crash report popping up on every start
+- Up to four suggestion notifications at once
 - Other small bug fixes
 
 ## 1.1.5 (2026-11-20)

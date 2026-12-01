@@ -27,6 +27,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
 import androidx.work.await
+import androidx.work.workDataOf
 import dagger.Lazy
 import dagger.Reusable
 import dagger.assisted.Assisted
@@ -41,9 +42,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.exceptions.CloudFlareException
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
 import org.koitharu.kotatsu.core.model.ids
@@ -59,7 +58,6 @@ import org.koitharu.kotatsu.download.ui.worker.DownloadTask
 import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
-import org.koitharu.kotatsu.parsers.util.toIntUp
 import org.koitharu.kotatsu.settings.work.PeriodicWorkScheduler
 import org.koitharu.kotatsu.tracker.domain.CheckNewChaptersUseCase
 import org.koitharu.kotatsu.tracker.domain.GetTracksUseCase
@@ -67,7 +65,6 @@ import org.koitharu.kotatsu.tracker.domain.model.MangaTracking
 import org.koitharu.kotatsu.tracker.domain.model.MangaUpdates
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
-import javax.inject.Provider
 import kotlin.math.roundToInt
 import androidx.appcompat.R as appcompatR
 
@@ -89,9 +86,9 @@ class TrackWorker @AssistedInject constructor(
 
 	override suspend fun doWork(): Result {
 		notificationHelper.updateChannels()
-		val isForeground = trySetForeground()
+		trySetForeground()
 		return try {
-			doWorkImpl(isFullRun = isForeground && TAG_ONESHOT in tags)
+			doWorkImpl()
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Throwable) {
@@ -104,16 +101,18 @@ class TrackWorker @AssistedInject constructor(
 		}
 	}
 
-	private suspend fun doWorkImpl(isFullRun: Boolean): Result {
+	private suspend fun doWorkImpl(): Result {
 		if (!settings.isTrackerEnabled) {
 			return Result.success()
 		}
 		migrateLegacyDownloadStrategy()
 		val categoryId = inputData.getLong(KEY_CATEGORY, NO_CATEGORY)
 		val tracks = if (categoryId == NO_CATEGORY) {
-			getTracksUseCase(if (isFullRun) Int.MAX_VALUE else BATCH_SIZE)
+			// Like Mihon, every run checks every title, so the chosen interval is how often notifications can come.
+			// If a run is cut short, the next one starts with the titles checked longest ago.
+			getTracksUseCase(Int.MAX_VALUE)
 		} else {
-			// A category refresh checks every title of that category, not just the next batch
+			// A category refresh checks every title of that category
 			val ids = (if (categoryId == ALL_CATEGORIES) {
 				favouritesRepository.getAllManga()
 			} else {
@@ -160,6 +159,7 @@ class TrackWorker @AssistedInject constructor(
 					}
 				}
 			}.onEachIndexed { index, it ->
+				setProgress(workDataOf(DATA_PROGRESS to index + 1, DATA_MAX to tracks.size))
 				if (applicationContext.checkNotificationPermission(WORKER_CHANNEL_ID)) {
 					notificationManager.notify(
 						WORKER_NOTIFICATION_ID,
@@ -308,7 +308,6 @@ class TrackWorker @AssistedInject constructor(
 	class Scheduler @Inject constructor(
 		private val workManager: WorkManager,
 		private val settings: AppSettings,
-		private val dbProvider: Provider<MangaDatabase>,
 	) : PeriodicWorkScheduler {
 
 		override suspend fun schedule() {
@@ -317,9 +316,7 @@ class TrackWorker @AssistedInject constructor(
 				return unschedule()
 			}
 			val constraints = createConstraints()
-			val runCount = dbProvider.get().getTracksDao().getTracksCount()
-			val runsPerFullCheck = (runCount / BATCH_SIZE.toFloat()).toIntUp().coerceAtLeast(1)
-			val interval = (18 / runsPerFullCheck / frequency).roundToInt().coerceAtLeast(2)
+			val interval = (18f / frequency).roundToInt().coerceAtLeast(2)
 			val request = PeriodicWorkRequestBuilder<TrackWorker>(interval.toLong(), TimeUnit.HOURS)
 				.setConstraints(constraints)
 				.addTag(TAG)
@@ -369,10 +366,24 @@ class TrackWorker @AssistedInject constructor(
 		}
 
 		fun observeIsRunning(): Flow<Boolean> {
+			return observeWorkState().map { it.isRunning }
+		}
+
+		fun observeWorkState(): Flow<TrackerWorkState> {
 			val query = WorkQuery.Builder.fromTags(listOf(TAG, TAG_ONESHOT)).build()
 			return workManager.getWorkInfosFlow(query)
 				.map { works ->
-					works.any { x -> isTrackerWorkActive(x.state, x.tags) }
+					val active = works.firstOrNull { x -> x.state == WorkInfo.State.RUNNING }
+						?: works.firstOrNull { x -> isTrackerWorkActive(x.state, x.tags) }
+					if (active == null) {
+						TrackerWorkState.IDLE
+					} else {
+						TrackerWorkState(
+							isRunning = true,
+							progress = active.progress.getInt(DATA_PROGRESS, 0),
+							max = active.progress.getInt(DATA_MAX, 0),
+						)
+					}
 				}
 		}
 
@@ -391,8 +402,19 @@ class TrackWorker @AssistedInject constructor(
 		private const val ALL_CATEGORIES = 0L
 		const val TAG_ONESHOT = TAG_ONESHOT_VALUE
 		const val MAX_PARALLELISM = 6
-		val BATCH_SIZE = if (BuildConfig.DEBUG) 20 else 46
 		const val SETTINGS_ACTION_CODE = 5
+		const val DATA_PROGRESS = "progress"
+		const val DATA_MAX = "max"
+	}
+}
+
+data class TrackerWorkState(
+	val isRunning: Boolean,
+	val progress: Int,
+	val max: Int,
+) {
+	companion object {
+		val IDLE = TrackerWorkState(isRunning = false, progress = 0, max = 0)
 	}
 }
 
