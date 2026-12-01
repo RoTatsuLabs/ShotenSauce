@@ -40,7 +40,6 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
-import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackFragment
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.reader.ui.eyeReminderDuration
@@ -96,13 +95,6 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 					onOpenTracking = {
 						(activity as? SettingsActivity)?.openFragment(
 							TrackingSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenBulkTrack = {
-						(activity as? SettingsActivity)?.openFragment(
-							BulkTrackFragment::class.java,
 							null,
 							isFromRoot = false,
 						)
@@ -201,7 +193,6 @@ private fun ServicesScreen(
 	tracked: Set<ScrobblerService>,
 	onOpenPriority: () -> Unit,
 	onOpenTracking: () -> Unit,
-	onOpenBulkTrack: () -> Unit,
 	onOpenSuggestions: () -> Unit,
 	onOpenStatistics: () -> Unit,
 	onScrobblerClick: (ScrobblerService) -> Unit,
@@ -367,18 +358,6 @@ private fun ServicesScreen(
 							icon = R.drawable.ic_sync_alt,
 							shape = pos.shape,
 							onClick = onOpenTracking,
-						)
-					}
-				}
-				Spacer(Modifier.height(8.dp).fillMaxWidth())
-				SettingsGroup {
-					item { pos ->
-						NavigationSettingsItem(
-							title = stringResource(R.string.bulk_track),
-							subtitle = stringResource(R.string.bulk_track_summary),
-							icon = R.drawable.ic_bulk_track,
-							shape = pos.shape,
-							onClick = onOpenBulkTrack,
 						)
 					}
 				}
