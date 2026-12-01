@@ -335,7 +335,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		popup.setOnDismissListener {
 			providers.forEach { it.onMenuClosed(menu) }
 		}
-		if (!SecretSpace.isActive) {
+		if (!SecretSpace.isActive && (!SecretSpace.hasCode || SecretSpace.isHoldEntry)) {
 			popup.setOnItemHoldListener(R.id.action_incognito, SECRET_HOLD_MS) { SecretGate.open(this) }
 		}
 		popup.show()

@@ -2,10 +2,25 @@
 
 ## Unreleased
 
+### New
+- The secret space can delete itself without any notice after 5, 10 or 15 wrong PINs (off by default), set in the secret space settings
+- A duress PIN opens an empty secret space and deletes the real one in the background, set in the secret space settings
+- The secret space settings list the wrong PINs that were entered, and entering the space shows them first
+- Inside the secret space you can switch the way in back to holding Incognito instead of the code in the search bar
+- The secret space can be exported to one file locked with a password and imported back, for example on a new phone
+
+- The secret space opens with a secret code typed in the search bar instead of holding Incognito; set it up by holding the app logo in About for two seconds until it plays the launch animation, then sending any search
+- The secret space settings can change the secret code
+
+### Fixed
+- The secret space no longer asks you to create a PIN every time you enter; the PIN was lost because the app restarted before it was saved
+
 ### Improved
+- The PIN is typed on an on-screen keypad instead of the system keyboard
 - Link your library matches titles the way Track untracked favourites did: alternative titles, look-alike spellings and a check that the type fits, with the closest entry first when nothing is clear, and it shares the tracker rate limit with the rest of the app
 
 ### Changes
+- The secret space PIN is stored with PBKDF2 and a random salt, wrong tries lock the check for a growing time, and the PIN dialogs block screenshots; older PINs upgrade on the next correct entry
 - Track untracked favourites in the tracking options is replaced by Link your library; "Send progress again" keeps the pass that sends every favourite's progress once more
 
 ## 1.2.0 (2026-11-27)
