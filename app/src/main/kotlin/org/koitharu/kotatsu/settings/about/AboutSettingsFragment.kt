@@ -9,6 +9,23 @@ import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import android.graphics.Matrix
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.viewinterop.AndroidView
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+import org.koitharu.kotatsu.secret.SecretSpace
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -312,6 +329,9 @@ private fun AboutScreen(
 	}
 }
 
+private const val LOGO_HOLD_MS = 2000L
+private const val LOGO_INTRO_MS = 1100L
+
 @Composable
 private fun AboutHero(appVersion: String) {
 	val cs = MaterialTheme.colorScheme
@@ -386,20 +406,70 @@ private fun AboutHero(appVersion: String) {
 		) {
 			// Logo: rounded-squircle tile on a soft tonal plate, so the adaptive icon reads
 			// as a proper app mark rather than a tiny circle.
+			val haptics = LocalHapticFeedback.current
+			var playing by remember { mutableStateOf(false) }
+			var celebrate by remember { mutableIntStateOf(0) }
+			LaunchedEffect(celebrate) {
+				if (celebrate > 0) {
+					playing = true
+					delay(LOGO_INTRO_MS)
+					playing = false
+				}
+			}
 			Box(
 				modifier = Modifier
 					.size(108.dp)
 					.clip(RoundedCornerShape(34.dp))
-					.background(cs.onPrimaryContainer.copy(alpha = 0.10f)),
+					.background(cs.onPrimaryContainer.copy(alpha = 0.10f))
+					.pointerInput(Unit) {
+						awaitEachGesture {
+							awaitFirstDown()
+							val held = withTimeoutOrNull(LOGO_HOLD_MS) {
+								waitForUpOrCancellation()
+								true
+							} == null
+							if (held) {
+								if (SecretSpace.arm()) {
+									haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+									celebrate++
+								}
+								waitForUpOrCancellation()
+							}
+						}
+					},
 				contentAlignment = Alignment.Center,
 			) {
-				Image(
-					painter = rememberAnyDrawablePainter(org.koitharu.kotatsu.R.mipmap.ic_launcher),
-					contentDescription = null,
-					modifier = Modifier
-						.size(88.dp)
-						.clip(RoundedCornerShape(26.dp)),
-				)
+				if (playing) {
+					// The same animated logo the app plays on launch: the cookie pops in, then the pieces spring together
+					val context = LocalContext.current
+					val themed = remember(context) {
+						android.view.ContextThemeWrapper(
+							context,
+							AppSettings(context.applicationContext).colorScheme.splashThemeResId,
+						)
+					}
+					AndroidView(
+						modifier = Modifier.size(108.dp),
+						factory = {
+							android.widget.ImageView(themed).apply {
+								val avd = androidx.core.content.ContextCompat.getDrawable(
+									themed,
+									org.koitharu.kotatsu.R.drawable.avd_splash,
+								)
+								setImageDrawable(avd)
+								(avd as? android.graphics.drawable.Animatable)?.start()
+							}
+						},
+					)
+				} else {
+					Image(
+						painter = rememberAnyDrawablePainter(org.koitharu.kotatsu.R.mipmap.ic_launcher),
+						contentDescription = null,
+						modifier = Modifier
+							.size(88.dp)
+							.clip(RoundedCornerShape(26.dp)),
+					)
+				}
 			}
 			Text(
 				text = stringResource(R.string.app_name),

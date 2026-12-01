@@ -5,16 +5,20 @@ import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.widget.TextView
 import androidx.core.net.toUri
+import androidx.fragment.app.FragmentActivity
 import com.google.android.material.search.SearchView
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.parser.MangaLinkResolver
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.ui.dialog.showTextInputDialog
+import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.search.domain.SearchKind
 import org.koitharu.kotatsu.search.domain.joinTagQuery
+import org.koitharu.kotatsu.secret.SecretGate
+import org.koitharu.kotatsu.secret.SecretSpace
 
 class SearchSuggestionListenerImpl(
 	private val router: AppRouter,
@@ -40,6 +44,27 @@ class SearchSuggestionListenerImpl(
 		} else {
 			searchView.setText(query)
 			searchView.editText.setSelection(searchView.editText.length())
+		}
+	}
+
+	/** The hidden entrance: an armed setup or the secret code never runs as a search and is never saved. */
+	private fun handleSecret(query: String): Boolean {
+		if (SecretSpace.isActive) {
+			return false
+		}
+		val activity = searchView.context.findActivity() as? FragmentActivity ?: return false
+		return when {
+			SecretSpace.consumeArm() -> {
+				searchView.setText("")
+				SecretGate.setup(activity)
+				true
+			}
+			SecretSpace.isCode(query) -> {
+				searchView.setText("")
+				SecretGate.open(activity)
+				true
+			}
+			else -> false
 		}
 	}
 
@@ -112,6 +137,9 @@ class SearchSuggestionListenerImpl(
 		event: KeyEvent?
 	): Boolean {
 		val query = v?.text?.toString()
+		if (handleSecret(query.orEmpty())) {
+			return true
+		}
 		if (query.isNullOrEmpty()) {
 			return false
 		}
