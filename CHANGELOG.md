@@ -22,6 +22,7 @@
 - Refreshed history to match favourites, with compact sections and a fold-all option
 
 ### Changes
+- The secret space unlocks with the fingerprint by default when the device has one
 - The secret space PIN is stored with PBKDF2 and a random salt, wrong tries lock the check for a growing time, and the PIN dialogs block screenshots; older PINs upgrade on the next correct entry
 - Track untracked favourites in the tracking options is replaced by Link your library; "Send progress again" keeps the pass that sends every favourite's progress once more
 

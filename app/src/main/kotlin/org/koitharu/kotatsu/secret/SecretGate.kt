@@ -1,21 +1,16 @@
 package org.koitharu.kotatsu.secret
 
 import android.text.InputType
-import android.view.Gravity
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.GridLayout
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.koitharu.kotatsu.R
 
@@ -37,7 +32,12 @@ object SecretGate {
 
 	private fun askPin(activity: FragmentActivity) {
 		if (rejectIfLocked(activity)) return
-		showPinDialog(activity, R.string.secret_enter_pin) { pin ->
+		val fingerprint: (() -> Unit)? = if (canUseBiometric(activity)) {
+			{ askBiometric(activity) }
+		} else {
+			null
+		}
+		showPinDialog(activity, R.string.secret_enter_pin, fingerprint) { pin ->
 			when (SecretSpace.checkPin(pin, allowDuress = true)) {
 				SecretSpace.PinResult.OK -> proceed(activity)
 				SecretSpace.PinResult.DURESS -> SecretSpace.enterDecoy(activity)
@@ -250,36 +250,15 @@ object SecretGate {
 				if (repeated == pin) {
 					SecretSpace.setPin(pin)
 					if (andCode) {
-						askCode(activity) { offerBiometric(activity) }
+						askCode(activity) { SecretSpace.enter(activity) }
 					} else {
-						offerBiometric(activity)
+						SecretSpace.enter(activity)
 					}
 				} else {
 					Toast.makeText(activity, R.string.secret_pin_mismatch, Toast.LENGTH_SHORT).show()
 				}
 			}
 		}
-	}
-
-	/** Asks how to unlock. Skipped when the device has no usable fingerprint. */
-	private fun offerBiometric(activity: FragmentActivity) {
-		if (!canUseBiometric(activity)) {
-			SecretSpace.enter(activity)
-			return
-		}
-		MaterialAlertDialogBuilder(activity)
-			.setTitle(R.string.secret_unlock_method)
-			.setCancelable(false)
-			.setItems(
-				arrayOf(
-					activity.getString(R.string.secret_method_fingerprint),
-					activity.getString(R.string.secret_method_pin),
-				),
-			) { _, which ->
-				SecretSpace.isBiometricEnabled = which == 0
-				SecretSpace.enter(activity)
-			}
-			.show()
 	}
 
 	/** Changes the PIN after checking the current one. */
@@ -361,85 +340,11 @@ object SecretGate {
 	private fun canUseBiometric(activity: FragmentActivity) =
 		BiometricManager.from(activity).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
 
-	/** A keypad dialog; the PIN never goes through the system keyboard. */
-	private fun showPinDialog(activity: FragmentActivity, titleRes: Int, onResult: (String) -> Unit) {
-		val density = activity.resources.displayMetrics.density
-		val pin = StringBuilder()
-		val dots = TextView(activity).apply {
-			textSize = 22f
-			gravity = Gravity.CENTER
-			letterSpacing = 0.3f
-		}
-		fun refresh() {
-			val total = maxOf(MIN_PIN_LENGTH, pin.length)
-			dots.text = "\u25CF".repeat(pin.length) + "\u25CB".repeat(total - pin.length)
-		}
-		refresh()
-		val grid = GridLayout(activity).apply {
-			columnCount = 3
-			useDefaultMargins = false
-		}
-		fun key(label: String, onClick: () -> Unit, onLong: (() -> Unit)? = null) {
-			val button = MaterialButton(
-				activity,
-				null,
-				com.google.android.material.R.attr.materialButtonOutlinedStyle,
-			).apply {
-				text = label
-				textSize = 22f
-				isAllCaps = false
-				setOnClickListener { onClick() }
-				onLong?.let { action -> setOnLongClickListener { action(); true } }
-			}
-			grid.addView(
-				button,
-				GridLayout.LayoutParams(GridLayout.spec(GridLayout.UNDEFINED, 1f), GridLayout.spec(GridLayout.UNDEFINED, 1f)).apply {
-					width = 0
-					height = (60 * density).toInt()
-					setMargins((3 * density).toInt(), (3 * density).toInt(), (3 * density).toInt(), (3 * density).toInt())
-				},
-			)
-		}
-		fun digit(d: Int) = key(d.toString(), {
-			if (pin.length < MAX_PIN_LENGTH) {
-				pin.append(d)
-				refresh()
-			}
-		})
-		(1..9).forEach(::digit)
-		key(" ", {})
-		digit(0)
-		key("\u232B", {
-			if (pin.isNotEmpty()) {
-				pin.setLength(pin.length - 1)
-				refresh()
-			}
-		}, {
-			pin.setLength(0)
-			refresh()
-		})
-		val padding = (20 * density).toInt()
-		val container = LinearLayout(activity).apply {
-			orientation = LinearLayout.VERTICAL
-			setPadding(padding, padding / 2, padding, 0)
-			addView(dots, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-			addView(
-				grid,
-				LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-					.apply { topMargin = padding / 2 },
-			)
-		}
-		MaterialAlertDialogBuilder(activity)
-			.setTitle(titleRes)
-			.setView(container)
-			.setPositiveButton(android.R.string.ok) { _, _ ->
-				val result = pin.toString()
-				pin.setLength(0)
-				onResult(result)
-			}
-			.setNegativeButton(android.R.string.cancel, null)
-			.create()
-			.apply { window?.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
-			.show()
-	}
+	/** The keypad popup; the PIN never goes through the system keyboard. */
+	private fun showPinDialog(
+		activity: FragmentActivity,
+		titleRes: Int,
+		onFingerprint: (() -> Unit)? = null,
+		onResult: (String) -> Unit,
+	) = showPinPad(activity, titleRes, onFingerprint, onResult)
 }

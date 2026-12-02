@@ -1621,6 +1621,7 @@
     <string name="secret_wrong_pin">Wrong PIN</string>
     <string name="secret_locked_out">Too many wrong tries. Try again in %1$d seconds</string>
     <string name="secret_pin_too_short">The PIN must have at least 4 digits</string>
+    <string name="secret_pin_hint">Enter your PIN</string>
     <string name="secret_pin_mismatch">The PINs do not match</string>
     <string name="secret_use_biometric">Use fingerprint to unlock?</string>
     <string name="secret_use_pin">Use PIN</string>
