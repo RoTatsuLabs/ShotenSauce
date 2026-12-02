@@ -14,6 +14,7 @@ import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.stats.data.StatsRepository
 import org.koitharu.kotatsu.stats.domain.ReadingStats
+import org.koitharu.kotatsu.stats.domain.StatsKind
 import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import javax.inject.Inject
 
@@ -24,6 +25,7 @@ class StatsViewModel @Inject constructor(
 ) : BaseViewModel() {
 
 	val period = MutableStateFlow(StatsPeriod.ALL)
+	val kind = MutableStateFlow(StatsKind.ALL)
 	val selectedCategories = MutableStateFlow<Set<Long>>(emptySet())
 	val onActionDone = MutableEventFlow<ReversibleAction>()
 	val favoriteCategories = favouritesRepository.observeCategories()
@@ -32,8 +34,9 @@ class StatsViewModel @Inject constructor(
 
 	init {
 		launchJob(Dispatchers.Default) {
-			combine(period, selectedCategories, ::Pair).collectLatest { (p, categories) ->
-				stats.value = withLoading { repository.getStatsSnapshot(p, categories) }
+			combine(period, selectedCategories, kind) { p, categories, k -> Triple(p, categories, k) }
+				.collectLatest { (p, categories, k) ->
+				stats.value = withLoading { repository.getStatsSnapshot(p, categories, k) }
 			}
 		}
 	}

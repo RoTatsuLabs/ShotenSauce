@@ -111,6 +111,7 @@ import org.koitharu.kotatsu.databinding.ItemErrorStateBinding
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.util.ifZero
+import org.koitharu.kotatsu.reader.domain.NovelSourceFallback
 import org.koitharu.kotatsu.reader.ui.BookSearch
 import org.koitharu.kotatsu.reader.ui.DictionarySheet
 import org.koitharu.kotatsu.reader.ui.ReaderState
@@ -149,6 +150,9 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 	@Inject
 	lateinit var mangaRepositoryFactory: MangaRepository.Factory
+
+	@Inject
+	lateinit var novelFallback: NovelSourceFallback
 
 	@Inject
 	lateinit var tts: ReaderTts
@@ -531,7 +535,12 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		} else {
 			null
 		}
-		return PreparedBook(items, HybridContentSource(archives, repository, source))
+		val fallback: (suspend (MangaChapter) -> String?)? = if (repository != null) {
+			{ chapter -> novelFallback.loadHtml(manga, chapter) }
+		} else {
+			null
+		}
+		return PreparedBook(items, HybridContentSource(archives, repository, source, fallback))
 	}
 
 	private fun ensureChaptersLoaded(range: IntRange) {
@@ -1938,6 +1947,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private val archives: Map<File, ZipFile>,
 		private val repository: MangaRepository?,
 		chapters: List<MangaChapter>,
+		private val fallback: (suspend (MangaChapter) -> String?)? = null,
 	) : ChapterContent {
 
 		val hasRemote: Boolean get() = repository != null
@@ -1961,7 +1971,12 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			if (repository == null) return ""
 			return runBlocking {
 				val chapter = byUrl[url] ?: return@runBlocking ""
-				repository.getChapterHtml(chapter).orEmpty()
+				val own = runCatching { repository.getChapterHtml(chapter) }
+				own.getOrNull()?.takeIf { it.isNotBlank() }?.let { return@runBlocking it }
+				// Down or dropped here: another favourite with the same title may still have it
+				fallback?.invoke(chapter)?.takeIf { it.isNotBlank() }?.let { return@runBlocking it }
+				own.exceptionOrNull()?.let { throw it }
+				""
 			}
 		}
 

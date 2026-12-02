@@ -55,6 +55,7 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>() {
 				val stats by viewModel.stats.collectAsState()
 				val isLoading by viewModel.isLoading.collectAsState()
 				val period by viewModel.period.collectAsState()
+				val kind by viewModel.kind.collectAsState()
 				val selectedCategories by viewModel.selectedCategories.collectAsState()
 				val categories by viewModel.favoriteCategories.collectAsState(emptyList())
 
@@ -62,6 +63,8 @@ class StatsActivity : BaseActivity<ActivityStatsBinding>() {
 					stats = stats,
 					isLoading = isLoading,
 					period = period,
+					kind = kind,
+					onKindChange = { viewModel.kind.value = it },
 					categories = categories,
 					selectedCategories = selectedCategories,
 					imageLoader = coil,

@@ -8,10 +8,13 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toManga
+import org.koitharu.kotatsu.core.model.MangaSource
+import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.stats.domain.StatsBucket
 import org.koitharu.kotatsu.stats.domain.StatsBucketUnit
+import org.koitharu.kotatsu.stats.domain.StatsKind
 import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import org.koitharu.kotatsu.stats.domain.StatsRecord
 import org.koitharu.kotatsu.stats.domain.ReadingStats
@@ -36,7 +39,11 @@ class StatsRepository @Inject constructor(
 	 * One-pass snapshot for the statistics screen: the per-title breakdown, the activity chart
 	 * buckets and every headline number, all derived from the same filtered set of sessions.
 	 */
-	suspend fun getStatsSnapshot(period: StatsPeriod, categories: Set<Long>): ReadingStats {
+	suspend fun getStatsSnapshot(
+		period: StatsPeriod,
+		categories: Set<Long>,
+		kind: StatsKind = StatsKind.ALL,
+	): ReadingStats {
 		val zone = ZoneId.systemDefault()
 		// "All time" bars run from the very first session, which only the query itself knows, so its
 		// buckets are built after the sessions are loaded. Every other period is a fixed-length window.
@@ -45,7 +52,20 @@ class StatsRepository @Inject constructor(
 		// hours/days/weeks means a plain `now - N days` cutoff would pull in sessions that fall before
 		// bar zero, which then count towards the headline but have nowhere to be drawn.
 		val fromDate = boundedStarts?.second?.first() ?: 0L
-		val sessions = db.getStatsDao().getSessions(fromDate, categories)
+		// Novels and comics are told apart by their source, which only the app knows, not the query
+		val novelIds: Set<Long> = if (kind == StatsKind.ALL) {
+			emptySet()
+		} else {
+			db.getStatsDao().getStatsMangaSources()
+				.filter { MangaSource(it.source).isNovelSource }
+				.mapTo(HashSet()) { it.mangaId }
+		}
+		val isAllowed: (Long) -> Boolean = when (kind) {
+			StatsKind.ALL -> { _ -> true }
+			StatsKind.NOVEL -> { id -> id in novelIds }
+			StatsKind.COMIC -> { id -> id !in novelIds }
+		}
+		val sessions = db.getStatsDao().getSessions(fromDate, categories).filter { isAllowed(it.mangaId) }
 		val (unit, starts) = boundedStarts
 			?: bucketStarts(period, zone, sessions.firstOrNull()?.startedAt ?: System.currentTimeMillis())
 		val durations = LongArray(starts.size)
@@ -70,10 +90,14 @@ class StatsRepository @Inject constructor(
 				durations[index] += session.duration
 			}
 		}
-		val (records, others) = buildRecords(fromDate, categories, perManga, total)
+		val (records, others) = buildRecords(fromDate, categories, perManga, total, isAllowed)
 		// Streaks are deliberately all-time — one that reset itself whenever you switch the period
 		// filter would be meaningless — but they still honour the category filter like everything else.
-		val allSessions = if (fromDate == 0L) sessions else db.getStatsDao().getSessions(0L, categories)
+		val allSessions = if (fromDate == 0L) {
+			sessions
+		} else {
+			db.getStatsDao().getSessions(0L, categories).filter { isAllowed(it.mangaId) }
+		}
 		val (currentStreak, longestStreak) = calculateStreaks(allSessions, zone)
 		return ReadingStats(
 			period = period,
@@ -102,6 +126,7 @@ class StatsRepository @Inject constructor(
 		categories: Set<Long>,
 		perManga: Map<Long, MangaAggregate>,
 		total: Long,
+		isAllowed: (Long) -> Boolean,
 	): Pair<List<StatsRecord>, List<StatsRecord>> {
 		if (perManga.isEmpty()) {
 			return emptyList<StatsRecord>() to emptyList()
@@ -114,6 +139,7 @@ class StatsRepository @Inject constructor(
 		var otherPages = 0
 		var otherChapters = 0
 		for ((entity, duration) in entities) {
+			if (!isAllowed(entity.id)) continue
 			val aggregate = perManga[entity.id]
 			val record = StatsRecord(
 				manga = entity.toManga(emptySet(), null),
@@ -188,6 +214,13 @@ class StatsRepository @Inject constructor(
 				) { a, d -> a.plusMonths(d) }
 			}
 		}
+	}
+
+	/** Time per finished chapter across everything read, or only novels or only comics for [novel] true or false. */
+	suspend fun getChapterReadingStats(novel: Boolean?): ChapterReadingStats {
+		if (novel == null) return getChapterReadingStats()
+		val rows = db.getStatsDao().getChapterStatsBySource().filter { MangaSource(it.source).isNovelSource == novel }
+		return ChapterReadingStats(totalDuration = rows.sumOf { it.duration }, chapters = rows.sumOf { it.chapters })
 	}
 
 	suspend fun getChapterReadingStats(): ChapterReadingStats = db.withTransaction {
