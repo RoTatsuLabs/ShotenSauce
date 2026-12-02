@@ -3,6 +3,11 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.82"
+        android:scaleY="0.82">
     <path
         android:fillColor="@color/launcher_itsuka_dark_fg"
         android:pathData="M49.71,62.52 L32.11,63.03 L32.01,75.23 L51.07,75.89 Z" />
@@ -15,4 +20,5 @@
     <path
         android:fillColor="@color/launcher_itsuka_dark_fg"
         android:pathData="M53.8,32.11 L32.06,32.82 L31,46.94 L44.06,50.32 L43.66,53.85 L40.33,54.1 L39.32,49.81 L31.05,50.37 L32.31,61.82 L52.29,61.01 L55.01,47.85 L43.66,44.72 L43.86,39.78 L46.94,39.73 L48.5,45.12 L56.82,44.11 Z" />
+    </group>
 </vector>
