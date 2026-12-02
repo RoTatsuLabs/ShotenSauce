@@ -36,8 +36,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -47,6 +45,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -62,7 +62,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -331,6 +330,8 @@ private fun AboutScreen(
 
 private const val LOGO_HOLD_MS = 2000L
 private const val LOGO_INTRO_MS = 1100L
+private val LOGO_SIZE = 144.dp
+private val LOGO_TILE_SIZE = 128.dp
 
 @Composable
 private fun AboutHero(appVersion: String) {
@@ -409,16 +410,27 @@ private fun AboutHero(appVersion: String) {
 			val haptics = LocalHapticFeedback.current
 			var playing by remember { mutableStateOf(false) }
 			var celebrate by remember { mutableIntStateOf(0) }
+			val shrink = remember { androidx.compose.animation.core.Animatable(1f) }
 			LaunchedEffect(celebrate) {
 				if (celebrate > 0) {
+					// The still icon folds away first, so the animation (which starts from nothing) picks up smoothly
+					shrink.animateTo(0f, androidx.compose.animation.core.tween(220, easing = androidx.compose.animation.core.FastOutLinearInEasing))
 					playing = true
+					shrink.snapTo(1f)
 					delay(LOGO_INTRO_MS)
 					playing = false
 				}
 			}
+			val context = LocalContext.current
+			val themed = remember(context) {
+				android.view.ContextThemeWrapper(
+					context,
+					AppSettings(context.applicationContext).colorScheme.splashThemeResId,
+				)
+			}
 			Box(
 				modifier = Modifier
-					.size(108.dp)
+					.size(LOGO_TILE_SIZE)
 					.clip(RoundedCornerShape(34.dp))
 					.background(cs.onPrimaryContainer.copy(alpha = 0.10f))
 					.pointerInput(Unit) {
@@ -439,37 +451,35 @@ private fun AboutHero(appVersion: String) {
 					},
 				contentAlignment = Alignment.Center,
 			) {
-				if (playing) {
-					// The same animated logo the app plays on launch: the cookie pops in, then the pieces spring together
-					val context = LocalContext.current
-					val themed = remember(context) {
-						android.view.ContextThemeWrapper(
-							context,
-							AppSettings(context.applicationContext).colorScheme.splashThemeResId,
-						)
-					}
-					AndroidView(
-						modifier = Modifier.size(108.dp),
-						factory = {
-							android.widget.ImageView(themed).apply {
-								val avd = androidx.core.content.ContextCompat.getDrawable(
-									themed,
-									org.koitharu.kotatsu.R.drawable.avd_splash,
-								)
-								setImageDrawable(avd)
-								(avd as? android.graphics.drawable.Animatable)?.start()
-							}
+				// Same logo as the launch splash: final frame at rest, full animation on hold
+				AndroidView(
+					modifier = Modifier
+						.wrapContentSize(unbounded = true)
+						.size(LOGO_SIZE)
+						.graphicsLayer {
+							scaleX = shrink.value
+							scaleY = shrink.value
+							rotationZ = (1f - shrink.value) * -90f
 						},
-					)
-				} else {
-					Image(
-						painter = rememberAnyDrawablePainter(org.koitharu.kotatsu.R.mipmap.ic_launcher),
-						contentDescription = null,
-						modifier = Modifier
-							.size(88.dp)
-							.clip(RoundedCornerShape(26.dp)),
-					)
-				}
+					factory = { android.widget.ImageView(themed) },
+					update = { view ->
+						if (playing) {
+							val avd = androidx.core.content.ContextCompat.getDrawable(
+								themed,
+								org.koitharu.kotatsu.R.drawable.avd_splash,
+							)
+							view.setImageDrawable(avd)
+							(avd as? android.graphics.drawable.Animatable)?.start()
+						} else {
+							view.setImageDrawable(
+								androidx.core.content.ContextCompat.getDrawable(
+									themed,
+									org.koitharu.kotatsu.R.drawable.splash_icon,
+								),
+							)
+						}
+					},
+				)
 			}
 			Text(
 				text = stringResource(R.string.app_name),
