@@ -5,7 +5,7 @@ import okhttp3.Response
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 
 /** Reports every request of one tracker to the shared [TrackerRateLimiter]. */
-class TrackerRateLimitInterceptor(
+class TrackerUsageInterceptor(
 	private val service: ScrobblerService,
 	private val limiter: TrackerRateLimiter,
 ) : Interceptor {

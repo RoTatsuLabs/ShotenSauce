@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.2.2 (2026-12-02)
+
 ### New
 - Statistics can be filtered to comics or novels
 - A novel chapter that won't load is read from another novel favourite with the same title, like comics already did
@@ -18,8 +20,6 @@
 ### Improved
 - The PIN is typed on an on-screen keypad instead of the system keyboard
 - Link your library matches titles the way Track untracked favourites did: alternative titles, look-alike spellings and a check that the type fits, with the closest entry first when nothing is clear, and it shares the tracker rate limit with the rest of the app
-- Redesigned favourites, with pinned titles, category counts, filter chips and drag to move
-- Refreshed history to match favourites, with compact sections and a fold-all option
 
 ### Changes
 - The secret space unlocks with the fingerprint by default when the device has one
@@ -27,8 +27,21 @@
 - Track untracked favourites in the tracking options is replaced by Link your library; "Send progress again" keeps the pass that sends every favourite's progress once more
 
 ### Fixed
+- Bulk linking a large library sometimes hitting tracker rate limits
 - Asking before a status changes now shows one dialog for all your trackers instead of one per tracker, so no tracker is left a chapter behind
 - The secret space no longer asks you to create a PIN every time you enter; the PIN was lost because the app restarted before it was saved
+
+## 1.2.1 (2026-12-02)
+
+### New
+
+### Improved
+- Redesigned favourites, with pinned titles, category counts you can hide, filter chips and drag to move
+- Refreshed history to match favourites, with compact sections, a fold-all option and a simple date sort
+
+### Fixed
+- Covers blowing up for a moment when switching to a list layout
+- The tracking sheet sometimes jumping to full screen when opened
 
 ## 1.2.0 (2026-11-27)
 

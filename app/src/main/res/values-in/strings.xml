@@ -907,8 +907,6 @@
     <string name="feed_gestures_tip">Geser entri ke kanan untuk menghapusnya dari feed, atau ke kiri untuk menandainya sudah dibaca. Gestur ini bisa dimatikan di Pengaturan › Periksa chapter baru.</string>
     <string name="feed_swipe_gestures">Gestur geser feed</string>
     <string name="feed_swipe_gestures_summary">Geser entri feed untuk menandainya sudah dibaca atau menghapusnya</string>
-    <string name="ui_scaling_tip_title">Ukuran tampilan berubah</string>
-    <string name="ui_scaling_tip">Aplikasi kini menyesuaikan ukurannya dengan layar kamu, bukan memakai satu ukuran tetap untuk semua ponsel. Jika terasa kurang pas, atur lewat penggeser skala UI di Pengaturan › Tampilan.</string>
     <string name="feed_counter_dot">Titik, bukan angka</string>
     <string name="feed_counter_dot_summary">Tandai tab Feed dengan titik biasa, bukan jumlah pembaruan yang belum dibaca</string>
     <string name="update_all">Perbarui semua</string>

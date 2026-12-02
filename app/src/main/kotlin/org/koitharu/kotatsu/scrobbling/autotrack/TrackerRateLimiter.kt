@@ -19,7 +19,7 @@ class TrackerRateLimitedException(val retryAfterSeconds: Long) :
 
 /**
  * Throttles requests to tracker APIs. Every request passes through [beforeRequest] and
- * [onResponse] (see [TrackerRateLimitInterceptor]), so the limiter knows what has been spent.
+ * [onResponse] (see [TrackerUsageInterceptor]), so the limiter knows what has been spent.
  *
  * - Requests are spaced out, since trackers run burst limiters on top of the per-minute budget.
  * - The server's `X-RateLimit-*` headers are used where they exist (AniList). Otherwise requests

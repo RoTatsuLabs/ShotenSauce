@@ -15,7 +15,6 @@ import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dagger.assisted.Assisted
@@ -35,14 +34,17 @@ import org.koitharu.kotatsu.parsers.exception.TooManyRequestExceptions
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.scrobbling.autotrack.TitleMatch
-import org.koitharu.kotatsu.scrobbling.autotrack.TrackerRateLimitedException
-import org.koitharu.kotatsu.scrobbling.autotrack.TrackerRateLimiter
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackItem.LinkState
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackItem.Match
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackState.Phase
+import org.koitharu.kotatsu.scrobbling.common.data.TrackerRateLimitRegistry
 import org.koitharu.kotatsu.scrobbling.common.domain.LinkScrobblerUseCase
 import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
 import org.koitharu.kotatsu.scrobbling.common.domain.TrackerCall
+import org.koitharu.kotatsu.scrobbling.common.domain.isTitleMatch
+import org.koitharu.kotatsu.scrobbling.common.domain.isTitleRelated
+import org.koitharu.kotatsu.scrobbling.common.domain.isTrackerStopError
+import org.koitharu.kotatsu.scrobbling.common.domain.withoutBracketNotes
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
@@ -62,8 +64,8 @@ class BulkTrackWorker @AssistedInject constructor(
 	private val db: MangaDatabase,
 	private val mangaDataRepository: MangaDataRepository,
 	private val linkScrobblerUseCase: LinkScrobblerUseCase,
+	private val rateLimits: TrackerRateLimitRegistry,
 	private val workManager: WorkManager,
-	private val limiter: TrackerRateLimiter,
 ) : CoroutineWorker(context, params) {
 
 	private val notificationManager by lazy { NotificationManagerCompat.from(applicationContext) }
@@ -76,10 +78,12 @@ class BulkTrackWorker @AssistedInject constructor(
 			?: return Result.success()
 		trySetForeground()
 		try {
-			when (state.phase) {
-				Phase.SCANNING -> scan(scrobbler)
-				Phase.LINKING -> link(scrobbler)
-				else -> Unit
+			rateLimits.withBulkMode(scrobbler.scrobblerService) {
+				when (state.phase) {
+					Phase.SCANNING -> scan(scrobbler)
+					Phase.LINKING -> link(scrobbler)
+					else -> Unit
+				}
 			}
 		} finally {
 			notificationManager.cancel(FOREGROUND_ID)
@@ -88,27 +92,36 @@ class BulkTrackWorker @AssistedInject constructor(
 	}
 
 	private suspend fun scan(scrobbler: Scrobbler) {
-		val call = pacedCall(scrobbler.scrobblerService)
+		val call = retryOnRateLimit()
 		var errorsInRow = 0
+		var totalErrorsInRow = 0
 		// Titles that failed before may fail every time (a query the tracker rejects): they never count
 		// toward stopping, or a scan with a few of them could never finish
 		val failedBefore = store.state.value.items.filter { it.match == Match.ERROR }.mapTo(HashSet()) { it.mangaId }
 		for (mangaId in db.scanQueue(store.state.value)) {
 			if (!scrobbler.isEnabled) return
 			val manga = mangaDataRepository.findMangaById(mangaId, withChapters = false) ?: continue
-			val item = runCatchingCancellable {
+			val result = runCatchingCancellable {
 				scanOne(scrobbler, manga, call)
 			}.onFailure {
 				it.printStackTraceDebug()
-			}.getOrElse {
+			}
+			val failure = result.exceptionOrNull()
+			if (failure != null && failure.isTrackerStopError()) {
+				// Rate limit exhausted, auth lost or Cloudflare block: pause immediately so we stop hitting the tracker
+				return
+			}
+			val item = result.getOrElse {
 				manga.toItem(Match.ERROR, emptyList())
 			}
-			// Several failures in a row means the connection or the login is gone, not these titles:
+			// Several failures in a row means the connection or the server is gone, not these titles:
 			// stop as paused, and Continue searches the failed ones again
-			errorsInRow = when {
-				item.match != Match.ERROR -> 0
-				mangaId in failedBefore -> errorsInRow
-				else -> errorsInRow + 1
+			if (item.match != Match.ERROR) {
+				errorsInRow = 0
+				totalErrorsInRow = 0
+			} else {
+				totalErrorsInRow++
+				if (mangaId !in failedBefore) errorsInRow++
 			}
 			store.update { state ->
 				// Two library copies of one work would fight over progress on the same entry
@@ -124,7 +137,8 @@ class BulkTrackWorker @AssistedInject constructor(
 				// Replaces a failed search of the same title, and guards against an overlapping old run
 				state.copy(items = state.items.filterNot { it.mangaId == saved.mangaId } + saved)
 			}
-			if (errorsInRow >= MAX_ERRORS_IN_ROW) return
+			if (errorsInRow >= MAX_ERRORS_IN_ROW || totalErrorsInRow >= MAX_TOTAL_ERRORS_IN_ROW) return
+			if (failure != null) delay(ERROR_COOLDOWN_MS)
 			updateProgressNotification(R.string.bulk_track_scanning)
 		}
 		store.update { it.copy(phase = Phase.REVIEW) }
@@ -174,7 +188,10 @@ class BulkTrackWorker @AssistedInject constructor(
 	}
 
 	private suspend fun link(scrobbler: Scrobbler) {
-		val call = pacedCall(scrobbler.scrobblerService)
+		val call = retryOnRateLimit()
+		var errorsInRow = 0
+		var totalErrorsInRow = 0
+		val failedBefore = store.state.value.items.filter { it.link == LinkState.FAILED }.mapTo(HashSet()) { it.mangaId }
 		val queue = store.state.value.items.filter { it.isChecked && it.link != LinkState.LINKED }
 		for (queued in queue) {
 			if (!scrobbler.isEnabled) return
@@ -188,6 +205,18 @@ class BulkTrackWorker @AssistedInject constructor(
 			}.onFailure {
 				it.printStackTraceDebug()
 			}
+			val failure = result.exceptionOrNull()
+			if (failure != null && failure.isTrackerStopError()) {
+				// Leave the item queued and pause immediately instead of hammering the remaining titles
+				return
+			}
+			if (failure == null) {
+				errorsInRow = 0
+				totalErrorsInRow = 0
+			} else {
+				totalErrorsInRow++
+				if (item.mangaId !in failedBefore) errorsInRow++
+			}
 			store.updateItem(item.mangaId) {
 				it.copy(
 					// The row shows what was really linked, even if another result was picked meanwhile
@@ -196,6 +225,8 @@ class BulkTrackWorker @AssistedInject constructor(
 					isNew = result.getOrDefault(false),
 				)
 			}
+			if (errorsInRow >= MAX_ERRORS_IN_ROW || totalErrorsInRow >= MAX_TOTAL_ERRORS_IN_ROW) return
+			if (failure != null) delay(ERROR_COOLDOWN_MS)
 			updateProgressNotification(R.string.bulk_track_linking)
 		}
 		store.update { it.copy(phase = Phase.DONE) }
@@ -221,28 +252,6 @@ class BulkTrackWorker @AssistedInject constructor(
 		isChecked = isChecked,
 		duplicateOf = duplicateOf,
 	)
-
-	/**
-	 * Every call waits for the shared tracker limiter, which keeps budget for what the user does by hand.
-	 * If the tracker still says "slow down" (or the limiter is holding back for a long timeout), the call
-	 * waits as long as asked and tries again, so a run never skips titles over it.
-	 */
-	private fun pacedCall(service: ScrobblerService): TrackerCall = { block ->
-		var attempt = 0
-		while (true) {
-			try {
-				limiter.awaitBackground(service)
-				block()
-				break
-			} catch (e: TrackerRateLimitedException) {
-				if (++attempt > MAX_RETRIES) throw e
-				delay((e.retryAfterSeconds * 1_000L).coerceIn(1_000L, MAX_RETRY_DELAY))
-			} catch (e: TooManyRequestExceptions) {
-				if (++attempt > MAX_RETRIES) throw e
-				delay(e.getRetryDelay().takeIf { it > 0 } ?: DEFAULT_RETRY_DELAY)
-			}
-		}
-	}
 
 	override suspend fun getForegroundInfo(): ForegroundInfo {
 		val channel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
@@ -315,11 +324,9 @@ class BulkTrackWorker @AssistedInject constructor(
 		private const val FOREGROUND_ID = 51
 		private const val DONE_ID = 52
 		private const val MAX_CANDIDATES = 8
-		// About a minute's lockout each time, so this rides out roughly 20 minutes of a busy tracker
-		private const val MAX_RETRIES = 20
-		private const val DEFAULT_RETRY_DELAY = 60_000L
-		private const val MAX_RETRY_DELAY = 300_000L
 		private const val MAX_ERRORS_IN_ROW = 3
+		private const val MAX_TOTAL_ERRORS_IN_ROW = 15
+		private const val ERROR_COOLDOWN_MS = 2_000L
 
 		fun start(workManager: WorkManager) {
 			val request = OneTimeWorkRequestBuilder<BulkTrackWorker>()
@@ -337,6 +344,47 @@ class BulkTrackWorker @AssistedInject constructor(
 		/** Whether a run is going or waiting (for a network connection, say). */
 		fun observeIsActive(workManager: WorkManager): Flow<Boolean> =
 			workManager.getWorkInfosForUniqueWorkFlow(NAME).map { infos -> infos.any { !it.state.isFinished } }
+	}
+}
+
+private const val MAX_RATE_LIMIT_RETRIES = 6
+private const val BASE_RETRY_BACKOFF_MS = 30_000L
+private const val MAX_RETRY_BACKOFF_MS = 300_000L
+private const val MAX_RETRY_WAIT_MS = 310_000L
+private const val RETRY_MARGIN_MS = 250L
+
+/**
+ * Retries a tracker step when the server (or shared rate limiter) enforces a 429 lockout, using
+ * coroutine [wait] so the worker stays cleanly cancellable without holding network threads.
+ * Per-HTTP-request pacing and header tracking live in [org.koitharu.kotatsu.scrobbling.common.data.TrackerRateLimitInterceptor].
+ */
+internal fun retryOnRateLimit(
+	wait: suspend (Long) -> Unit = ::delay,
+): TrackerCall = { block ->
+	var attempt = 0
+	while (true) {
+		try {
+			block()
+			break
+		} catch (e: TooManyRequestExceptions) {
+			if (++attempt > MAX_RATE_LIMIT_RETRIES) throw e
+			val serverDelay = e.getRetryDelay().takeIf { it > 0L }
+			if (serverDelay != null && serverDelay > MAX_RETRY_WAIT_MS) {
+				// Multi-hour lockout or ban: pause the run instead of waiting indefinitely
+				throw e
+			}
+			val waitMs = if (serverDelay != null) {
+				val escalatingFloor = if (attempt <= 1) {
+					0L
+				} else {
+					(BASE_RETRY_BACKOFF_MS * (1L shl (attempt - 2).coerceAtMost(4))).coerceAtMost(MAX_RETRY_BACKOFF_MS)
+				}
+				maxOf(serverDelay + RETRY_MARGIN_MS, escalatingFloor).coerceAtMost(MAX_RETRY_WAIT_MS)
+			} else {
+				(BASE_RETRY_BACKOFF_MS * (1L shl (attempt - 1).coerceAtMost(4))).coerceAtMost(MAX_RETRY_BACKOFF_MS)
+			}
+			wait(waitMs)
+		}
 	}
 }
 
