@@ -6,6 +6,8 @@ import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
@@ -39,6 +41,7 @@ object SecretSpace {
 	private const val KEY_SALT = "salt"
 	private const val KEY_BIOMETRIC = "bio"
 	private const val KEY_HOLD_ENTRY = "hold_entry"
+	private const val KEY_DECOY = "decoy"
 	private const val KEY_SEEDED = "ss_seeded"
 	private const val KEY_ITERATIONS = "iter"
 	private const val KEY_WIPE_AFTER = "wipe_after"
@@ -170,8 +173,13 @@ object SecretSpace {
 	val hasPin: Boolean
 		get() = gate().getString(KEY_HASH, null) != null
 
+	/** True while the empty space opened by the duress PIN is running. */
+	val isDecoy: Boolean
+		get() = gate().getBoolean(KEY_DECOY, false)
+
+	/** Hidden inside the decoy, which has to look like a space that never had one. */
 	val hasDuressPin: Boolean
-		get() = gate().getString(DURESS + KEY_HASH, null) != null
+		get() = !isDecoy && gate().getString(DURESS + KEY_HASH, null) != null
 
 	/** True when the secret space is opened by holding Incognito, the old way, instead of the code in the search bar. */
 	var isHoldEntry: Boolean
@@ -203,13 +211,24 @@ object SecretSpace {
 		return armed
 	}
 
-	fun setCode(code: String) = store(CODE, code)
+	fun setCode(code: String) {
+		// Nothing the decoy changes may reach the real space
+		if (!isDecoy) store(CODE, code)
+	}
 
 	/** Whether [text] is the secret code typed in the search bar. */
 	fun isCode(text: String): Boolean = text.length >= 6 && hasCode && !isHoldEntry && matches(CODE, text.trim())
 
+	/** Fingerprint unless chosen otherwise, when the device has one set up. */
 	var isBiometricEnabled: Boolean
-		get() = gate().getBoolean(KEY_BIOMETRIC, false)
+		get() {
+			val prefs = gate()
+			return if (prefs.contains(KEY_BIOMETRIC)) {
+				prefs.getBoolean(KEY_BIOMETRIC, false)
+			} else {
+				BiometricManager.from(raw).canAuthenticate(BIOMETRIC_WEAK) == BiometricManager.BIOMETRIC_SUCCESS
+			}
+		}
 		set(value) = gate().edit(commit = true) { putBoolean(KEY_BIOMETRIC, value) }
 
 	/** Wrong PINs after which the secret space is deleted without any notice; 0 means never. */
@@ -236,6 +255,7 @@ object SecretSpace {
 	 * write would be lost, which made the space ask for a new PIN on every entry.
 	 */
 	fun setPin(pin: String) {
+		if (isDecoy) return
 		store("", pin) {
 			putInt(KEY_FAILS, 0)
 			putLong(KEY_LOCKED_UNTIL, 0L)
@@ -244,6 +264,7 @@ object SecretSpace {
 
 	/** Sets the PIN that opens an empty space and deletes the real one. Fails when it equals the real PIN. */
 	fun setDuressPin(pin: String): Boolean {
+		if (isDecoy) return true
 		if (matches("", pin)) {
 			return false
 		}
@@ -252,6 +273,7 @@ object SecretSpace {
 	}
 
 	fun removeDuressPin() {
+		if (isDecoy) return
 		gate().edit(commit = true) {
 			remove(DURESS + KEY_HASH)
 			remove(DURESS + KEY_SALT)
@@ -274,14 +296,15 @@ object SecretSpace {
 			}
 			return PinResult.OK
 		}
-		if (allowDuress && hasDuressPin && matches(DURESS, pin)) {
+		if (allowDuress && prefs.getString(DURESS + KEY_HASH, null) != null && matches(DURESS, pin)) {
 			return PinResult.DURESS
 		}
 		registerFailure()
 		return PinResult.WRONG
 	}
 
-	fun verifyPin(pin: String): Boolean = checkPin(pin, false) == PinResult.OK
+	/** Inside the decoy the PIN that was typed to get in is the one that counts, and a miss is not recorded. */
+	fun verifyPin(pin: String): Boolean = if (isDecoy) matches(DURESS, pin) else checkPin(pin, false) == PinResult.OK
 
 	/** Opens the duress space: everything real is deleted first, then an empty space starts. */
 	fun enterDecoy(activity: Activity) {
@@ -291,7 +314,7 @@ object SecretSpace {
 			putLong(KEY_LOCKED_UNTIL, 0L)
 			remove(KEY_LOG)
 		}
-		enter(activity)
+		enter(activity, decoy = true)
 	}
 
 	private fun resetFails() {
@@ -363,7 +386,8 @@ object SecretSpace {
 	private fun String.fromHex() = ByteArray(length / 2) { substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
 	/** Restarts the app into the secret space. */
-	fun enter(activity: Activity) {
+	fun enter(activity: Activity, decoy: Boolean = false) {
+		gate().edit(commit = true) { putBoolean(KEY_DECOY, decoy) }
 		markerFile(raw).apply {
 			parentFile?.mkdirs()
 			writeText("1")
@@ -373,6 +397,7 @@ object SecretSpace {
 
 	/** Deletes everything in the secret space, including the PIN, then restarts into the main space. */
 	fun delete(activity: Activity) {
+		gate().edit(commit = true) { putBoolean(KEY_DECOY, false) }
 		wipeFile(raw).apply {
 			parentFile?.mkdirs()
 			writeText("1")
@@ -407,6 +432,7 @@ object SecretSpace {
 
 	/** Restarts the app into the main space. */
 	fun leave(activity: Activity) {
+		gate().edit(commit = true) { putBoolean(KEY_DECOY, false) }
 		markerFile(raw).delete()
 		restart(activity)
 	}

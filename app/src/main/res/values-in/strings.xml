@@ -1536,6 +1536,7 @@
     <string name="secret_wrong_pin">PIN salah</string>
     <string name="secret_locked_out">Terlalu banyak percobaan salah. Coba lagi dalam %1$d detik</string>
     <string name="secret_pin_too_short">PIN minimal 4 digit</string>
+    <string name="secret_pin_hint">Masukkan PIN</string>
     <string name="secret_pin_mismatch">PIN tidak cocok</string>
     <string name="secret_use_biometric">Pakai sidik jari untuk membuka kunci?</string>
     <string name="secret_use_pin">Pakai PIN</string>
