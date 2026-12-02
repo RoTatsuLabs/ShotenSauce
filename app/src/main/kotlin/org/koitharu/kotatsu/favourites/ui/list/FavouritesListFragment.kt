@@ -155,7 +155,7 @@ class FavouritesListFragment :
 					endInset = if (isRtl) leftDp else rightDp,
 					bottomInset = bottomDp,
 					imageLoader = coil,
-					actions = this,
+					actions = this@FavouritesListFragment,
 				)
 				}
 			}

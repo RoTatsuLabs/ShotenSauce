@@ -107,8 +107,8 @@ fun TrackerImportSheet(
 	val tracker = trackers.firstOrNull { it.scrobbler == selectedTracker } ?: trackers.first()
 	var applyMode by remember { mutableStateOf(ImportMode.FILL) }
 	var quality by rememberIntPref(AppSettings.KEY_IMPORT_COVER_QUALITY, COVER_HIGH)
-	val coverUrl = tracker.coverUrl?.let { if (quality == COVER_STANDARD) it.asStandardCover() else it }
-	val canChooseQuality = tracker.coverUrl?.let { it.asStandardCover() != it } == true
+	val coverUrl = tracker.coverUrl.let { if (quality == COVER_STANDARD) it.asStandardCover() else it }
+	val canChooseQuality = tracker.coverUrl.asStandardCover() != tracker.coverUrl
 
 	val states = remember(tracker, applyMode, quality, current) {
 		ImportField.entries.mapNotNull { field ->

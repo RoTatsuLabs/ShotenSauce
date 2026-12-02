@@ -44,14 +44,14 @@ private fun SmartStatusContent(
 ) {
 	// Every tracker that wants a change is asked in one go, so none of them is left behind
 	if (prompts.size > 1) {
-		val lines = prompts.joinToString("\n") { p ->
+		val lines = prompts.map { p ->
 			stringResource(
 				R.string.smart_prompt_line,
 				p.title,
 				stringResource(p.service.titleResId),
 				stringResource(p.status.labelResId),
 			)
-		}
+		}.joinToString("\n")
 		ExpressiveDialogCard(
 			icon = painterResource(prompts.first().status.iconResId),
 			title = stringResource(R.string.smart_prompt_multi_title),
