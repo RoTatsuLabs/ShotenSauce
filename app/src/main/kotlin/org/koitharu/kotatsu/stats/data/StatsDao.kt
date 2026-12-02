@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.stats.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.MapColumn
 import androidx.room.Query
@@ -31,6 +32,19 @@ abstract class StatsDao {
 
 	@Query("SELECT started_at, duration FROM stats WHERE started_at + duration >= :fromDate ORDER BY started_at")
 	abstract suspend fun getDurationEntriesIntersecting(fromDate: Long): List<DurationEntry>
+
+	/** The source of every title that has stats, so a caller can tell novels from comics. */
+	@Query("SELECT manga_id, source FROM manga WHERE manga_id IN (SELECT manga_id FROM stats)")
+	abstract suspend fun getStatsMangaSources(): List<StatsMangaSource>
+
+	/** Reading time and finished chapters per source, for the estimate on the details page. */
+	@Query(
+		"SELECT manga.source AS source, " +
+			"IFNULL(SUM(CASE WHEN stats.chapters > 0 THEN stats.duration ELSE 0 END), 0) AS duration, " +
+			"IFNULL(SUM(stats.chapters), 0) AS chapters " +
+			"FROM stats JOIN manga ON manga.manga_id = stats.manga_id GROUP BY manga.source",
+	)
+	abstract suspend fun getChapterStatsBySource(): List<SourceChapterStat>
 
 	@Query("DELETE FROM stats")
 	abstract suspend fun clear()
@@ -100,3 +114,14 @@ abstract class StatsDao {
 		}
 	}
 }
+
+data class StatsMangaSource(
+	@ColumnInfo(name = "manga_id") val mangaId: Long,
+	@ColumnInfo(name = "source") val source: String,
+)
+
+data class SourceChapterStat(
+	@ColumnInfo(name = "source") val source: String,
+	@ColumnInfo(name = "duration") val duration: Long,
+	@ColumnInfo(name = "chapters") val chapters: Int,
+)

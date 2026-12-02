@@ -1056,6 +1056,9 @@
     <string name="stats_activity">Activity</string>
     <string name="stats_top_manga">Top manga</string>
     <string name="stats_under_minute" translatable="false">&lt;1 m</string>
+    <string name="stats_kind_all">All</string>
+    <string name="stats_kind_comics">Comics</string>
+    <string name="stats_kind_novels">Novels</string>
     <string name="stats_categories_all">All categories</string>
     <string name="stats_since">since %s</string>
     <string name="stats_chapters_read">Chapters read</string>

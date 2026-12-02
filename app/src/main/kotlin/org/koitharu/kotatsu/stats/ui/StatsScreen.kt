@@ -62,6 +62,7 @@ import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.format
 import org.koitharu.kotatsu.stats.domain.ReadingStats
+import org.koitharu.kotatsu.stats.domain.StatsKind
 import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import org.koitharu.kotatsu.stats.domain.StatsRecord
 import java.time.ZoneId
@@ -80,6 +81,8 @@ fun StatsScreen(
 	stats: ReadingStats,
 	isLoading: Boolean,
 	period: StatsPeriod,
+	kind: StatsKind,
+	onKindChange: (StatsKind) -> Unit,
 	categories: List<FavouriteCategory>,
 	selectedCategories: Set<Long>,
 	imageLoader: ImageLoader,
@@ -125,6 +128,31 @@ fun StatsScreen(
 					horizontalArrangement = Arrangement.spacedBy(8.dp),
 					verticalAlignment = Alignment.CenterVertically,
 				) {
+					items(StatsKind.entries, key = { "kind-${it.name}" }) { entry ->
+						FilterChip(
+							selected = entry == kind,
+							onClick = { onKindChange(entry) },
+							label = {
+								Text(
+									stringResource(
+										when (entry) {
+											StatsKind.ALL -> R.string.stats_kind_all
+											StatsKind.COMIC -> R.string.stats_kind_comics
+											StatsKind.NOVEL -> R.string.stats_kind_novels
+										},
+									),
+								)
+							},
+						)
+					}
+					item("kind-divider") {
+						Box(
+							modifier = Modifier
+								.padding(horizontal = 2.dp)
+								.size(width = 1.dp, height = 22.dp)
+								.background(MaterialTheme.colorScheme.outlineVariant),
+						)
+					}
 					if (categories.isNotEmpty()) {
 						item("category-filter") {
 							CategoryDropdownChip(

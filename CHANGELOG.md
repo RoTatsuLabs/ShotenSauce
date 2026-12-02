@@ -3,6 +3,9 @@
 ## Unreleased
 
 ### New
+- Statistics can be filtered to comics or novels
+- A novel chapter that won't load is read from another novel favourite with the same title, like comics already did
+- The reading time left for a novel uses your own novel reading pace, and a longer default until you have some, instead of the comic average
 - The secret space can delete itself without any notice after 5, 10 or 15 wrong PINs (off by default), set in the secret space settings
 - A duress PIN opens an empty secret space and deletes the real one in the background, set in the secret space settings
 - The secret space settings list the wrong PINs that were entered, and entering the space shows them first
