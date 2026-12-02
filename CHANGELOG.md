@@ -11,25 +11,26 @@
 - The secret space settings list the wrong PINs that were entered, and entering the space shows them first
 - Inside the secret space you can switch the way in back to holding Incognito instead of the code in the search bar
 - The secret space can be exported to one file locked with a password and imported back, for example on a new phone
-
 - The secret space opens with a secret code typed in the search bar instead of holding Incognito; set it up by holding the app logo in About for two seconds until it plays the launch animation, then sending any search
 - The secret space settings can change the secret code
-
 - Import from trackers adds the titles of your AniList, MyAnimeList, Shikimori and Kitsu lists to favourites, laid out like Link your library: pick trackers, statuses and where they go, scan, tick, add; scanning again retries every title that is not in favourites yet
-
-### Fixed
-- Asking before a status changes now shows one dialog for all your trackers instead of one per tracker, so no tracker is left a chapter behind
-- The secret space no longer asks you to create a PIN every time you enter; the PIN was lost because the app restarted before it was saved
 
 ### Improved
 - The PIN is typed on an on-screen keypad instead of the system keyboard
 - Link your library matches titles the way Track untracked favourites did: alternative titles, look-alike spellings and a check that the type fits, with the closest entry first when nothing is clear, and it shares the tracker rate limit with the rest of the app
+- Redesigned favourites, with pinned titles, category counts, filter chips and drag to move
+- Refreshed history to match favourites, with compact sections and a fold-all option
 
 ### Changes
 - The secret space PIN is stored with PBKDF2 and a random salt, wrong tries lock the check for a growing time, and the PIN dialogs block screenshots; older PINs upgrade on the next correct entry
 - Track untracked favourites in the tracking options is replaced by Link your library; "Send progress again" keeps the pass that sends every favourite's progress once more
 
+### Fixed
+- Asking before a status changes now shows one dialog for all your trackers instead of one per tracker, so no tracker is left a chapter behind
+- The secret space no longer asks you to create a PIN every time you enter; the PIN was lost because the app restarted before it was saved
+
 ## 1.2.0 (2026-11-27)
+
 
 ### New
 - Link your whole library to a tracker in one go, instead of one title at a time
@@ -128,6 +129,7 @@
 
 ## 1.1.5 (2026-11-20)
 
+
 ### New
 - Smart reading status: a tracker title moves to Reading when you read it, comes back from On hold or Dropped, becomes Re-reading when you restart it and Completed at the last chapter (switch in Services)
 - Tracker start and finish dates for AniList, MyAnimeList, Kitsu and MangaBaka
@@ -188,6 +190,7 @@ This is a small update you can skip: it is mainly there to get the app onto F-Dr
 - Backups no longer carry device-only settings like storage folders or the Discord login
 
 ## 1.1.3 (2026-11-13)
+
 
 ### New
 - JPEG XL image support (fixes sources that use it, like Kagane)

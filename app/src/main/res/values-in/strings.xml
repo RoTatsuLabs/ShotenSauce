@@ -1763,4 +1763,9 @@
     <string name="unlink">Lepas tautan</string>
     <string name="unlink_tracker_title">Lepas tautan dari %s?</string>
     <string name="also_remove_from_tracker">Hapus juga dari daftar %s-mu</string>
+    <string name="move_to_category">Pindahkan ke %s</string>
+    <string name="add_to_category">Tambahkan ke %s</string>
+    <string name="moved_to_category">Dipindahkan ke %s</string>
+    <string name="added_to_category">Ditambahkan ke %s</string>
+    <string name="already_in_category">Sudah ada di %s</string>
 </resources>
