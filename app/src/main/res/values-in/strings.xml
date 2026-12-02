@@ -1219,6 +1219,9 @@
     <string name="reading_rate">Kecepatan membaca</string>
     <string name="stats_activity">Aktivitas</string>
     <string name="stats_top_manga">Manga teratas</string>
+    <string name="stats_kind_all">Semua</string>
+    <string name="stats_kind_comics">Komik</string>
+    <string name="stats_kind_novels">Novel</string>
     <string name="stats_categories_all">Semua kategori</string>
     <string name="stats_since">sejak %s</string>
     <string name="stats_chapters_read">Chapter dibaca</string>
