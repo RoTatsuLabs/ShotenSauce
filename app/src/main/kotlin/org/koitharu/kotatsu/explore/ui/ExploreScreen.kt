@@ -1031,7 +1031,7 @@ private fun SingleKindBadge(
 	}
 }
 
-/** Two pager-synced tabs in a capsule with a gliding highlight; also used by Link your library's results. */
+/** Pager-synced tabs in a capsule with a gliding highlight; also used by Link your library's results. */
 @Composable
 internal fun PagerSwitcherPill(
 	titles: List<String>,
@@ -1052,7 +1052,7 @@ internal fun PagerSwitcherPill(
 				.coerceIn(0, (titles.size - 1).coerceAtLeast(0))
 		}
 	}
-	val tabWidths = remember { intArrayOf(0, 0) }
+	val tabWidths = remember(titles.size) { IntArray(titles.size) }
 	val stretchMaxPx = with(LocalDensity.current) { 6.dp.toPx() }
 
 	Surface(
@@ -1064,13 +1064,18 @@ internal fun PagerSwitcherPill(
 			modifier = Modifier
 				.padding(3.dp)
 				.drawBehind {
-					val w0 = tabWidths[0].toFloat()
-					val w1 = tabWidths[1].toFloat()
-					if (w0 <= 0f || w1 <= 0f) return@drawBehind
-					val f = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, 1f)
-					val baseLeft = lerpValue(0f, w0, f)
-					val baseWidth = lerpValue(w0, w1, f)
-					val stretch = sin(f * PI).toFloat() * stretchMaxPx
+					val last = tabWidths.size - 1
+					if (last < 0 || tabWidths.any { it <= 0 }) return@drawBehind
+					val f = (pagerState.currentPage + pagerState.currentPageOffsetFraction).coerceIn(0f, last.toFloat())
+					val from = f.toInt().coerceIn(0, last)
+					val to = (from + 1).coerceAtMost(last)
+					val t = f - from
+					var fromLeft = 0f
+					for (k in 0 until from) fromLeft += tabWidths[k]
+					val toLeft = fromLeft + tabWidths[from]
+					val baseLeft = lerpValue(fromLeft, if (to == from) fromLeft else toLeft, t)
+					val baseWidth = lerpValue(tabWidths[from].toFloat(), tabWidths[to].toFloat(), t)
+					val stretch = sin(t * PI).toFloat() * stretchMaxPx
 					val rawLeft = (baseLeft - stretch * 0.5f).coerceAtLeast(0f)
 					val drawWidth = (baseWidth + stretch).coerceAtMost(size.width - rawLeft)
 					val drawLeft = if (layoutDirection == LayoutDirection.Rtl) {
@@ -1149,16 +1154,21 @@ internal fun PagerSwitcherPill(
 				}
 			},
 		) { measurables, constraints ->
-			val p0 = measurables[0].measure(Constraints(minWidth = 0, maxWidth = constraints.maxWidth))
-			val rem = (constraints.maxWidth - p0.width).coerceAtLeast(0)
-			val p1 = measurables[1].measure(Constraints(minWidth = 0, maxWidth = rem))
-			tabWidths[0] = p0.width
-			tabWidths[1] = p1.width
-			val totalW = p0.width + p1.width
-			val totalH = maxOf(p0.height, p1.height)
+			var remaining = constraints.maxWidth
+			val placeables = measurables.mapIndexed { index, m ->
+				m.measure(Constraints(minWidth = 0, maxWidth = remaining.coerceAtLeast(0))).also {
+					tabWidths[index] = it.width
+					remaining -= it.width
+				}
+			}
+			val totalW = placeables.sumOf { it.width }
+			val totalH = placeables.maxOfOrNull { it.height } ?: 0
 			layout(totalW, totalH) {
-				p0.placeRelative(0, (totalH - p0.height) / 2)
-				p1.placeRelative(p0.width, (totalH - p1.height) / 2)
+				var x = 0
+				placeables.forEach {
+					it.placeRelative(x, (totalH - it.height) / 2)
+					x += it.width
+				}
 			}
 		}
 	}

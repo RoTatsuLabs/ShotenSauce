@@ -584,12 +584,13 @@ private fun DownloadsScreen(
 	val connections by rememberIntPref(AppSettings.KEY_DOWNLOADS_CONNECTIONS, 5)
 	val simultaneous by rememberIntPref(AppSettings.KEY_DOWNLOADS_SIMULTANEOUS, 3)
 	var chargingOnly by rememberBooleanPref(AppSettings.KEY_DOWNLOADS_CHARGING_ONLY, false)
+	var pauseOnLowBattery by rememberBooleanPref(AppSettings.KEY_DOWNLOADS_BATTERY_NOT_LOW, false)
 	val retries by rememberIntPref(AppSettings.KEY_DOWNLOADS_RETRIES, 2)
 	var autoDownloadNext by rememberBooleanPref(AppSettings.KEY_DOWNLOADS_NEXT_CHAPTER, false)
 	var autoDownloadCount by rememberIntPref(AppSettings.KEY_DOWNLOADS_NEXT_CHAPTER_COUNT, 1)
 	var autoDownloadWifiOnly by rememberBooleanPref(AppSettings.KEY_DOWNLOADS_NEXT_CHAPTER_WIFI_ONLY, true)
 
-	LaunchedEffect(metered, chargingOnly) { onMeteredChanged() }
+	LaunchedEffect(metered, chargingOnly, pauseOnLowBattery) { onMeteredChanged() }
 
 	SettingsScaffold {
 		item {
@@ -658,6 +659,16 @@ private fun DownloadsScreen(
 						subtitle = stringResource(R.string.download_charging_only_summary),
 						checked = chargingOnly,
 						onCheckedChange = { chargingOnly = it },
+						icon = R.drawable.ic_download,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.download_pause_low_battery),
+						subtitle = stringResource(R.string.download_pause_low_battery_summary),
+						checked = pauseOnLowBattery,
+						onCheckedChange = { pauseOnLowBattery = it },
 						icon = R.drawable.ic_download,
 						shape = pos.shape,
 					)

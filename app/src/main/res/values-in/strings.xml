@@ -817,6 +817,8 @@
     <string name="download_failed">Gagal</string>
     <string name="download_charging_only">Hanya saat mengisi daya</string>
     <string name="download_charging_only_summary">Unduhan menunggu sampai ponsel dicolok ke charger</string>
+    <string name="download_pause_low_battery">Jeda saat baterai lemah</string>
+    <string name="download_pause_low_battery_summary">Unduhan menunggu selama baterai lemah dan lanjut setelah pulih</string>
     <string name="download_retries">Percobaan ulang otomatis</string>
     <string name="download_retries_summary">Berapa kali halaman yang gagal dicoba lagi sebelum unduhan berhenti. Setiap percobaan menunggu lebih lama dari sebelumnya.</string>
     <string name="source_download_speed">Kecepatan unduh</string>

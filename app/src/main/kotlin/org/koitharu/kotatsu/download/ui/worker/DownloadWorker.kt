@@ -817,12 +817,14 @@ class DownloadWorker @AssistedInject constructor(
 			.apply { if (canExpedite()) setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST) }
 			.build()
 
-		// WorkManager rejects expedited work that also needs the charger
-		private fun canExpedite() = !SecretSpace.isActive && !settings.isDownloadChargingOnly
+		// WorkManager rejects expedited work that also needs the charger or a healthy battery
+		private fun canExpedite() = !SecretSpace.isActive && !settings.isDownloadChargingOnly &&
+			!settings.isDownloadPausedOnLowBattery
 
 		private fun createConstraints(allowMeteredNetwork: Boolean) = Constraints.Builder()
 			.setRequiredNetworkType(if (allowMeteredNetwork) NetworkType.CONNECTED else NetworkType.UNMETERED)
 			.setRequiresCharging(settings.isDownloadChargingOnly)
+			.setRequiresBatteryNotLow(settings.isDownloadPausedOnLowBattery)
 			.build()
 	}
 

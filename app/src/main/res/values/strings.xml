@@ -31,6 +31,8 @@
     <string name="download_failed">Failed</string>
     <string name="download_charging_only">Only while charging</string>
     <string name="download_charging_only_summary">Downloads wait until the phone is plugged in</string>
+    <string name="download_pause_low_battery">Pause on low battery</string>
+    <string name="download_pause_low_battery_summary">Downloads wait while the battery is low and go on once it recovers</string>
     <string name="download_retries">Automatic retries</string>
     <string name="download_retries_summary">How many times a failed page is tried again before the download stops. Each try waits longer than the last.</string>
     <string name="source_download_speed">Download speed</string>
