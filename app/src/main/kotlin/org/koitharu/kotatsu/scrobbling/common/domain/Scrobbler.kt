@@ -227,6 +227,14 @@ abstract class Scrobbler(
 		)
 	}
 
+	/** Sets the read chapter by hand, in either direction; the status is left as the user has it. */
+	suspend fun setChapter(mangaId: Long, chapter: Int) {
+		val entity = requireNotNull(db.getScrobblingDao().find(scrobblerService.id, mangaId)) {
+			"Scrobbling info for manga $mangaId not found"
+		}
+		repository.updateRate(entity.id, entity.mangaId, chapter)
+	}
+
 	/**
 	 * Brings this tracker level with what a higher priority one says. Chapters only ever move forward,
 	 * a rating within the service's own rounding of the current one is left alone, and a null argument

@@ -89,6 +89,7 @@
     <string name="chapter_d_of_d">Chapter %1$d of %2$d</string>
     <string name="chapters_read_d">%1$d chapters</string>
     <string name="chapters_read_d_of_d">%1$d / %2$d chapters</string>
+    <string name="tracker_edit_progress">Edit chapter progress</string>
     <string name="close">Close</string>
     <string name="try_again">Try again</string>
     <!-- Should be short -->

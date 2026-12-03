@@ -298,6 +298,13 @@ class DetailsViewModel @Inject constructor(
 		}
 	}
 
+	fun setScrobblingChapter(index: Int, chapter: Int) {
+		val scrobbler = getScrobbler(index) ?: return
+		launchJob(Dispatchers.Default) {
+			scrobbler.setChapter(mangaId, chapter)
+		}
+	}
+
 	fun unregisterScrobbling(index: Int, removeFromList: Boolean) {
 		val scrobbler = getScrobbler(index) ?: return
 		launchJob(Dispatchers.Default) {

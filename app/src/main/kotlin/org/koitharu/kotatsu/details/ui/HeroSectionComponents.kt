@@ -339,6 +339,7 @@ internal fun CoverCard(
 	}
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun HeroTexts(
 	centered: Boolean,
@@ -379,16 +380,26 @@ internal fun HeroTexts(
 	val authors = manga.authors.filter { it.isNotBlank() }
 	if (authors.isNotEmpty()) {
 		Spacer(Modifier.height(8.dp))
-		Text(
-			text = authors.joinToString(", "),
-			style = MaterialTheme.typography.labelLarge,
-			color = accent,
-			fontWeight = FontWeight.Medium,
-			textAlign = align,
-			maxLines = 2,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.clickable { actions.onAuthorClick(authors.first()) },
-		)
+		// One target per name, so a studio and an artist can each be searched on their own
+		FlowRow(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
+		) {
+			authors.forEachIndexed { index, author ->
+				Text(
+					text = if (index < authors.lastIndex) "$author," else author,
+					style = MaterialTheme.typography.labelLarge,
+					color = accent,
+					fontWeight = FontWeight.Medium,
+					textAlign = align,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier
+						.clickable { actions.onAuthorClick(author) }
+						.padding(end = if (index < authors.lastIndex) 4.dp else 0.dp),
+				)
+			}
+		}
 	}
 }
 
