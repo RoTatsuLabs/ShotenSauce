@@ -1,6 +1,8 @@
 package org.koitharu.kotatsu.settings
 
 import android.net.Uri
+import androidx.compose.runtime.mutableIntStateOf
+import android.content.Intent
 import android.os.Bundle
 import android.text.format.Formatter
 import android.widget.Toast
@@ -33,6 +35,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.secret.BackupPasswordException
 import org.koitharu.kotatsu.secret.SecretBackup
+import org.koitharu.kotatsu.secret.SecretAutoBackup
 import org.koitharu.kotatsu.secret.SecretGate
 import org.koitharu.kotatsu.secret.SecretImporter
 import org.koitharu.kotatsu.secret.SecretSpace
@@ -55,6 +58,12 @@ class SecretSettingsFragment : BaseComposeSettingsFragment(R.string.secret_space
 	lateinit var secretImporter: SecretImporter
 
 	private var backupPassword: CharArray? = null
+	private val autoRevision = mutableIntStateOf(0)
+	private var pendingDays = 7
+
+	private val folderLauncher = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+		uri?.let(::setUpAutoBackup)
+	}
 
 	private val exportLauncher = registerForActivityResult(
 		ActivityResultContracts.CreateDocument("application/octet-stream"),
@@ -87,6 +96,8 @@ class SecretSettingsFragment : BaseComposeSettingsFragment(R.string.secret_space
 							exportLauncher.launch("shotensauce-secret.ssbk")
 						}
 					},
+					autoRevision = autoRevision.intValue,
+					onAutoBackup = ::onAutoBackup,
 					onImport = {
 						MaterialAlertDialogBuilder(requireContext())
 							.setMessage(R.string.secret_backup_import_confirm)
@@ -101,6 +112,80 @@ class SecretSettingsFragment : BaseComposeSettingsFragment(R.string.secret_space
 					},
 				)
 			}
+		}
+	}
+
+	private fun onAutoBackup() {
+		if (SecretSpace.isDecoy) return
+		if (SecretAutoBackup.isEnabled) {
+			val items = arrayOf(
+				getString(R.string.secret_auto_backup_now),
+				getString(R.string.secret_auto_backup_interval),
+				getString(R.string.secret_auto_backup_turn_off),
+			)
+			MaterialAlertDialogBuilder(requireContext())
+				.setTitle(R.string.secret_auto_backup)
+				.setItems(items) { _, which ->
+					when (which) {
+						0 -> runAutoBackupNow()
+						1 -> chooseInterval { days ->
+							SecretAutoBackup.days = days
+							autoRevision.intValue++
+						}
+						else -> {
+							SecretAutoBackup.disable()
+							autoRevision.intValue++
+						}
+					}
+				}
+				.show()
+		} else {
+			chooseInterval { days ->
+				pendingDays = days
+				folderLauncher.launch(null)
+			}
+		}
+	}
+
+	private fun chooseInterval(onChosen: (Int) -> Unit) {
+		val options = listOf(
+			1 to R.string.secret_auto_backup_daily,
+			7 to R.string.secret_auto_backup_weekly,
+			30 to R.string.secret_auto_backup_monthly,
+		)
+		MaterialAlertDialogBuilder(requireContext())
+			.setTitle(R.string.secret_auto_backup_interval)
+			.setItems(options.map { getString(it.second) }.toTypedArray()) { _, which -> onChosen(options[which].first) }
+			.show()
+	}
+
+	private fun setUpAutoBackup(folder: Uri) {
+		val context = requireContext().applicationContext
+		context.contentResolver.takePersistableUriPermission(
+			folder,
+			Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+		)
+		SecretGate.askPassword(requireActivity(), confirm = true) { password ->
+			lifecycleScope.launch {
+				withContext(Dispatchers.IO) { SecretAutoBackup.enable(folder, password, pendingDays) }
+				password.fill(' ')
+				autoRevision.intValue++
+				runAutoBackupNow()
+			}
+		}
+	}
+
+	private fun runAutoBackupNow() {
+		val context = requireContext().applicationContext
+		Toast.makeText(context, R.string.secret_backup_running, Toast.LENGTH_SHORT).show()
+		lifecycleScope.launch {
+			val ok = withContext(Dispatchers.IO) { SecretAutoBackup.runNow(SecretSpace.mainContext) }
+			autoRevision.intValue++
+			Toast.makeText(
+				context,
+				if (ok) R.string.secret_backup_done else R.string.secret_auto_backup_failed,
+				Toast.LENGTH_LONG,
+			).show()
 		}
 	}
 
@@ -183,6 +268,8 @@ private fun SecretScreen(
 	onDuress: (() -> Unit) -> Unit,
 	onShowLog: (() -> Unit) -> Unit,
 	onExport: () -> Unit,
+	autoRevision: Int,
+	onAutoBackup: () -> Unit,
 	onImport: () -> Unit,
 ) {
 	val context = LocalContext.current.applicationContext
@@ -366,6 +453,38 @@ private fun SecretScreen(
 						subtitle = stringResource(R.string.secret_backup_export_summary),
 						onClick = onExport,
 						icon = R.drawable.ic_upload_file,
+						shape = pos.shape,
+					)
+				}
+				if (!SecretSpace.isDecoy) item { pos ->
+					val summary = remember(autoRevision) {
+						if (!SecretAutoBackup.isEnabled) {
+							context.getString(R.string.secret_auto_backup_off)
+						} else {
+							val every = context.getString(
+								when {
+									SecretAutoBackup.days <= 1 -> R.string.secret_auto_backup_daily
+									SecretAutoBackup.days <= 7 -> R.string.secret_auto_backup_weekly
+									else -> R.string.secret_auto_backup_monthly
+								},
+							)
+							val last = SecretAutoBackup.lastTime
+							when {
+								SecretAutoBackup.lastFailed -> context.getString(R.string.secret_auto_backup_failed_summary, every)
+								last == 0L -> context.getString(R.string.secret_auto_backup_on, every, context.getString(R.string.secret_auto_backup_never))
+								else -> context.getString(
+									R.string.secret_auto_backup_on,
+									every,
+									android.text.format.DateUtils.getRelativeTimeSpanString(last).toString(),
+								)
+							}
+						}
+					}
+					ActionSettingsItem(
+						title = stringResource(R.string.secret_auto_backup),
+						subtitle = summary,
+						onClick = onAutoBackup,
+						icon = R.drawable.ic_cloud_sync,
 						shape = pos.shape,
 					)
 				}

@@ -84,6 +84,7 @@ object SecretSpace {
 		if (!isActive) {
 			SecretBackup.applyStaged(base)
 			wipeIfRequested(base)
+			SecretAutoBackup.runIfDue(base)
 			return base
 		}
 		return SecretContext(base).also { seedSettings(base, it) }
@@ -314,6 +315,8 @@ object SecretSpace {
 			putLong(KEY_LOCKED_UNTIL, 0L)
 			remove(KEY_LOG)
 		}
+		// Backups of the decoy would push the real ones out of the folder
+		SecretAutoBackup.disable()
 		enter(activity, decoy = true)
 	}
 
@@ -457,7 +460,7 @@ object SecretSpace {
 		Process.killProcess(Process.myPid())
 	}
 
-	private fun gate() = raw.createDeviceProtectedStorageContext().getSharedPreferences(GATE_PREFS, Context.MODE_PRIVATE)
+	internal fun gate() = raw.createDeviceProtectedStorageContext().getSharedPreferences(GATE_PREFS, Context.MODE_PRIVATE)
 
 	private fun wipeFile(context: Context) = File(context.createDeviceProtectedStorageContext().noBackupFilesDir, WIPE)
 
