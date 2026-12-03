@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
+
 ### Improved
 - Downloads can wait while the battery is low and go on once it recovers, set in the download settings
 - Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed

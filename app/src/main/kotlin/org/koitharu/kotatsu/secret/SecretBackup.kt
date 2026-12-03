@@ -45,11 +45,18 @@ internal object SecretBackup {
 
 	/** Writes the backup of the secret space. [context] is the plain app context. */
 	fun export(context: Context, password: CharArray, out: OutputStream) {
+		val salt = random(SALT_SIZE)
+		export(context, salt, deriveKeys(password, salt), out)
+	}
+
+	/** A salt and the keys the password gives with it, for backups that are made later without asking for the password. */
+	fun newKeys(password: CharArray): Pair<ByteArray, ByteArray> = random(SALT_SIZE).let { it to deriveKeys(password, it) }
+
+	/** Same file as the password version: the password opens it, since the keys come from the same salt. */
+	fun export(context: Context, salt: ByteArray, keys: ByteArray, out: OutputStream) {
 		val storage = context.createDeviceProtectedStorageContext()
 		checkpointDatabases(File(storage.dataDir, "databases"))
-		val salt = random(SALT_SIZE)
 		val iv = random(IV_SIZE)
-		val keys = deriveKeys(password, salt)
 		val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(keys.copyOfRange(32, 64), "HmacSHA256")) }
 		val cipher = Cipher.getInstance("AES/CBC/PKCS5Padding").apply {
 			init(Cipher.ENCRYPT_MODE, SecretKeySpec(keys.copyOfRange(0, 32), "AES"), IvParameterSpec(iv))
