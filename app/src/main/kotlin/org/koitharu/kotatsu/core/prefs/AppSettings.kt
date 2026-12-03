@@ -1040,6 +1040,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isDownloadChargingOnly: Boolean
 		get() = prefs.getBoolean(KEY_DOWNLOADS_CHARGING_ONLY, false)
 
+	/** Downloads wait while the battery is low (the system's own low-battery level) when on. */
+	val isDownloadPausedOnLowBattery: Boolean
+		get() = prefs.getBoolean(KEY_DOWNLOADS_BATTERY_NOT_LOW, false)
+
 	/** How many times a failed page or chapter is retried before the download stops and waits for you. */
 	val downloadRetries: Int
 		get() = prefs.getInt(KEY_DOWNLOADS_RETRIES, 2).coerceIn(0, 5)
@@ -1766,6 +1770,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DOWNLOADS_FORMAT = "downloads_format"
 		const val KEY_DOWNLOADS_CONNECTIONS = "downloads_connections"
 		const val KEY_DOWNLOADS_CHARGING_ONLY = "downloads_charging_only"
+		const val KEY_DOWNLOADS_BATTERY_NOT_LOW = "downloads_battery_not_low"
 		const val KEY_DOWNLOADS_RETRIES = "downloads_retries"
 		const val KEY_DOWNLOADS_SIMULTANEOUS = "downloads_simultaneous"
 		const val KEY_DOWNLOADS_NEXT_CHAPTER = "downloads_next_chapter"

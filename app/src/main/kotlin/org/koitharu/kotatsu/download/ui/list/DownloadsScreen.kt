@@ -60,7 +60,7 @@ import org.koitharu.kotatsu.settings.compose.groupItemShape
 import org.koitharu.kotatsu.settings.compose.LegendItem
 import org.koitharu.kotatsu.settings.compose.SegmentedBar
 import org.koitharu.kotatsu.settings.compose.BarSegment
-import org.koitharu.kotatsu.settings.compose.SegmentedRow
+import org.koitharu.kotatsu.explore.ui.PagerSwitcherPill
 import org.koitharu.kotatsu.core.util.FileSize
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Dp
@@ -190,19 +190,16 @@ fun DownloadsScreen(
 	LaunchedEffect(pager.currentPage) {
 		if (selected.isNotEmpty()) onSelectedChange(emptySet())
 	}
-	val labels = Page.entries.map { page ->
-		val count = byPage[page].orEmpty().size
-		if (count > 0) "${stringResource(page.title)} $count" else stringResource(page.title)
-	}
+	val titles = Page.entries.map { stringResource(it.title) }
+	val counts = Page.entries.map { byPage[it].orEmpty().size }
 	// Nothing here sits in a Surface, so without this the text color falls back to black.
 	CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
 	Column(Modifier.fillMaxSize()) {
 		Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)) {
-			SegmentedRow(
-				labels = labels,
-				selectedIndex = pager.currentPage,
-				onSelected = { scope.launch { pager.animateScrollToPage(it) } },
-				enabled = true,
+			PagerSwitcherPill(
+				titles = titles,
+				counts = counts,
+				pagerState = pager,
 			)
 		}
 		if (models == null) {
