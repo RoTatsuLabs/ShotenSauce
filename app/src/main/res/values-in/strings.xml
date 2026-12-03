@@ -1594,11 +1594,14 @@
     <string name="tracker_import_mode_type">Kategori per tipe</string>
     <string name="tracker_import_category">Kategori</string>
     <string name="tracker_import_category_default">Dari tracker</string>
-    <string name="tracker_import_info">Pilih tracker, status, dan tujuan judulnya, lalu pindai. Pemindaian hanya mencari di sumber Anda, belum ada yang ditambahkan. Yang cocok sudah dicentang; ketuk judul lain untuk memilih sumbernya. Tambahkan judul yang dicentang kalau sudah pas. Pindai lagi kapan saja: semua yang belum ada di favorit dicoba lagi</string>
+    <string name="tracker_import_type_header">Kategori untuk tiap tipe</string>
+    <string name="tracker_import_type_new">Kategori baru: %1$s</string>
+    <string name="tracker_import_info">Pilih tracker, status, dan tujuan judulnya, lalu pindai. Pemindaian hanya mencari di sumber Anda, belum ada yang ditambahkan. Yang cocok sudah dicentang; ketuk judul lain untuk memilih sumbernya. Tambahkan judul yang dicentang kalau sudah pas. Pindai lagi kapan saja: semua yang belum ada di favorit dicoba lagi. Pemindaian dan penambahan tetap berjalan saat aplikasi ditutup, progresnya ada di notifikasi</string>
     <string name="tracker_import_signed_in">Sudah masuk</string>
     <string name="tracker_import_scan">Pindai daftar</string>
     <string name="tracker_import_scan_again">Pindai lagi</string>
     <string name="tracker_import_adding_progress">Menambahkan %1$d dari %2$d</string>
+    <string name="tracker_import_scan_done">Import dari tracker selesai: %1$d untuk dipilih</string>
     <plurals name="tracker_import_add">
         <item quantity="other">Tambahkan %1$d ke favorit</item>
     </plurals>

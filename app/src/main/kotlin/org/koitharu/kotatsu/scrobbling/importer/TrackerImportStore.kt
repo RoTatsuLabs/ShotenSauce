@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.scrobbling.importer
 
+import androidx.annotation.StringRes
+import org.koitharu.kotatsu.R
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -66,12 +68,21 @@ class TrackerImportStore @Inject constructor(
 data class TrackerImportState(
 	/** Entries already added to favourites, as `service:id`. Everything else is looked at again on the next scan. */
 	val handled: Set<String> = emptySet(),
+	/** The last scan, kept so the results survive the app being closed or killed. */
+	val session: ImportSession = ImportSession(),
 )
 
-enum class ImportType { MANGA, MANHWA, MANHUA, NOVEL }
+enum class ImportType(@StringRes val titleResId: Int) {
+	MANGA(R.string.content_type_manga),
+	MANHWA(R.string.content_type_manhwa),
+	MANHUA(R.string.content_type_manhua),
+	NOVEL(R.string.content_type_novel),
+}
 
+@Serializable
 enum class ImportPhase { IDLE, SCANNING, READY, ADDING, DONE }
 
+@Serializable
 data class ImportCandidate(
 	val mangaId: Long,
 	val title: String,
@@ -80,6 +91,7 @@ data class ImportCandidate(
 )
 
 /** One tracker list entry and the source titles found for it; [chosen] indexes [candidates]. */
+@Serializable
 data class ImportItem(
 	val key: String,
 	val service: Int,
@@ -96,6 +108,7 @@ data class ImportItem(
 	val checked: Boolean,
 )
 
+@Serializable
 data class ImportSession(
 	val phase: ImportPhase = ImportPhase.IDLE,
 	val items: List<ImportItem> = emptyList(),

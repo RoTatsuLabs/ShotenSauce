@@ -116,7 +116,7 @@ abstract class Scrobbler(
 		db.getScrobblingDao().find(scrobblerService.id, mangaId)?.chapter?.let { it > 0 } == true
 
 	/** [askFirst] lets the user confirm a status change the rules want to make, when they chose to be asked. */
-	suspend fun scrobble(manga: Manga, chapterId: Long, askFirst: Boolean = false) {
+	suspend fun scrobble(manga: Manga, chapterId: Long, askFirst: Boolean = false, onlyIfBehind: Boolean = false): Boolean {
 		var chapters = manga.chapters
 		if (chapters.isNullOrEmpty()) {
 			chapters = mangaRepositoryFactory.create(manga.source).getDetails(manga).chapters
@@ -128,7 +128,9 @@ abstract class Scrobbler(
 		// Every tracker takes whole chapters, so all of them get the same figure: 10.2 is progress 10,
 		// and a chapter without a number is counted among the main chapters only.
 		val number = chapter.trackerProgress(chapters.filter { x -> x.branch == chapter.branch })
-		val entity = db.getScrobblingDao().find(scrobblerService.id, manga.id) ?: return
+		val entity = db.getScrobblingDao().find(scrobblerService.id, manga.id) ?: return false
+		// Nothing to send when the tracker already has this chapter or a later one
+		if (onlyIfBehind && entity.chapter >= number) return false
 		repository.updateRate(entity.id, entity.mangaId, number)
 		// A status the user set that reading does not contradict survives; see [SmartRules].
 		val current = statuses.findKeyByValue(entity.status)
@@ -149,7 +151,7 @@ abstract class Scrobbler(
 				manga.state == MangaState.UPCOMING,
 			rules = rules,
 		)
-		if (next == null) return
+		if (next == null) return true
 		if (askFirst && rules.askFirst) {
 			SmartStatusPrompts.offer(
 				SmartStatusPrompt(
@@ -163,6 +165,7 @@ abstract class Scrobbler(
 		} else {
 			updateScrobblingInfo(manga.id, entity.rating, next, entity.comment)
 		}
+		return true
 	}
 
 	private suspend fun infoOrNull(targetId: Long): ScrobblerMangaInfo? {

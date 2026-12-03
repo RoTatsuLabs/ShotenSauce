@@ -77,6 +77,7 @@ import org.koitharu.kotatsu.scrobbling.bulk.EntrySide
 import org.koitharu.kotatsu.scrobbling.bulk.SetupRow
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
+import org.koitharu.kotatsu.scrobbling.importer.ImportType
 import org.koitharu.kotatsu.scrobbling.importer.ImportItem
 import org.koitharu.kotatsu.scrobbling.importer.ImportPhase
 import org.koitharu.kotatsu.scrobbling.importer.ImportSession
@@ -324,6 +325,13 @@ private fun SetupPage(
 				SourceDivider()
 			}
 		}
+		if (mode == AppSettings.TRACKER_IMPORT_PER_TYPE) {
+			item { SourceSectionHeader(title = stringResource(R.string.tracker_import_type_header), topPadding = 16.dp) }
+			items(ImportType.entries, key = { "ty${it.name}" }) { type ->
+				TypeCategoryRow(type = type, categories = categories)
+				SourceDivider()
+			}
+		}
 		item { Spacer(Modifier.height(12.dp)) }
 	}
 }
@@ -524,5 +532,30 @@ private fun BottomBar(session: ImportSession, enabled: Boolean, onClick: () -> U
 				Text(label)
 			}
 		}
+	}
+}
+
+/** One imported type and the category its titles go to: an existing one, or a new one named after the type. */
+@Composable
+private fun TypeCategoryRow(type: ImportType, categories: List<FavouriteCategory>) {
+	val context = LocalContext.current
+	var chosen by rememberStringPref(AppSettings.KEY_TRACKER_IMPORT_TYPE_CATEGORY + type.name, "0")
+	var picking by rememberSaveable { mutableStateOf(false) }
+	val typeTitle = stringResource(type.titleResId)
+	val selected = categories.firstOrNull { it.id.toString() == chosen }
+	SetupRow(
+		title = typeTitle,
+		subtitle = selected?.title ?: stringResource(R.string.tracker_import_type_new, typeTitle),
+		onClick = { picking = true },
+	) {}
+	if (picking) {
+		val entries = listOf(context.getString(R.string.tracker_import_type_new, typeTitle)) + categories.map { it.title }
+		ChoiceDialog(
+			title = typeTitle,
+			entries = entries,
+			selectedIndex = categories.indexOfFirst { it.id.toString() == chosen }.let { if (it < 0) 0 else it + 1 },
+			onSelect = { index -> chosen = if (index == 0) "0" else categories[index - 1].id.toString() },
+			onDismiss = { picking = false },
+		)
 	}
 }

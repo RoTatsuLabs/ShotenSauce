@@ -292,7 +292,7 @@ private fun TrackingScreen(
 					NavigationSettingsItem(
 						title = stringResource(R.string.tracker_import),
 						subtitle = stringResource(R.string.tracker_import_summary),
-						icon = R.drawable.ic_sync_alt,
+						icon = R.drawable.ic_download,
 						shape = pos.shape,
 						onClick = onOpenImport,
 					)
@@ -301,7 +301,7 @@ private fun TrackingScreen(
 					SettingsItem(
 						title = stringResource(R.string.auto_track_resend),
 						subtitle = autoTrackStatus,
-						icon = R.drawable.ic_sync_alt,
+						icon = R.drawable.ic_restart,
 						shape = pos.shape,
 						// A pass is already running: starting another would only queue behind it
 						onClick = { if (autoTrackProgress == null) onTrackUntracked() },

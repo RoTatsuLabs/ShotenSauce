@@ -886,6 +886,10 @@ class AppRouter private constructor(
             Intent(context, SettingsActivity::class.java)
                 .setAction(ACTION_BULK_TRACK)
 
+        fun trackerImportIntent(context: Context) =
+            Intent(context, SettingsActivity::class.java)
+                .setAction(ACTION_TRACKER_IMPORT)
+
         fun proxySettingsIntent(context: Context) =
             Intent(context, SettingsActivity::class.java)
                 .setAction(ACTION_PROXY)
@@ -966,6 +970,7 @@ class AppRouter private constructor(
         const val ACTION_SUGGESTIONS = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SUGGESTIONS"
         const val ACTION_TRACKER = "${BuildConfig.APPLICATION_ID}.action.MANAGE_TRACKER"
         const val ACTION_BULK_TRACK = "${BuildConfig.APPLICATION_ID}.action.BULK_TRACK"
+        const val ACTION_TRACKER_IMPORT = "${BuildConfig.APPLICATION_ID}.action.TRACKER_IMPORT"
         const val KEY_BULK_PICK = "bulk_pick"
 
         private const val TYPE_TEXT = "text/plain"
