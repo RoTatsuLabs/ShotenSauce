@@ -325,7 +325,7 @@ private fun ServicesScreen(
 							subtitle = stringResource(R.string.sync_progress_from_tracking_summary),
 							checked = syncProgress,
 							onCheckedChange = { syncProgress = it },
-							icon = R.drawable.ic_sync_alt,
+							icon = R.drawable.ic_cloud_sync,
 							shape = pos.shape,
 						)
 					}
@@ -345,7 +345,7 @@ private fun ServicesScreen(
 							ActionSettingsItem(
 								title = stringResource(R.string.tracker_priority),
 								subtitle = priority.filter { it in tracked }.joinToString(" > ") { resources.getString(it.titleResId) },
-								icon = R.drawable.ic_sync_alt,
+								icon = R.drawable.ic_sort,
 								shape = pos.shape,
 								onClick = onOpenPriority,
 							)
@@ -355,7 +355,7 @@ private fun ServicesScreen(
 						NavigationSettingsItem(
 							title = stringResource(R.string.tracking_options),
 							subtitle = stringResource(R.string.tracking_options_summary),
-							icon = R.drawable.ic_sync_alt,
+							icon = R.drawable.ic_tracker_settings,
 							shape = pos.shape,
 							onClick = onOpenTracking,
 						)

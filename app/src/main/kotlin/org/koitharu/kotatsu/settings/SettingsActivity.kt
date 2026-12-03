@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.settings
 
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackFragment
+import org.koitharu.kotatsu.settings.tracking.TrackerImportSettingsFragment
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -181,6 +182,7 @@ class SettingsActivity :
 			AppRouter.ACTION_SUGGESTIONS -> SuggestionsSettingsFragment()
 			AppRouter.ACTION_TRACKER -> TrackerSettingsFragment()
 			AppRouter.ACTION_BULK_TRACK -> BulkTrackFragment()
+			AppRouter.ACTION_TRACKER_IMPORT -> TrackerImportSettingsFragment()
 			AppRouter.ACTION_SOURCES -> ExtensionsSettingsFragment()
 			AppRouter.ACTION_MANAGE_DISCORD -> DiscordSettingsFragment()
 			AppRouter.ACTION_PROXY -> ProxySettingsFragment()
