@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
@@ -246,7 +247,7 @@ class BulkTrackWorker @AssistedInject constructor(
 		mangaId = id,
 		title = title,
 		coverUrl = coverUrl,
-		source = source.name,
+		source = source.getTitle(applicationContext),
 		match = match,
 		candidates = candidates.take(MAX_CANDIDATES).map { it.toCandidate() },
 		isChecked = isChecked,

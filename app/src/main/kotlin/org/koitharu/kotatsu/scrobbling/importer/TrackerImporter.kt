@@ -2,10 +2,10 @@ package org.koitharu.kotatsu.scrobbling.importer
 
 import android.content.Context
 import androidx.room.withTransaction
+import androidx.work.WorkManager
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -14,7 +14,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
@@ -23,6 +27,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toEntities
 import org.koitharu.kotatsu.core.db.entity.toEntity
+import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
@@ -63,68 +68,111 @@ class TrackerImporter @Inject constructor(
 	private val linkScrobbler: LinkScrobblerUseCase,
 	private val mangaDataRepository: MangaDataRepository,
 	private val limiter: TrackerRateLimiter,
+	private val workManager: WorkManager,
 	val store: TrackerImportStore,
 ) {
 
 	private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-	private var job: Job? = null
 	private val _session = MutableStateFlow(ImportSession())
 	val session: StateFlow<ImportSession> = _session.asStateFlow()
+
+	init {
+		scope.launch { keepSessionSaved() }
+	}
 
 	/** Signed-in trackers that can hand over their list. */
 	fun trackers(): List<ScrobblerService> = scrobblers.filter { it.isEnabled }.map { it.scrobblerService }
 
-	fun scan(services: Set<Int>, statuses: Set<String>) {
-		if (SecretSpace.isActive || _session.value.isBusy) return
-		job = scope.launch {
-			_session.value = ImportSession(phase = ImportPhase.SCANNING)
-			try {
-				store.load()
-				runScan(services, statuses)
-				_session.update { it.copy(phase = ImportPhase.READY) }
-			} catch (e: CancellationException) {
-				_session.update { it.copy(phase = ImportPhase.READY) }
-				throw e
-			} catch (e: Exception) {
-				e.printStackTraceDebug()
-				_session.update { it.copy(phase = ImportPhase.READY) }
-			}
+	/** Brings back the last scan after the app was closed, then saves every change to it. */
+	@OptIn(FlowPreview::class)
+	private suspend fun keepSessionSaved() {
+		store.load()
+		val saved = store.state.value.session
+		if (_session.value.phase == ImportPhase.IDLE && saved.items.isNotEmpty()) {
+			// A run that was cut short leaves its results to pick from, not a spinner
+			_session.value = saved.copy(phase = if (saved.phase == ImportPhase.DONE) ImportPhase.DONE else ImportPhase.READY)
+		}
+		_session.debounce(SAVE_DELAY_MS).collect { current ->
+			if (!current.isBusy) store.update { it.copy(session = current) }
 		}
 	}
 
+	/** Starts a scan in the background; the results show up in [session] and on the screen whenever it is opened. */
+	fun scan(services: Set<Int>, statuses: Set<String>) {
+		if (SecretSpace.isActive || _session.value.isBusy) return
+		_session.value = ImportSession(phase = ImportPhase.SCANNING)
+		TrackerImportWorker.startScan(workManager, services, statuses)
+	}
+
+	/** Adds the ticked titles in the background. */
 	fun add() {
 		if (_session.value.isBusy) return
-		job = scope.launch {
-			val todo = _session.value.items.filter { it.checked && it.chosen != null }
-			_session.update { it.copy(phase = ImportPhase.ADDING, done = 0, total = todo.size) }
-			val categories = HashMap<String, Long>()
-			var added = 0
-			try {
-				for (item in todo) {
-					val candidate = item.candidates[item.chosen ?: continue]
-					val ok = runCatchingCancellable { addItem(item, candidate, categories) }
-						.onFailure { it.printStackTraceDebug() }
-						.isSuccess
-					if (ok) {
-						added++
-						store.update { it.copy(handled = it.handled + item.key) }
-						_session.update { s -> s.copy(items = s.items.filterNot { it.key == item.key }) }
-					}
-					_session.update { it.copy(done = it.done + 1) }
-				}
-			} finally {
-				_session.update { it.copy(phase = ImportPhase.DONE, added = it.added + added) }
-			}
-		}
+		_session.update { it.copy(phase = ImportPhase.ADDING, done = 0, total = it.checkedCount) }
+		TrackerImportWorker.startAdd(workManager)
 	}
 
 	fun cancel() {
-		job?.cancel()
+		TrackerImportWorker.cancel(workManager)
+		// A run waiting for a connection never gets to wrap up on its own
+		_session.update { if (it.isBusy) it.copy(phase = ImportPhase.READY) else it }
 	}
 
 	/** Back to the setup page. */
 	fun reset() {
 		if (!_session.value.isBusy) _session.value = ImportSession()
+	}
+
+	/** The scan itself, run by [TrackerImportWorker]. */
+	suspend fun performScan(services: Set<Int>, statuses: Set<String>) {
+		_session.value = ImportSession(phase = ImportPhase.SCANNING)
+		try {
+			store.load()
+			runScan(services, statuses)
+		} catch (e: CancellationException) {
+			throw e
+		} catch (e: Exception) {
+			e.printStackTraceDebug()
+		} finally {
+			_session.update { it.copy(phase = ImportPhase.READY) }
+			saveNow()
+		}
+	}
+
+	/** Adding the ticked titles, run by [TrackerImportWorker]. */
+	suspend fun performAdd() {
+		store.load()
+		// The app may have been killed since the scan: the results wait in the store
+		if (_session.value.items.isEmpty()) {
+			val saved = store.state.value.session
+			if (saved.items.isNotEmpty()) _session.value = saved
+		}
+		val todo = _session.value.items.filter { it.checked && it.chosen != null }
+		_session.update { it.copy(phase = ImportPhase.ADDING, done = 0, total = todo.size) }
+		val categories = HashMap<String, Long>()
+		var added = 0
+		try {
+			for (item in todo) {
+				currentCoroutineContext().ensureActive()
+				val candidate = item.candidates[item.chosen ?: continue]
+				val ok = runCatchingCancellable { addItem(item, candidate, categories) }
+					.onFailure { it.printStackTraceDebug() }
+					.isSuccess
+				if (ok) {
+					added++
+					store.update { it.copy(handled = it.handled + item.key) }
+					_session.update { s -> s.copy(items = s.items.filterNot { it.key == item.key }) }
+				}
+				_session.update { it.copy(done = it.done + 1) }
+			}
+		} finally {
+			_session.update { it.copy(phase = ImportPhase.DONE, added = it.added + added) }
+			saveNow()
+		}
+	}
+
+	private suspend fun saveNow() = withContext(NonCancellable) {
+		val current = _session.value
+		store.update { it.copy(session = current) }
 	}
 
 	fun toggle(key: String) = edit(key) { if (it.chosen != null) it.copy(checked = !it.checked) else it }
@@ -197,7 +245,7 @@ class TrackerImporter @Inject constructor(
 		status = (entry.status ?: ScrobblingStatus.PLANNED).name,
 		chapter = entry.chapter,
 		type = SourceMatch.typeOf(entry.manga).name,
-		candidates = found.map { ImportCandidate(it.id, it.title, it.source.name, it.coverUrl) },
+		candidates = found.map { ImportCandidate(it.id, it.title, it.source.getTitle(context), it.coverUrl) },
 		chosen = chosen,
 		checked = chosen != null,
 	)
@@ -259,15 +307,10 @@ class TrackerImporter @Inject constructor(
 			}
 
 			AppSettings.TRACKER_IMPORT_PER_TYPE -> {
-				val title = context.getString(
-					when (entry.type) {
-						ImportType.MANGA -> R.string.content_type_manga
-						ImportType.MANHWA -> R.string.content_type_manhwa
-						ImportType.MANHUA -> R.string.content_type_manhua
-						ImportType.NOVEL -> R.string.content_type_novel
-					},
-				)
-				return titled(title, cache)
+				// A category picked for this type, or one named after the type when none was
+				val chosen = settings.trackerImportTypeCategory(entry.type.name)
+				if (chosen > 0 && favourites.observeCategories().first().any { it.id == chosen }) return chosen
+				return titled(context.getString(entry.type.titleResId), cache)
 			}
 
 			else -> return titled(context.getString(statusTitle(entry.status)), cache)
@@ -306,6 +349,7 @@ class TrackerImporter @Inject constructor(
 
 	private companion object {
 
+		const val SAVE_DELAY_MS = 1_500L
 		const val MAX_SOURCES = 12
 		const val PARALLEL = 4
 		const val MAX_PER_SOURCE = 8

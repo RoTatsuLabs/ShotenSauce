@@ -1462,6 +1462,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val trackerImportCategory: Long
 		get() = prefs.getString(KEY_TRACKER_IMPORT_CATEGORY, null)?.toLongOrNull() ?: 0L
 
+	/** The favourites category imported titles of the given type go to in the [TRACKER_IMPORT_PER_TYPE] mode; 0 creates one named after the type. */
+	fun trackerImportTypeCategory(type: String): Long =
+		prefs.getString(KEY_TRACKER_IMPORT_TYPE_CATEGORY + type, null)?.toLongOrNull() ?: 0L
+
 	/** Tracks every manga added to favourites on the trackers the user is signed in to. */
 	var isAutoTrackFavourites: Boolean
 		get() = prefs.getBoolean(KEY_AUTO_TRACK_FAVOURITES, false)
@@ -2027,6 +2031,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_TRACKER_IMPORT_STATUSES = "tracker_import_statuses"
 		const val KEY_TRACKER_IMPORT_MODE = "tracker_import_mode"
 		const val KEY_TRACKER_IMPORT_CATEGORY = "tracker_import_category"
+		const val KEY_TRACKER_IMPORT_TYPE_CATEGORY = "tracker_import_type_category_"
 		const val TRACKER_IMPORT_PER_STATUS = "status"
 		const val TRACKER_IMPORT_EXISTING = "existing"
 		const val TRACKER_IMPORT_PER_TYPE = "type"

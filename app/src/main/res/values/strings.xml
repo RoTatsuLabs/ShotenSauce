@@ -1682,11 +1682,14 @@
     <string name="tracker_import_mode_type">A category per type</string>
     <string name="tracker_import_category">Category</string>
     <string name="tracker_import_category_default">From trackers</string>
-    <string name="tracker_import_info">Pick the trackers, the statuses and where the titles should go, then scan. The scan only searches your sources, nothing is added yet. Clear matches are ticked for you; tap any other title to pick its source. Add the ticked titles when you are happy. Scan again any time: everything that is not in favourites yet is tried again</string>
+    <string name="tracker_import_type_header">Category for each type</string>
+    <string name="tracker_import_type_new">New category: %1$s</string>
+    <string name="tracker_import_info">Pick the trackers, the statuses and where the titles should go, then scan. The scan only searches your sources, nothing is added yet. Clear matches are ticked for you; tap any other title to pick its source. Add the ticked titles when you are happy. Scan again any time: everything that is not in favourites yet is tried again. Scanning and adding keep running with the app closed, with progress in a notification</string>
     <string name="tracker_import_signed_in">Signed in</string>
     <string name="tracker_import_scan">Scan lists</string>
     <string name="tracker_import_scan_again">Scan again</string>
     <string name="tracker_import_adding_progress">Adding %1$d of %2$d</string>
+    <string name="tracker_import_scan_done">Import from trackers finished: %1$d to pick from</string>
     <plurals name="tracker_import_add">
         <item quantity="one">Add %1$d to favourites</item>
         <item quantity="other">Add %1$d to favourites</item>

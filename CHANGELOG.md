@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Improved
+- Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed
+- Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
+
+### Fixed
+- Send progress again no longer sends titles whose tracker is already up to date
+
 ## 1.2.2 (2026-12-02)
 
 ### New

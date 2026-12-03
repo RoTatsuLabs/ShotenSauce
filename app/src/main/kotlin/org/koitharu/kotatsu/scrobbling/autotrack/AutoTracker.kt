@@ -109,11 +109,12 @@ class AutoTracker @Inject constructor(
 		val service = scrobbler.scrobblerService
 		val manga = db.getMangaDao().find(pending.mangaId)?.toManga() ?: return Outcome.SKIPPED
 		if (pending.tracked) {
-			// Already linked: nothing to search, only send the reading progress again
+			// Already linked: nothing to search. Progress is sent again only when the tracker is behind,
+			// so a title that is up to date is left alone
 			val last = historyRepository.getOne(manga) ?: return Outcome.SKIPPED
 			limiter.awaitBackground(service)
-			scrobbler.scrobble(manga, last.chapterId)
-			return Outcome.TRACKED
+			val sent = scrobbler.scrobble(manga, last.chapterId, onlyIfBehind = true)
+			return if (sent) Outcome.TRACKED else Outcome.SKIPPED
 		}
 		limiter.awaitBackground(service)
 		val type = if (manga.source.isNovelSource) ScrobblerMangaType.NOVEL else ScrobblerMangaType.MANGA
