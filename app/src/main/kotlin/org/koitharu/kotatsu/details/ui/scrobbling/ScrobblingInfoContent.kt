@@ -97,6 +97,7 @@ fun ScrobblingInfoContent(
 	bottomInset: Dp,
 	onRatingChange: (Float) -> Unit,
 	onStatusChange: (ScrobblingStatus) -> Unit,
+	onChapterChange: (Int) -> Unit,
 	onCoverClick: () -> Unit,
 	onOpenInBrowser: () -> Unit,
 	onEdit: () -> Unit,
@@ -139,6 +140,7 @@ fun ScrobblingInfoContent(
 				sentRating = stars
 				onRatingChange(stars / MAX_STARS)
 			},
+			onChapterChange = onChapterChange,
 			onCoverClick = onCoverClick,
 			onOpenInBrowser = onOpenInBrowser,
 			onEdit = onEdit,
@@ -187,6 +189,7 @@ private fun HeroRow(
 	onRatingChange: (Float) -> Unit,
 	onRatingCommit: () -> Unit,
 	onScoreEntered: (Float) -> Unit,
+	onChapterChange: (Int) -> Unit,
 	onCoverClick: () -> Unit,
 	onOpenInBrowser: () -> Unit,
 	onEdit: () -> Unit,
@@ -255,20 +258,39 @@ private fun HeroRow(
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
-			if (info.chapter > 0) {
-				Spacer(Modifier.height(6.dp))
-				Text(
-					text = if (info.totalChapters > 0) {
-						stringResource(R.string.chapters_read_d_of_d, info.chapter, info.totalChapters)
-					} else {
-						stringResource(R.string.chapters_read_d, info.chapter)
-					},
-					style = MaterialTheme.typography.labelLarge,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-			}
+			Spacer(Modifier.height(6.dp))
+			val chapterContext = LocalContext.current
+			val chapterTitle = stringResource(R.string.tracker_edit_progress)
+			Text(
+				text = if (info.totalChapters > 0) {
+					stringResource(R.string.chapters_read_d_of_d, info.chapter, info.totalChapters)
+				} else {
+					stringResource(R.string.chapters_read_d, info.chapter)
+				},
+				style = MaterialTheme.typography.labelLarge,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+				// Tapping the figure types a new one: the tracker's count is otherwise only moved by reading
+				modifier = Modifier
+					.clip(RoundedCornerShape(8.dp))
+					.clickable {
+						showTextInputDialog(
+							context = chapterContext,
+							icon = R.drawable.ic_edit,
+							title = chapterTitle,
+							hint = if (info.totalChapters > 0) "0 – ${info.totalChapters}" else null,
+							initialValue = info.chapter.toString(),
+							keyboardType = KeyboardType.Number,
+							isValid = { text ->
+								text.toIntOrNull()?.let { it >= 0 && (info.totalChapters <= 0 || it <= info.totalChapters) } == true
+							},
+						) { text ->
+							text.toIntOrNull()?.let(onChapterChange)
+						}
+					}
+					.padding(horizontal = 6.dp, vertical = 2.dp),
+			)
 			Spacer(Modifier.height(6.dp))
 			Row(verticalAlignment = Alignment.CenterVertically) {
 				RatingStars(
