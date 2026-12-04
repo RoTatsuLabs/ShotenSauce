@@ -724,6 +724,15 @@
     <string name="storage_and_network">Penyimpanan dan jaringan</string>
     <string name="data_removal">Penghapusan data</string>
     <string name="privacy">Pribadi</string>
+    <string name="privacy_security">Privasi &amp; Keamanan</string>
+    <string name="privacy_on_screen">Layar dan notifikasi</string>
+    <string name="hide_recents_preview">Sembunyikan di aplikasi terbaru</string>
+    <string name="hide_recents_preview_summary">Aplikasi tampil kosong di daftar aplikasi terbaru</string>
+    <string name="hide_notification_titles">Sembunyikan judul di notifikasi</string>
+    <string name="hide_notification_titles_summary">Notifikasi menampilkan nama aplikasi, bukan judul dan sampul</string>
+    <string name="history_auto_clear">Hapus riwayat otomatis</string>
+    <string name="history_auto_clear_off">Tidak pernah</string>
+    <string name="history_auto_clear_days">Tidak dibaca selama %d hari</string>
     <string name="frequency_every_6_hours">Setiap 6 jam</string>
     <string name="download_default_directory">Direktori default untuk mengunduh manga</string>
     <string name="private_app_directory_warning">Direktori ini beserta semua datanya akan dihapus jika Anda menghapus aplikasi</string>

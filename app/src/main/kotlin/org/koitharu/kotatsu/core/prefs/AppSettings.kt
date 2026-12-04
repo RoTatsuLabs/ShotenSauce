@@ -538,6 +538,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getString(KEY_APP_FONT_ID, "").orEmpty()
 		set(value) = prefs.edit { putString(KEY_APP_FONT_ID, value) }
 
+	/** The app's window shows nothing in the recent apps list when on. */
+	val isRecentsPreviewHidden: Boolean
+		get() = prefs.getBoolean(KEY_HIDE_RECENTS_PREVIEW, false)
+
+	/** Days of unread history to keep before it is cleared at app start; 0 keeps everything. */
+	val historyAutoClearDays: Int
+		get() = prefs.getString(KEY_HISTORY_AUTO_CLEAR_DAYS, "0")?.toIntOrNull() ?: 0
+
 	fun appFontRole(role: AppFont.Role): String = prefs.getString(role.key, "").orEmpty()
 
 	fun setAppFontRole(role: AppFont.Role, id: String) = prefs.edit { putString(role.key, id) }
@@ -1828,6 +1836,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_INCOGNITO_NSFW = "incognito_nsfw"
 		const val KEY_PAGES_NUMBERS = "pages_numbers"
 		const val KEY_SCREENSHOTS_POLICY = "screenshots_policy"
+		const val KEY_HIDE_RECENTS_PREVIEW = "hide_recents_preview"
+		const val KEY_HIDE_NOTIFICATION_TITLES = "hide_notification_titles"
+		const val KEY_HISTORY_AUTO_CLEAR_DAYS = "history_auto_clear_days"
 		const val KEY_SUGGESTIONS = "suggestions"
 		const val KEY_SUGGESTIONS_WIFI_ONLY = "suggestions_wifi"
 		const val KEY_SUGGESTIONS_EXCLUDE_NSFW = "suggestions_exclude_nsfw"

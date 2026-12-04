@@ -23,6 +23,7 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.model.isNsfw
@@ -123,14 +124,16 @@ class DownloadNotificationFactory @AssistedInject constructor(
 			builder.setContentTitle(context.getString(R.string.manga_downloading_))
 			builder.setContentText(context.getString(R.string.preparing_))
 		} else {
-			builder.setContentTitle(state.manga.title)
+			builder.setContentTitle(NotificationPrivacy.title(context, state.manga.title))
 			builder.setContentText(context.getString(R.string.manga_downloading_))
 		}
 		builder.setProgress(1, 0, true)
 		builder.setSmallIcon(R.drawable.general_notification)
 		builder.setContentIntent(queueIntent)
 		builder.setStyle(null)
-		builder.setLargeIcon(if (state != null) getCover(state.manga)?.toBitmap() else null)
+		builder.setLargeIcon(
+			if (state != null && !NotificationPrivacy.isHidden(context)) getCover(state.manga)?.toBitmap() else null,
+		)
 		builder.clearActions()
 		builder.setSubText(null)
 		builder.setShowWhen(false)

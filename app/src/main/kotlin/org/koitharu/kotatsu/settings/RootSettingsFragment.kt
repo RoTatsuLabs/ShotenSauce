@@ -139,6 +139,11 @@ private enum class SettingsSection(
 		intArrayOf(R.string.storage_usage, R.string.proxy, R.string.prefetch_content),
 		StorageAndNetworkSettingsFragment::class.java,
 	),
+	PRIVACY(
+		R.string.privacy_security, R.drawable.ic_lock, "privacy",
+		intArrayOf(R.string.hide_recents_preview, R.string.hide_notification_titles, R.string.history_auto_clear),
+		PrivacySettingsFragment::class.java,
+	),
 	DOWNLOADS(
 		R.string.downloads, R.drawable.ic_download, "downloads",
 		intArrayOf(R.string.manga_save_location, R.string.downloads_wifi_only),

@@ -19,6 +19,7 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.model.getLocalizedTitle
 import org.koitharu.kotatsu.core.model.isNsfw
@@ -115,17 +116,19 @@ class TrackerNotificationHelper @Inject constructor(
 		)
 		with(builder) {
 			setContentText(summary)
-			setContentTitle(manga.title)
+			setContentTitle(NotificationPrivacy.title(applicationContext, manga.title))
 			setNumber(newChapters.size)
-			setLargeIcon(
-				coil.execute(
-					ImageRequest.Builder(applicationContext)
-						.data(manga.coverUrl)
-						.size(applicationContext.resources.getNotificationIconSize())
-						.mangaSourceExtra(manga.source)
-						.build(),
-				).toBitmapOrNull(),
-			)
+			if (!NotificationPrivacy.isHidden(applicationContext)) {
+				setLargeIcon(
+					coil.execute(
+						ImageRequest.Builder(applicationContext)
+							.data(manga.coverUrl)
+							.size(applicationContext.resources.getNotificationIconSize())
+							.mangaSourceExtra(manga.source)
+							.build(),
+					).toBitmapOrNull(),
+				)
+			}
 			setSmallIcon(R.drawable.read_notification)
 			setGroup(GROUP_NEW_CHAPTERS)
 			setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_SUMMARY)
@@ -176,12 +179,18 @@ class TrackerNotificationHelper @Inject constructor(
 				items.size,
 			)
 			setContentTitle(title)
-			setContentText(items.joinToString { it.title })
+			setContentText(
+				if (NotificationPrivacy.isHidden(applicationContext)) null else items.joinToString { it.title },
+			)
 			setSmallIcon(R.drawable.read_notification)
 			val style = NotificationCompat.InboxStyle(this)
 			for (item in items) {
 				style.addLine(
-					applicationContext.getString(R.string.new_chapters_pattern, item.title, item.newChapters),
+					applicationContext.getString(
+						R.string.new_chapters_pattern,
+						NotificationPrivacy.title(applicationContext, item.title),
+						item.newChapters,
+					),
 				)
 			}
 			style.setBigContentTitle(title)

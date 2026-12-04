@@ -57,7 +57,7 @@ object CategoryPalette {
 			"downloads" -> if (dark) DownloadsDark else Downloads
 			"backup" -> if (dark) BackupDark else Backup
 			"tracker" -> if (dark) TrackerDark else Tracker
-			"services" -> if (dark) ServicesDark else Services
+			"services", "privacy" -> if (dark) ServicesDark else Services
 			"about" -> if (dark) AboutDark else About
 			"sync" -> if (dark) SyncDark else Sync
 			else -> if (dark) AboutDark else About
