@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### New
+- A Privacy & Security settings category can hide the app in the recent apps list, show the app name instead of titles and covers in notifications, and clear history that has not been read for a chosen number of days
 - The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
 - Novels can bookmark a place inside a chapter from the reader's top bar; it is listed with the highlights and opens right there
 - A highlight in a novel can carry a note, written from the selection menu or by tapping the highlight, and shown in the bookmarks list

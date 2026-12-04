@@ -24,8 +24,28 @@ class ScreenshotPolicyHelper @Inject constructor(
 	private val protectHelper: AppProtectHelper,
 ) : DefaultActivityLifecycleCallbacks {
 
+	// What the policy alone wants per window, and the windows made secure only for the recents list
+	private val secureByPolicy = java.util.WeakHashMap<Activity, Boolean>()
+	private val secureForRecents = java.util.WeakHashMap<Activity, Boolean>()
+
 	override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {
 		(activity as? ContentContainer)?.setupScreenshotPolicy(activity)
+	}
+
+	// The recents thumbnail is taken as the window pauses, so the window is secure only from then on
+	override fun onActivityPaused(activity: Activity) {
+		if (!settings.isRecentsPreviewHidden) return
+		val flags = activity.window.attributes.flags
+		if (flags and WindowManager.LayoutParams.FLAG_SECURE == 0) {
+			activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+			secureForRecents[activity] = true
+		}
+	}
+
+	override fun onActivityResumed(activity: Activity) {
+		if (secureForRecents.remove(activity) == true && secureByPolicy[activity] != true) {
+			activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+		}
 	}
 
 	private fun ContentContainer.setupScreenshotPolicy(activity: Activity) =
@@ -52,6 +72,7 @@ class ScreenshotPolicyHelper @Inject constructor(
 			) { screenshotSecure, protectEnabled, isUnlocked ->
 				screenshotSecure || (protectEnabled && !isUnlocked)
 			}.collect { isSecure ->
+				secureByPolicy[activity] = isSecure
 				if (isSecure) {
 					activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
 				} else {

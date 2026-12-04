@@ -1535,6 +1535,15 @@
     <string name="storage_and_network">Storage and network</string>
     <string name="data_removal">Data removal</string>
     <string name="privacy">Privacy</string>
+    <string name="privacy_security">Privacy &amp; Security</string>
+    <string name="privacy_on_screen">Screen and notifications</string>
+    <string name="hide_recents_preview">Hide in recent apps</string>
+    <string name="hide_recents_preview_summary">The app shows a blank window in the recent apps list</string>
+    <string name="hide_notification_titles">Hide titles in notifications</string>
+    <string name="hide_notification_titles_summary">Notifications show the app name instead of the title and cover</string>
+    <string name="history_auto_clear">Clear history automatically</string>
+    <string name="history_auto_clear_off">Never</string>
+    <string name="history_auto_clear_days">Not read for %d days</string>
     <string name="source_sort_broken_warning">This sorting order is broken. Reverted to the default sorting order</string>
     <string name="download_default_directory">Default directory for downloading manga</string>
     <string name="private_app_directory_warning">This directory with all data will be deleted if you uninstall the application</string>

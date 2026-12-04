@@ -181,6 +181,8 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 
 	suspend fun deleteAfter(minDate: Long) = setDeletedAtAfter(minDate, System.currentTimeMillis())
 
+	suspend fun deleteOlderThan(cutoff: Long) = setDeletedAtBefore(cutoff, System.currentTimeMillis())
+
 	suspend fun deleteNotFavorite() = setDeletedAtNotFavorite(System.currentTimeMillis())
 
 	suspend fun clear() = setDeletedAtAfter(0L, System.currentTimeMillis())
@@ -214,6 +216,9 @@ abstract class HistoryDao : MangaQueryBuilder.ConditionCallback {
 
 	@Query("UPDATE history SET deleted_at = :deletedAt WHERE manga_id = :mangaId")
 	protected abstract suspend fun setDeletedAt(mangaId: Long, deletedAt: Long)
+
+	@Query("UPDATE history SET deleted_at = :deletedAt WHERE updated_at < :cutoff AND deleted_at = 0")
+	protected abstract suspend fun setDeletedAtBefore(cutoff: Long, deletedAt: Long)
 
 	@Query("UPDATE history SET deleted_at = :deletedAt WHERE created_at >= :minDate AND deleted_at = 0")
 	protected abstract suspend fun setDeletedAtAfter(minDate: Long, deletedAt: Long)
