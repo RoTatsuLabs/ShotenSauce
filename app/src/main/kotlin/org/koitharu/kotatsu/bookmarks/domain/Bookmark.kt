@@ -43,28 +43,41 @@ data class EpubHighlight(
 	val start: Int,
 	val end: Int,
 	val text: String,
+	/** What the reader wrote about it, empty when nothing. */
+	val note: String = "",
+	/** A saved place in the chapter: listed and jumped to like a highlight, but never coloured in the text. */
+	val isPosition: Boolean = false,
 )
 
 val Bookmark.epubHighlight: EpubHighlight?
 	get() = decodeEpubHighlight(page, imageUrl)
 
 internal fun decodeEpubHighlight(start: Int, url: String): EpubHighlight? {
-	if (!url.startsWith(EPUB_HIGHLIGHT_PREFIX)) return null
-	val payload = url.removePrefix(EPUB_HIGHLIGHT_PREFIX)
-	val separator = payload.indexOf(':').takeIf { it > 0 } ?: return null
-	val end = payload.substring(0, separator).toIntOrNull() ?: return null
-	val text = runCatching {
-		String(Base64.getUrlDecoder().decode(payload.substring(separator + 1)), Charsets.UTF_8)
-	}.getOrNull() ?: return null
-	return EpubHighlight(start, end, text).takeIf { it.start in 0 until it.end }
+	val isPosition = url.startsWith(EPUB_POSITION_PREFIX)
+	if (!isPosition && !url.startsWith(EPUB_HIGHLIGHT_PREFIX)) return null
+	val payload = url.removePrefix(if (isPosition) EPUB_POSITION_PREFIX else EPUB_HIGHLIGHT_PREFIX)
+	// end:text[:note] — the base64 alphabet has no ':', and highlights saved before notes have no third part
+	val parts = payload.split(':')
+	if (parts.size < 2) return null
+	val end = parts[0].toIntOrNull() ?: return null
+	val decoder = Base64.getUrlDecoder()
+	val text = runCatching { String(decoder.decode(parts[1]), Charsets.UTF_8) }.getOrNull() ?: return null
+	val note = parts.getOrNull(2)?.takeIf { it.isNotEmpty() }
+		?.let { runCatching { String(decoder.decode(it), Charsets.UTF_8) }.getOrNull() }
+		.orEmpty()
+	return EpubHighlight(start, end, text, note, isPosition).takeIf { it.start in 0 until it.end }
 }
 
-fun epubHighlightUrl(end: Int, text: String): String {
-	val encoded = Base64.getUrlEncoder().withoutPadding().encodeToString(text.toByteArray(Charsets.UTF_8))
-	return "$EPUB_HIGHLIGHT_PREFIX$end:$encoded"
+fun epubHighlightUrl(end: Int, text: String, note: String = "", isPosition: Boolean = false): String {
+	val encoder = Base64.getUrlEncoder().withoutPadding()
+	val encoded = encoder.encodeToString(text.toByteArray(Charsets.UTF_8))
+	val prefix = if (isPosition) EPUB_POSITION_PREFIX else EPUB_HIGHLIGHT_PREFIX
+	val tail = if (note.isEmpty()) "" else ":" + encoder.encodeToString(note.toByteArray(Charsets.UTF_8))
+	return "$prefix$end:$encoded$tail"
 }
 
 private const val EPUB_HIGHLIGHT_PREFIX = "epub-highlight:"
+private const val EPUB_POSITION_PREFIX = "epub-position:"
 
 /** Text marked on a page of a PDF; the page index is the bookmark's `page`, [bounds] are in page points. */
 data class PdfHighlight(

@@ -4,6 +4,9 @@
 
 ### New
 - The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
+- Novels can bookmark a place inside a chapter from the reader's top bar; it is listed with the highlights and opens right there
+- A highlight in a novel can carry a note, written from the selection menu or by tapping the highlight, and shown in the bookmarks list
+- A novel can keep its own text size, line spacing and font, with an "Only for this novel" switch in the reader settings
 - The chapter count in a tracker's sheet can be typed in by hand, up or down, by tapping it
 
 ### Improved

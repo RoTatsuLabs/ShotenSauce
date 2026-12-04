@@ -383,8 +383,14 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 		var readingMode by remember { mutableStateOf(settings.epubReadingMode) }
 		var isRtl by remember { mutableStateOf(settings.isEpubRtl) }
 		var textAlign by remember { mutableStateOf(settings.epubTextAlign) }
-		var fontSize by remember { mutableIntStateOf(settings.epubFontSize.coerceIn(50, 200)) }
-		var lineHeight by remember { mutableIntStateOf(settings.epubLineHeight.coerceIn(100, 240)) }
+		// Text size, line height and font can belong to this novel alone; the rest stays shared
+		val novelId = remember { viewModel.getMangaOrNull()?.id ?: 0L }
+		var novelTypography by remember {
+			if (novelId != 0L) settings.epubNovelId = novelId
+			mutableStateOf(settings.isEpubNovelTypography)
+		}
+		var fontSize by remember(novelTypography) { mutableIntStateOf(settings.epubFontSize.coerceIn(50, 200)) }
+		var lineHeight by remember(novelTypography) { mutableIntStateOf(settings.epubLineHeight.coerceIn(100, 240)) }
 		var paragraphSpacing by remember { mutableIntStateOf(settings.epubParagraphSpacing.coerceIn(-32, 48)) }
 		var horizontalMargin by remember { mutableIntStateOf(settings.epubHorizontalPadding.coerceIn(0, 64)) }
 		var verticalMargin by remember { mutableIntStateOf(settings.epubVerticalPadding.coerceIn(0, 112)) }
@@ -405,7 +411,25 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 			) {
 				when (page) {
 					0 -> {
-						EpubFontRow(customFontName = customFontName, enabled = editable)
+						if (novelId != 0L) {
+							SettingsGroup {
+								item { pos ->
+									SwitchSettingsItem(
+										title = stringResource(R.string.epub_typography_this_novel),
+										subtitle = stringResource(R.string.epub_typography_this_novel_summary),
+										checked = novelTypography,
+										onCheckedChange = {
+											settings.isEpubNovelTypography = it
+											novelTypography = it
+										},
+										shape = pos.shape,
+										enabled = editable,
+									)
+								}
+							}
+							Spacer(Modifier.height(12.dp))
+						}
+						EpubFontRow(customFontName = customFontName, enabled = editable, novelTypography = novelTypography)
 						Spacer(Modifier.height(12.dp))
 						SettingsGroup {
 							item { pos ->
@@ -719,8 +743,8 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 
 	/** Font picker: each tile shows the typeface itself. */
 	@Composable
-	private fun EpubFontRow(customFontName: String, enabled: Boolean) {
-		var current by remember(customFontName) { mutableStateOf(settings.epubFontFamily) }
+	private fun EpubFontRow(customFontName: String, enabled: Boolean, novelTypography: Boolean) {
+		var current by remember(customFontName, novelTypography) { mutableStateOf(settings.epubFontFamily) }
 		val customFont = remember(customFontUiRevision) {
 			if (customFontName.isBlank()) {
 				null

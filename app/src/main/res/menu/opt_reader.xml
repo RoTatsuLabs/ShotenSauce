@@ -11,6 +11,13 @@
 		app:showAsAction="always" />
 
 	<item
+		android:id="@+id/action_epub_bookmark"
+		android:icon="@drawable/ic_bookmark"
+		android:title="@string/bookmark_place_add"
+		android:visible="false"
+		app:showAsAction="always" />
+
+	<item
 		android:id="@+id/action_upscale_preview"
 		android:icon="@drawable/ic_sparkles"
 		android:title="@string/upscale_preview"

@@ -643,6 +643,8 @@
 	<string name="epub_font_choose">Choose font</string>
 	<string name="epub_font_invalid">That file is not a compatible font.</string>
 	<string name="epub_line_height">Line spacing</string>
+    <string name="epub_typography_this_novel">Only for this novel</string>
+    <string name="epub_typography_this_novel_summary">Text size, line height and font are kept for this novel only</string>
 	<string name="epub_paragraph_spacing">Paragraph spacing</string>
 	<string name="epub_horizontal_margin">Horizontal margins</string>
 	<string name="epub_vertical_margin">Vertical margins</string>
@@ -1394,6 +1396,10 @@
 	<string name="highlight_in_novels">Highlight when reading novels</string>
 	<string name="tap_sentence_to_highlight">Tap a sentence to highlight it</string>
 	<string name="highlight_added">Highlight added</string>
+    <string name="highlight_note">Note</string>
+    <string name="bookmark_place_add">Bookmark this place</string>
+    <string name="bookmark_place_added">Place bookmarked</string>
+    <string name="bookmark_place_exists">This place is already bookmarked</string>
 	<string name="remove_highlight">Remove highlight?</string>
 	<string name="remove_highlight_action">Remove highlight</string>
 	<string name="highlights">Highlights</string>
