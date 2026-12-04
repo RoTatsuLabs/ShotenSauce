@@ -1,0 +1,60 @@
+name: Code Quality
+
+# Lint, unit tests and a debug compile, started by hand from the Actions tab.
+# Lint treats warnings as errors (see lint in app/build.gradle) and is reported without failing the run.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, test and compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The app's Gradle daemon requires JDK 25 (gradle/gradle-daemon-jvm.properties).
+      - name: Set up JDK 25
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@b9bee63ef481cc545e4517ec730544a4d8b1dfa0 # v6.4.0
+
+      - name: Fetch native sources
+        run: bash .github/scripts/setup-native.sh
+
+      # arm64 only: the native code is the slow part and the other ABIs add nothing to this check.
+      - name: Unit tests and compile
+        run: |
+          chmod +x gradlew
+          ./gradlew testGithubDebugUnitTest assembleGithubDebug -PabiOnly=arm64-v8a --stacktrace
+
+      # Lint is strict (warnings count as errors) and the inherited code has findings, so it reports
+      # without failing the run. The HTML report is in the uploaded artifact.
+      - name: Lint
+        continue-on-error: true
+        run: ./gradlew lintGithubDebug -PabiOnly=arm64-v8a
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            **/build/reports/lint-results-*.*
+            **/build/reports/tests/
+          if-no-files-found: ignore
+          retention-days: 7
