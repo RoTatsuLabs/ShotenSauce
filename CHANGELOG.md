@@ -9,6 +9,8 @@
 - A highlight in a novel can carry a note, written from the selection menu or by tapping the highlight, and shown in the bookmarks list
 - A novel can keep its own text size, line spacing and font, with an "Only for this novel" switch in the reader settings
 - The chapter count in a tracker's sheet can be typed in by hand, up or down, by tapping it
+- Hold a favourite category tab to check that tab for new chapters
+- Start over button in Link your library to cancel and reset a run
 
 ### Improved
 - Mass migration scores each match by title and author, can copy instead of replace, choose what to carry over, search deeper, skip unsure matches, migrate or hide single entries in the review, save its setup as a preset, and keeps a report with retry and undo
@@ -17,9 +19,18 @@
 - Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed
 - Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
 - Each author or studio name under a title can be tapped on its own to search for it
+- Feed has one category popup, a manga/novel filter and an on-device filter
+- Bottom bar blur fades out cleanly at the end of lists
+- Bolder, sharper header font on top bars, details, stats and hero screens
+- Static app icon set as the default for everyone
+- Faster, smoother theme switching in settings and initial setup
 
 ### Fixed
 - Send progress again no longer sends titles whose tracker is already up to date
+- Bulk tracking sometimes picking an unrelated title over exact matches
+- Tapping a distant category tab in favourites skipping the swipe animation
+- Filter chips in the chapters list using the wrong colors
+- Top bar icons in settings taking a moment to update when switching screens
 
 ## 1.2.2 (2026-12-02)
 

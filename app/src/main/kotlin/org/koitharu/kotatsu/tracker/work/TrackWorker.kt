@@ -27,7 +27,6 @@ import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import androidx.work.WorkerParameters
 import androidx.work.await
-import androidx.work.workDataOf
 import dagger.Lazy
 import dagger.Reusable
 import dagger.assisted.Assisted
@@ -102,23 +101,17 @@ class TrackWorker @AssistedInject constructor(
 	}
 
 	private suspend fun doWorkImpl(): Result {
-		if (!settings.isTrackerEnabled) {
-			return Result.success()
-		}
+		val categoryId = inputData.getLong(DATA_CATEGORY_ID, NO_CATEGORY_ID)
 		migrateLegacyDownloadStrategy()
-		val categoryId = inputData.getLong(KEY_CATEGORY, NO_CATEGORY)
-		val tracks = if (categoryId == NO_CATEGORY) {
+		val tracks = if (categoryId != NO_CATEGORY_ID) {
+			getTracksUseCase.forCategory(categoryId)
+		} else {
+			if (!settings.isTrackerEnabled) {
+				return Result.success()
+			}
 			// Like Mihon, every run checks every title, so the chosen interval is how often notifications can come.
 			// If a run is cut short, the next one starts with the titles checked longest ago.
 			getTracksUseCase(Int.MAX_VALUE)
-		} else {
-			// A category refresh checks every title of that category
-			val ids = (if (categoryId == ALL_CATEGORIES) {
-				favouritesRepository.getAllManga()
-			} else {
-				favouritesRepository.getManga(categoryId)
-			}).mapTo(HashSet()) { it.id }
-			getTracksUseCase(Int.MAX_VALUE).filter { it.manga.id in ids }
 		}
 		if (tracks.isEmpty()) {
 			return Result.success()
@@ -339,15 +332,32 @@ class TrackWorker @AssistedInject constructor(
 				.any { !it.state.isFinished }
 		}
 
-		/** Checks every title for new chapters, or only those of the favourites [categoryId] (0 is all of them). */
-		fun startNow(categoryId: Long? = null) {
+		fun startNow() {
+			enqueueOneShot(workData = null)
+		}
+
+		fun startForCategory(categoryId: Long) {
+			enqueueOneShot(workData = workDataOf(DATA_CATEGORY_ID to categoryId))
+		}
+
+		suspend fun isOneShotRunning(): Boolean {
+			return workManager
+				.awaitUniqueWorkInfoByName(TAG_ONESHOT)
+				.any { !it.state.isFinished }
+		}
+
+		private fun enqueueOneShot(workData: androidx.work.Data?) {
 			val constraints = Constraints.Builder()
 				.setRequiredNetworkType(NetworkType.CONNECTED)
 				.build()
 			val request = OneTimeWorkRequestBuilder<TrackWorker>()
 				.setConstraints(constraints)
 				.addTag(TAG_ONESHOT)
-				.apply { if (categoryId != null) setInputData(workDataOf(KEY_CATEGORY to categoryId)) }
+				.apply {
+					if (workData != null) {
+						setInputData(workData)
+					}
+				}
 				.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
 				.build()
 			// Unique + KEEP so a double tap (or swipe-refresh + menu) cannot run two full checks at once
@@ -397,14 +407,13 @@ class TrackWorker @AssistedInject constructor(
 		const val WORKER_CHANNEL_ID = "track_worker"
 		const val WORKER_NOTIFICATION_ID = 35
 		const val TAG = "tracking"
-		private const val KEY_CATEGORY = "category"
-		private const val NO_CATEGORY = -1L
-		private const val ALL_CATEGORIES = 0L
 		const val TAG_ONESHOT = TAG_ONESHOT_VALUE
 		const val MAX_PARALLELISM = 6
 		const val SETTINGS_ACTION_CODE = 5
 		const val DATA_PROGRESS = "progress"
 		const val DATA_MAX = "max"
+		const val DATA_CATEGORY_ID = "category_id"
+		const val NO_CATEGORY_ID = -1L
 	}
 }
 
