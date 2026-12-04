@@ -8,6 +8,7 @@
 
 ### Improved
 - Downloads can wait while the battery is low and go on once it recovers, set in the download settings
+- Fonts can be set per section (titles, body text, menus and buttons, the details title and description, the novel reader), each from your added fonts or the app font, in the font settings
 - Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed
 - Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
 - Each author or studio name under a title can be tapped on its own to search for it

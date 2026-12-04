@@ -7,12 +7,14 @@ import android.os.Build
 import android.provider.OpenableColumns
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.TextView
 import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.preference.PreferenceManager
 import java.io.File
 import java.io.RandomAccessFile
 import java.util.UUID
@@ -49,6 +51,75 @@ object AppFont {
 	private fun invalidate() = synchronized(lock) { loaded = false }
 
 	class Entry(val id: String, val name: String)
+
+	/** The parts of the app that can take a font of their own; each falls back to the app font. */
+	enum class Role(val key: String) {
+		TITLE(AppSettings.KEY_APP_FONT_TITLE),
+		BODY(AppSettings.KEY_APP_FONT_BODY),
+		MENU(AppSettings.KEY_APP_FONT_MENU),
+		DETAILS(AppSettings.KEY_APP_FONT_DETAILS),
+		READER(AppSettings.KEY_APP_FONT_READER),
+	}
+
+	private class Face(val typeface: Typeface, val variable: Boolean, val file: File)
+
+	private val faces = HashMap<String, Face?>()
+	private val roleStyled = HashMap<String, Typeface>()
+
+	/** Drops what was loaded for library fonts, after one is deleted or a role changes. */
+	fun invalidateRoles() = synchronized(lock) {
+		faces.clear()
+		roleStyled.clear()
+	}
+
+	/** The library id this role uses, or null when it follows the app font. */
+	fun roleId(context: Context, role: Role): String? {
+		val id = PreferenceManager.getDefaultSharedPreferences(context).getString(role.key, "").orEmpty()
+		return id.takeIf { it.isNotBlank() && libraryFile(context, it).isFile }
+	}
+
+	private fun face(context: Context, id: String): Face? = synchronized(lock) {
+		faces.getOrPut(id) {
+			val f = libraryFile(context, id)
+			runCatching { Typeface.createFromFile(f) }.getOrNull()?.let { Face(it, isVariable(f), f) }
+		}
+	}
+
+	/** The role's font at the given weight, or the app font's when the role has none of its own. */
+	fun typeface(context: Context, role: Role, weight: Int = 400, italic: Boolean = false): Typeface? {
+		val id = roleId(context, role) ?: return typeface(context, weight, italic)
+		val face = face(context, id) ?: return typeface(context, weight, italic)
+		val w = weight.coerceIn(100, 900)
+		synchronized(lock) {
+			return roleStyled.getOrPut("$id:$w:$italic") {
+				when {
+					face.variable -> Typeface.Builder(face.file)
+						.setWeight(w)
+						.setItalic(italic)
+						.setFontVariationSettings("'wght' $w")
+						.build() ?: face.typeface
+					Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> Typeface.create(face.typeface, w, italic)
+					else -> face.typeface
+				}
+			}
+		}
+	}
+
+	/** The role's Compose family, or the app font's when the role has none of its own. */
+	@OptIn(ExperimentalTextApi::class)
+	fun composeFamily(context: Context, role: Role): FontFamily? {
+		val id = roleId(context, role) ?: return composeFamily(context)
+		val face = face(context, id) ?: return composeFamily(context)
+		return if (face.variable) {
+			FontFamily(
+				listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { w ->
+					Font(face.file, weight = w, variationSettings = FontVariation.Settings(FontVariation.weight(w.weight)))
+				},
+			)
+		} else {
+			FontFamily(Font(face.file))
+		}
+	}
 
 	private fun libraryDir(context: Context) = File(context.applicationContext.filesDir, "fonts")
 
@@ -107,6 +178,7 @@ object AppFont {
 	fun delete(context: Context, id: String) {
 		libraryFile(context, id).delete()
 		File(libraryDir(context), "$id.name").delete()
+		invalidateRoles()
 	}
 
 	/** The font at the given weight, or null when no custom font is set. */
@@ -145,7 +217,11 @@ object AppFont {
 			current.isBold -> 700
 			else -> 400
 		}
-		val replacement = typeface(view.context, weight, current?.isItalic == true) ?: return
+		val replacement = if (view is Button) {
+			typeface(view.context, Role.MENU, weight, current?.isItalic == true)
+		} else {
+			typeface(view.context, weight, current?.isItalic == true)
+		} ?: return
 		if (replacement !== current) view.typeface = replacement
 	}
 
@@ -161,7 +237,7 @@ object AppFont {
 	 * on the font. It re-checks at most once a frame, and only when something was laid out.
 	 */
 	fun watch(root: View) {
-		if (!isActive(root.context)) return
+		if (!isActive(root.context) && Role.entries.none { roleId(root.context, it) != null }) return
 		var scheduled = false
 		root.viewTreeObserver.addOnGlobalLayoutListener {
 			if (!scheduled) {

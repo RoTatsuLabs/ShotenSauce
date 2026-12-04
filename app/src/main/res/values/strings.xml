@@ -165,6 +165,14 @@
     <string name="app_font_add_summary">Pick a .ttf or .otf file</string>
     <string name="app_font_sample">The quick brown fox jumps over the lazy dog</string>
     <string name="app_font_delete">Delete font</string>
+    <string name="app_font_sections">By section</string>
+    <string name="app_font_role_same">Same as the app font</string>
+    <string name="app_font_roles_reset">Use the app font everywhere</string>
+    <string name="app_font_role_title">Titles</string>
+    <string name="app_font_role_body">Body text</string>
+    <string name="app_font_role_menu">Menus and buttons</string>
+    <string name="app_font_role_details">Details: title and description</string>
+    <string name="app_font_role_reader">Novel reader</string>
     <string name="ui_scale_smallest">Smallest</string>
     <string name="ui_scale_smaller">Smaller</string>
     <string name="ui_scale_default">Default</string>

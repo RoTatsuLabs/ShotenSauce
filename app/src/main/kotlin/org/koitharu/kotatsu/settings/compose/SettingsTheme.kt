@@ -47,6 +47,17 @@ private fun roundVariation(weight: Int) = FontVariation.Settings(
 	FontVariation.Setting("ROND", ROND_ROUNDED),
 )
 
+/** The details page's own font (comic and novel title, description), or null to keep the theme's. */
+@Composable
+fun detailsFontFamily(): FontFamily? {
+	val ctx = LocalContext.current
+	return remember(ctx) {
+		AppFont.roleId(ctx, AppFont.Role.DETAILS)?.let { AppFont.composeFamily(ctx, AppFont.Role.DETAILS) }
+	}
+}
+
+fun TextStyle.withFamily(family: FontFamily?): TextStyle = if (family == null) this else copy(fontFamily = family)
+
 @Composable
 private fun bumpedTypography(family: FontFamily): Typography = remember(family) {
 	val noPadding = PlatformTextStyle(includeFontPadding = false)
@@ -163,7 +174,30 @@ fun DropSauceTheme(content: @Composable () -> Unit) {
 	val scheme = remember(ctx, isDark) { composeColorSchemeFromTheme(ctx, isDark) }
 	val customFamily = remember(ctx) { AppFont.composeFamily(ctx) }
 	val family = customFamily ?: GoogleSansRounded
-	val typography = bumpedTypography(family)
+	val titleFamily = remember(ctx) { AppFont.composeFamily(ctx, AppFont.Role.TITLE) } ?: family
+	val bodyFamily = remember(ctx) { AppFont.composeFamily(ctx, AppFont.Role.BODY) } ?: family
+	val menuFamily = remember(ctx) { AppFont.composeFamily(ctx, AppFont.Role.MENU) } ?: family
+	val base = bumpedTypography(family)
+	// Titles and headlines, running text and labels (menus, buttons, tabs) can each have a font of their own
+	val typography = remember(base, titleFamily, bodyFamily, menuFamily) {
+		base.copy(
+			displayLarge = base.displayLarge.copy(fontFamily = titleFamily),
+			displayMedium = base.displayMedium.copy(fontFamily = titleFamily),
+			displaySmall = base.displaySmall.copy(fontFamily = titleFamily),
+			headlineLarge = base.headlineLarge.copy(fontFamily = titleFamily),
+			headlineMedium = base.headlineMedium.copy(fontFamily = titleFamily),
+			headlineSmall = base.headlineSmall.copy(fontFamily = titleFamily),
+			titleLarge = base.titleLarge.copy(fontFamily = titleFamily),
+			titleMedium = base.titleMedium.copy(fontFamily = titleFamily),
+			titleSmall = base.titleSmall.copy(fontFamily = titleFamily),
+			bodyLarge = base.bodyLarge.copy(fontFamily = bodyFamily),
+			bodyMedium = base.bodyMedium.copy(fontFamily = bodyFamily),
+			bodySmall = base.bodySmall.copy(fontFamily = bodyFamily),
+			labelLarge = base.labelLarge.copy(fontFamily = menuFamily),
+			labelMedium = base.labelMedium.copy(fontFamily = menuFamily),
+			labelSmall = base.labelSmall.copy(fontFamily = menuFamily),
+		)
+	}
 	MaterialExpressiveTheme(
 		colorScheme = scheme,
 		motionScheme = MotionScheme.expressive(),
