@@ -889,6 +889,14 @@
     <string name="app_font_add_summary">Pilih file .ttf atau .otf</string>
     <string name="app_font_sample">The quick brown fox jumps over the lazy dog</string>
     <string name="app_font_delete">Hapus font</string>
+    <string name="app_font_sections">Per bagian</string>
+    <string name="app_font_role_same">Sama seperti font aplikasi</string>
+    <string name="app_font_roles_reset">Pakai font aplikasi di semua bagian</string>
+    <string name="app_font_role_title">Judul</string>
+    <string name="app_font_role_body">Isi teks</string>
+    <string name="app_font_role_menu">Menu dan tombol</string>
+    <string name="app_font_role_details">Detail: judul dan deskripsi</string>
+    <string name="app_font_role_reader">Pembaca novel</string>
     <string name="ui_scale_smallest">Terkecil</string>
     <string name="ui_scale_smaller">Lebih kecil</string>
     <string name="ui_scale_default">Bawaan</string>
