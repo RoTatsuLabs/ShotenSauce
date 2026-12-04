@@ -97,6 +97,14 @@ open class BaseApp : Application(), Configuration.Provider {
 			.setWorkerFactory(workerFactory)
 			.build()
 
+	/** Drops history not touched for the number of days set in the privacy settings. */
+	private suspend fun clearOldHistory() {
+		val days = settings.historyAutoClearDays
+		if (days <= 0) return
+		val cutoff = System.currentTimeMillis() - days * 86_400_000L
+		runCatching { database.get().getHistoryDao().deleteOlderThan(cutoff) }
+	}
+
 	override fun onCreate() {
 		super.onCreate()
 		PlatformRegistry.applicationContext = this // TODO replace with OkHttp.initialize
@@ -136,6 +144,7 @@ open class BaseApp : Application(), Configuration.Provider {
 		processLifecycleScope.launch(Dispatchers.IO) {
 			DatabaseGuard.notifyIfRecovered(this@BaseApp)
 			DatabaseGuard.snapshotIfDue(this@BaseApp, database.get())
+			clearOldHistory()
 		}
 		if (!SecretSpace.isActive) {
 			workScheduleManager.init()

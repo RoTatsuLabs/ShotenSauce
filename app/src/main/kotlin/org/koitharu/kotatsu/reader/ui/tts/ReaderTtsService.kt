@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import org.koitharu.kotatsu.core.model.parcelable.ParcelableManga
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -186,12 +187,12 @@ class ReaderTtsService : LifecycleService() {
 		)
 	}
 
-	private fun title() = manga?.title.orEmpty().ifEmpty { getString(R.string.text_to_speech) }
+	private fun title() = NotificationPrivacy.title(this, manga?.title.orEmpty().ifEmpty { getString(R.string.text_to_speech) })
 
 	private fun buildNotification(isPlaying: Boolean): Notification {
 		val builder = Notification.Builder(this, CHANNEL_ID)
 			.setSmallIcon(R.drawable.ic_voice_over)
-			.setLargeIcon(cover)
+			.setLargeIcon(if (NotificationPrivacy.isHidden(this)) null else cover)
 			.setContentTitle(title())
 			.setContentText(getString(if (isPlaying) R.string.tts_playing else R.string.tts_paused))
 			.setOngoing(isPlaying)

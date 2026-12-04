@@ -9,6 +9,7 @@ import org.koitharu.kotatsu.backup.local.ui.periodical.PeriodicalBackupSettingsF
 import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.settings.AppearanceSettingsFragment
+import org.koitharu.kotatsu.settings.PrivacySettingsFragment
 import org.koitharu.kotatsu.settings.BackupSettingsFragment
 import org.koitharu.kotatsu.settings.DownloadSpeedSettingsFragment
 import org.koitharu.kotatsu.settings.DownloadsSettingsFragment
@@ -209,6 +210,16 @@ class SettingsSearchHelper @Inject constructor(
 			group(sectionCrumbs, "Background") { crumbs ->
 				addItem(AppSettings.KEY_READER_BACKGROUND, R.string.background, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.reader_backgrounds))
 				addItem(AppSettings.KEY_PAGES_NUMBERS, R.string.show_pages_numbers, R.string.show_pages_numbers_summary, crumbs, ReaderSettingsFragment::class.java)
+			}
+		}
+
+		section(R.string.privacy_security, PrivacySettingsFragment::class.java) { sectionCrumbs ->
+			group(sectionCrumbs, ctx.getString(R.string.privacy_on_screen)) { crumbs ->
+				addItem(AppSettings.KEY_HIDE_RECENTS_PREVIEW, R.string.hide_recents_preview, R.string.hide_recents_preview_summary, crumbs, PrivacySettingsFragment::class.java)
+				addItem(AppSettings.KEY_HIDE_NOTIFICATION_TITLES, R.string.hide_notification_titles, R.string.hide_notification_titles_summary, crumbs, PrivacySettingsFragment::class.java)
+			}
+			group(sectionCrumbs, ctx.getString(R.string.history)) { crumbs ->
+				addItem(AppSettings.KEY_HISTORY_AUTO_CLEAR_DAYS, R.string.history_auto_clear, breadcrumbs = crumbs, fragmentClass = PrivacySettingsFragment::class.java)
 			}
 		}
 

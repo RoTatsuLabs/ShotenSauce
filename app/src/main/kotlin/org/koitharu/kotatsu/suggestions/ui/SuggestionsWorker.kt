@@ -46,6 +46,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import org.koitharu.kotatsu.core.exceptions.CloudFlareException
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
 import org.koitharu.kotatsu.core.model.distinctById
@@ -334,23 +335,26 @@ class SuggestionsWorker @AssistedInject constructor(
 		notificationManager.createNotificationChannel(channel)
 
 		val id = manga.url.hashCode()
-		val title = applicationContext.getString(R.string.suggestion_manga, manga.title)
+		val hidden = NotificationPrivacy.isHidden(applicationContext)
+		val title = applicationContext.getString(R.string.suggestion_manga, NotificationPrivacy.title(applicationContext, manga.title))
 		val builder = NotificationCompat.Builder(applicationContext, MANGA_CHANNEL_ID)
-		val tagsText = manga.tags.joinToString(", ") { it.title }
+		val tagsText = if (hidden) "" else manga.tags.joinToString(", ") { it.title }
 		with(builder) {
 			setContentText(tagsText)
 			setContentTitle(title)
 			setGroup(GROUP_SUGGESTION)
-			setLargeIcon(
-				coil.execute(
-					ImageRequest.Builder(applicationContext)
-						.data(manga.coverUrl)
-						.mangaSourceExtra(manga.source)
-						.build(),
-				).toBitmapOrNull(),
-			)
+			if (!hidden) {
+				setLargeIcon(
+					coil.execute(
+						ImageRequest.Builder(applicationContext)
+							.data(manga.coverUrl)
+							.mangaSourceExtra(manga.source)
+							.build(),
+					).toBitmapOrNull(),
+				)
+			}
 			setSmallIcon(R.drawable.ic_stat_suggestion)
-			val description = manga.description?.parseAsHtml(HtmlCompat.FROM_HTML_MODE_COMPACT)?.sanitize()
+			val description = manga.description?.takeUnless { hidden }?.parseAsHtml(HtmlCompat.FROM_HTML_MODE_COMPACT)?.sanitize()
 			if (!description.isNullOrBlank()) {
 				val style = NotificationCompat.BigTextStyle()
 				style.bigText(
