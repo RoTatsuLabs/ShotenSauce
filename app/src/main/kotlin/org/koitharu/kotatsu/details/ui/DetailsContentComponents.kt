@@ -9,6 +9,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import org.koitharu.kotatsu.settings.compose.detailsFontFamily
+import org.koitharu.kotatsu.settings.compose.withFamily
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -209,7 +211,7 @@ internal fun DescriptionCard(
 					content = {
 						Text(
 							text = if (text.isEmpty()) AnnotatedString(stringResource(R.string.no_description)) else rich,
-							style = MaterialTheme.typography.bodyMedium,
+							style = MaterialTheme.typography.bodyMedium.withFamily(detailsFontFamily()),
 							color = MaterialTheme.colorScheme.onSurfaceVariant,
 							maxLines = if (isSettledCollapsed) DESCRIPTION_COLLAPSED_LINES else Int.MAX_VALUE,
 							overflow = TextOverflow.Ellipsis,

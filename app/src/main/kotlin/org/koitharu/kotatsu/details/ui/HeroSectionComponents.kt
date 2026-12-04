@@ -2,6 +2,8 @@ package org.koitharu.kotatsu.details.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import org.koitharu.kotatsu.settings.compose.detailsFontFamily
+import org.koitharu.kotatsu.settings.compose.withFamily
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.res.pluralStringResource
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
@@ -349,9 +351,11 @@ internal fun HeroTexts(
 	ratingLabel: String?,
 ) {
 	val align = if (centered) TextAlign.Center else TextAlign.Start
+	val detailsFont = detailsFontFamily()
 	Text(
 		text = manga.title,
-		style = if (centered) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall,
+		style = (if (centered) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineSmall)
+			.withFamily(detailsFont),
 		fontWeight = FontWeight.Bold,
 		color = MaterialTheme.colorScheme.onSurface,
 		textAlign = align,

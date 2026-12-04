@@ -8,6 +8,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +45,7 @@ import org.koitharu.kotatsu.core.ui.AppFont
 import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
+import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.GoogleSansRounded
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
@@ -92,6 +94,8 @@ class FontSettingsFragment : BaseComposeSettingsFragment(R.string.app_font) {
 					onSelect = ::select,
 					onDelete = ::delete,
 					onAdd = { picker.launch(FONT_MIME_TYPES) },
+					onRoleChange = ::setRole,
+					onRolesReset = ::resetRoles,
 				)
 			}
 		}
@@ -133,9 +137,23 @@ class FontSettingsFragment : BaseComposeSettingsFragment(R.string.app_font) {
 		}
 	}
 
+	private fun setRole(role: AppFont.Role, id: String) {
+		if (settings.appFontRole(role) == id) return
+		settings.setAppFontRole(role, id)
+		activityRecreationHandle.recreateAll()
+	}
+
+	private fun resetRoles() {
+		if (AppFont.Role.entries.all { settings.appFontRole(it).isEmpty() }) return
+		AppFont.Role.entries.forEach { settings.setAppFontRole(it, "") }
+		activityRecreationHandle.recreateAll()
+	}
+
 	private fun delete(entry: AppFont.Entry) {
 		val app = requireContext().applicationContext
 		viewLifecycleOwner.lifecycleScope.launch {
+			// A section that used this font goes back to following the app font
+			AppFont.Role.entries.filter { settings.appFontRole(it) == entry.id }.forEach { settings.setAppFontRole(it, "") }
 			withContext(Dispatchers.IO) { AppFont.delete(app, entry.id) }
 			fonts = withContext(Dispatchers.IO) { AppFont.library(app) }
 			if (settings.appFontId == entry.id) select(null)
@@ -149,9 +167,12 @@ private fun FontScreen(
 	onSelect: (AppFont.Entry?) -> Unit,
 	onDelete: (AppFont.Entry) -> Unit,
 	onAdd: () -> Unit,
+	onRoleChange: (AppFont.Role, String) -> Unit,
+	onRolesReset: () -> Unit,
 ) {
 	val ctx = LocalContext.current
 	val activeId by rememberStringPref(AppSettings.KEY_APP_FONT_ID, "")
+	var editingRole by remember { mutableStateOf<AppFont.Role?>(null) }
 	SettingsScaffold {
 		item {
 			SettingsGroup {
@@ -198,7 +219,54 @@ private fun FontScreen(
 				}
 			}
 		}
+		if (fonts.isNotEmpty()) {
+			item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+			item {
+				SettingsGroup(title = stringResource(R.string.app_font_sections)) {
+					AppFont.Role.entries.forEach { role ->
+						item { pos ->
+							val roleId by rememberStringPref(role.key, "")
+							ActionSettingsItem(
+								title = stringResource(roleTitle(role)),
+								subtitle = fonts.firstOrNull { it.id == roleId }?.name
+									?: stringResource(R.string.app_font_role_same),
+								shape = pos.shape,
+								onClick = { editingRole = role },
+							)
+						}
+					}
+					item { pos ->
+						ActionSettingsItem(
+							title = stringResource(R.string.app_font_roles_reset),
+							icon = R.drawable.ic_backup_restore,
+							shape = pos.shape,
+							onClick = onRolesReset,
+						)
+					}
+				}
+			}
+		}
 	}
+	editingRole?.let { role ->
+		val current = rememberStringPref(role.key, "").value
+		val same = stringResource(R.string.app_font_role_same)
+		ChoiceDialog(
+			title = stringResource(roleTitle(role)),
+			entries = listOf(same) + fonts.map { it.name },
+			selectedIndex = fonts.indexOfFirst { it.id == current } + 1,
+			onSelect = { index -> onRoleChange(role, fonts.getOrNull(index - 1)?.id.orEmpty()) },
+			onDismiss = { editingRole = null },
+		)
+	}
+}
+
+@StringRes
+private fun roleTitle(role: AppFont.Role): Int = when (role) {
+	AppFont.Role.TITLE -> R.string.app_font_role_title
+	AppFont.Role.BODY -> R.string.app_font_role_body
+	AppFont.Role.MENU -> R.string.app_font_role_menu
+	AppFont.Role.DETAILS -> R.string.app_font_role_details
+	AppFont.Role.READER -> R.string.app_font_role_reader
 }
 
 @Composable

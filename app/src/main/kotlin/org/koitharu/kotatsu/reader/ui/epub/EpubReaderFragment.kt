@@ -1585,7 +1585,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	private val readerTypeface get() = when {
 		settings.isEpubPublisherStyleEnabled -> Typeface.SERIF
 		settings.epubFontFamily == EPUB_FONT_CUSTOM -> customReaderTypeface()
-		settings.epubFontFamily == AppSettings.EPUB_FONT_APP -> AppFont.typeface(requireContext()) ?: Typeface.SERIF
+		settings.epubFontFamily == AppSettings.EPUB_FONT_APP -> AppFont.typeface(requireContext(), AppFont.Role.READER) ?: Typeface.SERIF
 		else -> Typeface.create(settings.epubFontFamily.substringBefore(',').trim().trim('\'', '"'), Typeface.NORMAL)
 	}
 

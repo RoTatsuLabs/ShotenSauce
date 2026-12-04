@@ -731,7 +731,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 			}
 		}
 		// The app font only shows up when one is set; until a font is picked here, novels follow it.
-		val appFont = remember { AppFont.composeFamily(requireContext()) }
+		val appFont = remember { AppFont.composeFamily(requireContext(), AppFont.Role.READER) }
 		val selectedValue = if (current == AppSettings.EPUB_FONT_APP && appFont == null) "serif" else current
 		val appLabel = stringResource(R.string.epub_font_app)
 		val serifLabel = stringResource(R.string.epub_font_serif)
