@@ -291,6 +291,7 @@ class ShikimoriRepository @Inject constructor(
 			kind = json.getStringOrNull("kind"),
 			year = json.getStringOrNull("aired_on")?.take(4)?.toIntOrNull(),
 			chapters = json.optInt("chapters").takeIf { it > 0 },
+			primaryTitles = titles,
 			titles = titles,
 		)
 	}
