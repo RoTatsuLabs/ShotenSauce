@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+TL;DR: A secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
+
 ### New
 - A Privacy & Security settings category can hide the app in the recent apps list, show the app name instead of titles and covers in notifications, and clear history that has not been read for a chosen number of days
 - The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
@@ -22,7 +24,6 @@
 - Feed has one category popup, a manga/novel filter and an on-device filter
 - Bottom bar blur fades out cleanly at the end of lists
 - Bolder, sharper header font on top bars, details, stats and hero screens
-- Static app icon set as the default for everyone
 - Faster, smoother theme switching in settings and initial setup
 
 ### Fixed
@@ -31,6 +32,9 @@
 - Tapping a distant category tab in favourites skipping the swipe animation
 - Filter chips in the chapters list using the wrong colors
 - Top bar icons in settings taking a moment to update when switching screens
+
+### Others
+- Static app icon set as the default for everyone
 
 ## 1.2.2 (2026-12-02)
 

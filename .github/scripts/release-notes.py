@@ -4,7 +4,8 @@
 Uses the "## <version> (<date>)" section, or the "## Unreleased" section when the
 version has not been written down yet. Fails when that section is missing, empty, malformed,
 or does not match the version of the APK that was built, so an unverified
-release never goes out. A short summary may sit above the first category.
+release never goes out. The section must open with one "TL;DR: ..." sentence that gives
+the gist, followed by the categories.
 """
 import argparse
 import datetime
@@ -12,7 +13,9 @@ import re
 import sys
 from pathlib import Path
 
-CATEGORIES = ("New", "Improved", "Fixed", "Additions", "Changes", "Fixes", "Other")
+CATEGORIES = ("New", "Improved", "Removed", "Fixed", "Others")
+SUMMARY = "TL;DR: "
+SUMMARY_MAX_CHARS = 240
 # "## Unreleased", "## 1.1.4 (2026-11-15)", and the older "## [1.1.4] - 2026-11-15" are all accepted
 HEADING = re.compile(
     r"^## (?:\[([^\]]+)\]|(\S+))(?: - (\d{4}-\d{2}-\d{2})| \((\d{4}-\d{2}-\d{2})\))?\s*$"
@@ -46,16 +49,22 @@ def check_body(version, lines):
     body = "\n".join(lines).strip("\n")
     category = None
     counts = {}
+    summary = []
     for line in body.splitlines():
         if line.startswith("### "):
             category = line[4:].strip()
             if category not in CATEGORIES:
                 fail(f"Section {version} has an unknown category: {category}")
             counts[category] = 0
+        elif category is None:
+            if line.strip():
+                summary.append(line.strip())
         elif ENTRY.match(line):
-            if category is None:
-                fail(f"Section {version} has an entry outside a category.")
             counts[category] += 1
+    if len(summary) != 1 or not summary[0].startswith(SUMMARY) or not summary[0][len(SUMMARY):].strip():
+        fail(f"Section {version} must open with a single '{SUMMARY}...' line before the first category.")
+    if len(summary[0]) > SUMMARY_MAX_CHARS:
+        fail(f"Section {version}: the TL;DR is {len(summary[0])} characters, the limit is {SUMMARY_MAX_CHARS}.")
     if not counts:
         fail(f"Section {version} has no categories.")
     empty = [name for name, count in counts.items() if count == 0]
