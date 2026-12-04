@@ -24,12 +24,47 @@ private const val MAX_PARALLELISM = 4
 private const val MATCH_THRESHOLD = 0.2f
 private const val MIN_LOOSE_LENGTH = 4
 private val BRACKETED = Regex("""\([^)]*\)|\[[^]]*]""")
+private val SYMBOLS = Regex("""[^\p{L}\p{N}\- ]""")
+private val SPACES = Regex(""" +""")
 private val NON_WORD = Regex("""[^\p{L}\p{N}]+""")
 
 /** Title and alt titles, lowercased, without bracketed notes, punctuation or a leading "the". */
 internal fun Manga.normalizedTitles(): List<String> = (altTitles + title).mapNotNull { raw ->
 	raw.lowercase().replace(BRACKETED, " ").replace(NON_WORD, " ").trim().removePrefix("the ").ifEmpty { null }
 }.distinct()
+
+/** Title with bracketed notes and symbols removed, for searching sources that spell it differently. */
+private fun cleanSearchTitle(title: String): String = title.lowercase()
+	.replace(BRACKETED, " ")
+	.replace(SYMBOLS, " ")
+	.replace(SPACES, " ")
+	.trim()
+
+/**
+ * What to type in each source's search box. [deep] adds the cleaned title, its longest words and its
+ * first words, since a source often drops a subtitle or a bracketed note the library entry kept.
+ */
+internal fun searchQueries(title: String, deep: Boolean, extra: String?): List<String> {
+	val base = if (deep) {
+		val cleaned = cleanSearchTitle(title).ifEmpty { title }
+		val words = cleaned.split(' ').filter(String::isNotEmpty)
+		val byLength = words.sortedByDescending { it.length }
+		listOf(
+			title,
+			cleaned,
+			byLength.take(2).joinToString(" "),
+			byLength.take(1).joinToString(" "),
+			words.take(2).joinToString(" "),
+			words.take(1).joinToString(" "),
+		)
+	} else {
+		listOf(title)
+	}
+	val suffix = extra?.trim().orEmpty()
+	return base.map { if (suffix.isEmpty()) it.trim() else "${it.trim()} $suffix" }
+		.filter { it.isNotBlank() }
+		.distinct()
+}
 
 /** [loose] also accepts one title inside the other as whole words (a subtitle, a sequel). */
 internal fun Manga.matchesTitles(refNames: List<String>, loose: Boolean): Boolean = normalizedTitles().any { name ->
@@ -54,6 +89,8 @@ class AlternativesUseCase @Inject constructor(
 		manga: Manga,
 		targets: Collection<String>? = null,
 		loose: Boolean = false,
+		deep: Boolean = false,
+		extraQuery: String? = null,
 	): Flow<Manga> {
 		// Same kind only. A manga migrated onto a novel source (or the reverse) lands in the wrong
 		// reader with content it cannot load, so those are never offered as alternatives.
@@ -65,6 +102,7 @@ class AlternativesUseCase @Inject constructor(
 			return emptyFlow()
 		}
 		val refNames = manga.normalizedTitles()
+		val queries = searchQueries(manga.title, deep, extraQuery)
 		val semaphore = Semaphore(MAX_PARALLELISM)
 		return channelFlow {
 			for (source in sources) {

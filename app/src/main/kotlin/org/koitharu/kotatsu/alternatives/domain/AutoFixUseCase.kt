@@ -58,22 +58,60 @@ class AutoFixUseCase @Inject constructor(
 		return seed to replacement
 	}
 
+	/**
+	 * Batch migration of one entry to the best match in [targets] under [options]. Entries whose best
+	 * match is less sure than [MigrationOptions.minConfidence] are left alone and reported instead.
+	 */
+	suspend fun migrateTo(mangaId: Long, targets: List<String>, options: MigrationOptions): MigrationOutcome {
+		val seed = loadSeed(mangaId)
+		val candidates = findCandidates(seed, targets, options)
+		val pick = pickWorking(candidates, seed, options.prioritizeChapters)
+			?: return MigrationOutcome.NoMatch(seed)
+		val score = matchScore(seed, pick)
+		if (confidenceOf(score) < options.minConfidence) {
+			return MigrationOutcome.LowConfidence(seed, pick, score)
+		}
+		val snapshot = migrateUseCase.migrate(seed, pick, options)
+		return MigrationOutcome.Done(seed, pick, score, snapshot)
+	}
+
 	suspend fun loadSeed(mangaId: Long): Manga = checkNotNull(
 		mangaDataRepository.findMangaById(mangaId, withChapters = true),
 	) { "Manga $mangaId not found" }.getDetailsSafe()
 
 	/** Every match found in [targets], in [targets] order. Sources still searching after 40s are dropped. */
-	suspend fun findCandidates(seed: Manga, targets: List<String>): List<Manga> {
+	suspend fun findCandidates(
+		seed: Manga,
+		targets: List<String>,
+		options: MigrationOptions? = null,
+	): List<Manga> {
 		val found = ArrayList<Manga>()
-		withTimeoutOrNull(TimeUnit.SECONDS.toMillis(40)) {
-			alternativesUseCase(seed, targets.toSet()).toList(found)
+		withTimeoutOrNull(TimeUnit.SECONDS.toMillis(if (options?.deepSearch == true) 90 else 40)) {
+			alternativesUseCase(
+				seed,
+				targets.toSet(),
+				deep = options?.deepSearch == true,
+				extraQuery = options?.extraQuery,
+			).toList(found)
 		}
 		return found.sortedBy { targets.indexOf(it.source.name) }
 	}
 
 	/** The candidate with the most chapters whose first chapter actually serves pages; ties go by [candidates] order. */
-	suspend fun pickWorking(candidates: List<Manga>): Manga? =
-		candidates.sortedByDescending { it.chaptersCount() }.firstOrNull { it.isHealthy() }
+	suspend fun pickWorking(
+		candidates: List<Manga>,
+		seed: Manga? = null,
+		prioritizeChapters: Boolean = true,
+	): Manga? {
+		val ordered = if (seed == null || prioritizeChapters) {
+			candidates.sortedByDescending { it.chaptersCount() }
+		} else {
+			candidates.sortedWith(
+				compareByDescending<Manga> { matchScore(seed, it) }.thenByDescending { it.chaptersCount() },
+			)
+		}
+		return ordered.firstOrNull { it.isHealthy() }
+	}
 
 	private suspend fun Manga.isHealthy(): Boolean = runCatchingCancellable {
 		val repo = mangaRepositoryFactory.create(source)
@@ -117,6 +155,21 @@ class AutoFixUseCase @Inject constructor(
 			throw e
 		}
 	}.lastOrNull()
+
+	sealed interface MigrationOutcome {
+		val seed: Manga
+
+		class Done(
+			override val seed: Manga,
+			val replacement: Manga,
+			val score: Float,
+			val snapshot: MigrationSnapshot,
+		) : MigrationOutcome
+
+		class NoMatch(override val seed: Manga) : MigrationOutcome
+
+		class LowConfidence(override val seed: Manga, val candidate: Manga, val score: Float) : MigrationOutcome
+	}
 
 	class NoAlternativesException(val seed: ParcelableManga) : NoSuchElementException()
 

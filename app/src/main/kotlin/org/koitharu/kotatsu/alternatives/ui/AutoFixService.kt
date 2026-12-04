@@ -20,7 +20,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.alternatives.domain.AutoFixUseCase
+import org.koitharu.kotatsu.alternatives.domain.AutoFixUseCase.MigrationOutcome
 import org.koitharu.kotatsu.alternatives.domain.AutoFixUseCase.NoAlternativesException
+import org.koitharu.kotatsu.alternatives.domain.EntryStatus
+import org.koitharu.kotatsu.alternatives.domain.MigrationOptions
+import org.koitharu.kotatsu.alternatives.domain.MigrationReport
+import org.koitharu.kotatsu.alternatives.domain.ReportEntry
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isNsfw
@@ -67,6 +72,10 @@ class AutoFixService : CoroutineIntentService() {
 			// ponytail: single in-process counter, one batch at a time is the only case that exists
 			currentJob = coroutineContext[Job]
 			progress.value = Progress(0, ids.size, 0, 0)
+			if (targets != null) {
+				runBatch(ids, targets, MigrationOptions.from(intent))
+				return
+			}
 			for (mangaId in ids) {
 				powerManager.withPartialWakeLock(TAG) {
 					val result = runCatchingCancellable {
@@ -93,6 +102,90 @@ class AutoFixService : CoroutineIntentService() {
 			currentJob = null
 			progress.value = null
 		}
+	}
+
+	/** Migrates [ids] to the best match in [targets], then leaves one summary notification and a report. */
+	private suspend fun runBatch(ids: LongArray, targets: List<String>, options: MigrationOptions) {
+		val entries = ArrayList<ReportEntry>(ids.size)
+		try {
+			for (mangaId in ids) {
+				powerManager.withPartialWakeLock(TAG) {
+					val result = runCatchingCancellable { autoFixUseCase.migrateTo(mangaId, targets, options) }
+					val entry = result.fold(
+						onSuccess = { outcome ->
+							when (outcome) {
+								is MigrationOutcome.Done -> ReportEntry(
+									mangaId = mangaId,
+									title = outcome.seed.title,
+									status = if (options.copy) EntryStatus.COPIED else EntryStatus.MIGRATED,
+									toTitle = outcome.replacement.title,
+									toSource = outcome.replacement.source.getTitle(this@AutoFixService),
+									score = outcome.score,
+									snapshot = outcome.snapshot,
+								)
+
+								is MigrationOutcome.LowConfidence -> ReportEntry(
+									mangaId = mangaId,
+									title = outcome.seed.title,
+									status = EntryStatus.LOW_CONFIDENCE,
+									toTitle = outcome.candidate.title,
+									toSource = outcome.candidate.source.getTitle(this@AutoFixService),
+									score = outcome.score,
+								)
+
+								is MigrationOutcome.NoMatch -> ReportEntry(mangaId, outcome.seed.title, EntryStatus.NO_MATCH)
+							}
+						},
+						onFailure = {
+							it.printStackTraceDebug()
+							ReportEntry(mangaId, titleOf(mangaId), EntryStatus.FAILED)
+						},
+					)
+					entries += entry
+					progress.update { current ->
+						val previous = current ?: Progress(0, ids.size, 0, 0)
+						previous.copy(
+							done = previous.done + 1,
+							fixed = previous.fixed + if (entry.snapshot != null) 1 else 0,
+							failed = previous.failed + if (entry.status == EntryStatus.FAILED) 1 else 0,
+						)
+					}
+				}
+			}
+		} finally {
+			// Also on cancel: whatever was already migrated can still be undone from the report
+			if (entries.isNotEmpty()) {
+				val report = MigrationReport(entries, targets, options)
+				MigrationReport.last.value = report
+				notifySummary(report)
+			}
+		}
+	}
+
+	private suspend fun titleOf(mangaId: Long): String =
+		runCatchingCancellable { database.getMangaDao().find(mangaId)?.manga?.title }.getOrNull().orEmpty()
+
+	private fun notifySummary(report: MigrationReport) {
+		if (!checkNotificationPermission(CHANNEL_ID)) return
+		val done = report.count(EntryStatus.MIGRATED) + report.count(EntryStatus.COPIED)
+		val notification = NotificationCompat.Builder(this, CHANNEL_ID)
+			.setPriority(NotificationCompat.PRIORITY_DEFAULT)
+			.setDefaults(0)
+			.setSilent(true)
+			.setAutoCancel(true)
+			.setSmallIcon(R.drawable.general_notification)
+			.setContentTitle(getString(R.string.migration_finished))
+			.setContentText(
+				getString(
+					R.string.migration_summary,
+					done,
+					report.count(EntryStatus.NO_MATCH) + report.count(EntryStatus.LOW_CONFIDENCE),
+					report.count(EntryStatus.FAILED),
+				),
+			)
+			.setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+			.build()
+		notificationManager.notify(TAG, SUMMARY_NOTIFICATION_ID, notification)
 	}
 
 	override fun IntentJobContext.onError(error: Throwable) {
@@ -228,6 +321,7 @@ class AutoFixService : CoroutineIntentService() {
 		private const val TAG = "auto_fix"
 		private const val CHANNEL_ID = "auto_fix"
 		private const val FOREGROUND_NOTIFICATION_ID = 38
+		private const val SUMMARY_NOTIFICATION_ID = 39
 
 		fun start(context: Context, mangaIds: Collection<Long>): Boolean = try {
 			val intent = Intent(context, AutoFixService::class.java)
@@ -240,12 +334,39 @@ class AutoFixService : CoroutineIntentService() {
 		}
 
 		/** Migrates every library entry from [sources] to the first working match in [targets] order. */
-		fun startForSources(context: Context, sources: Collection<String>, targets: List<String>): Boolean {
+		fun startForSources(
+			context: Context,
+			sources: Collection<String>,
+			targets: List<String>,
+			options: MigrationOptions = MigrationOptions(),
+		): Boolean {
 			if (sources.isEmpty() || targets.isEmpty()) return false
 			return try {
 				val intent = Intent(context, AutoFixService::class.java)
 					.putExtra(DATA_SOURCES, sources.toTypedArray())
 					.putExtra(DATA_TARGETS, targets.toTypedArray())
+				options.putInto(intent)
+				ContextCompat.startForegroundService(context, intent)
+				true
+			} catch (e: Exception) {
+				e.printStackTraceDebug()
+				false
+			}
+		}
+
+		/** Runs the same migration again for just [mangaIds], e.g. the ones that failed last time. */
+		fun startForIds(
+			context: Context,
+			mangaIds: Collection<Long>,
+			targets: List<String>,
+			options: MigrationOptions,
+		): Boolean {
+			if (mangaIds.isEmpty() || targets.isEmpty()) return false
+			return try {
+				val intent = Intent(context, AutoFixService::class.java)
+					.putExtra(DATA_IDS, mangaIds.toLongArray())
+					.putExtra(DATA_TARGETS, targets.toTypedArray())
+				options.putInto(intent)
 				ContextCompat.startForegroundService(context, intent)
 				true
 			} catch (e: Exception) {

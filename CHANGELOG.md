@@ -11,6 +11,7 @@
 - The chapter count in a tracker's sheet can be typed in by hand, up or down, by tapping it
 
 ### Improved
+- Mass migration scores each match by title and author, can copy instead of replace, choose what to carry over, search deeper, skip unsure matches, migrate or hide single entries in the review, save its setup as a preset, and keeps a report with retry and undo
 - Downloads can wait while the battery is low and go on once it recovers, set in the download settings
 - Fonts can be set per section (titles, body text, menus and buttons, the details title and description, the novel reader), each from your added fonts or the app font, in the font settings
 - Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed
