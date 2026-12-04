@@ -294,6 +294,8 @@ class ReaderActivity :
                 onOpenMenu = ::openMenu,
                 onSearchBook = ::openBookSearch,
                 onShowUpscalePreview = ::showUpscalePreview,
+                onBookmarkPlace = { (readerManager.currentReader as? EpubReaderFragment)?.addPositionBookmark() },
+                isNovel = { readerManager.isEpub },
                 isSearchable = { readerManager.isEpub || PdfPages.isTextSupported && currentPdfFile() != null },
                 isUpscaleActive = { UpscaleEffect.activePages.value.isNotEmpty() },
                 isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE,

@@ -1084,6 +1084,8 @@
     <string name="epub_font_choose">Pilih font</string>
     <string name="epub_font_invalid">File itu bukan font yang kompatibel.</string>
     <string name="epub_line_height">Jarak baris</string>
+    <string name="epub_typography_this_novel">Hanya untuk novel ini</string>
+    <string name="epub_typography_this_novel_summary">Ukuran teks, jarak baris, dan font hanya berlaku untuk novel ini</string>
     <string name="epub_paragraph_spacing">Jarak paragraf</string>
     <string name="epub_horizontal_margin">Margin horizontal</string>
     <string name="epub_vertical_margin">Margin vertikal</string>
@@ -1380,6 +1382,10 @@
     <string name="highlight_in_novels">Sorot saat membaca novel</string>
     <string name="tap_sentence_to_highlight">Ketuk kalimat untuk menyorotnya</string>
     <string name="highlight_added">Sorotan ditambahkan</string>
+    <string name="highlight_note">Catatan</string>
+    <string name="bookmark_place_add">Bookmark posisi ini</string>
+    <string name="bookmark_place_added">Posisi dibookmark</string>
+    <string name="bookmark_place_exists">Posisi ini sudah dibookmark</string>
     <string name="remove_highlight">Hapus sorotan?</string>
     <string name="remove_highlight_action">Hapus sorotan</string>
     <string name="highlights">Sorotan</string>

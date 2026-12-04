@@ -345,17 +345,72 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isReaderVolumeButtonsEnabled: Boolean
 		get() = prefs.getBoolean(KEY_READER_VOLUME_BUTTONS, false)
 
+	/**
+	 * The novel the reader has open, so text size, line height and font can follow it: while
+	 * [isEpubNovelTypography] is on for it, those three read and write this novel's own values
+	 * and the shared ones stay as they are.
+	 */
+	@Volatile
+	var epubNovelId: Long = 0L
+
+	val epubNovelTypographyTick: Int
+		get() = prefs.getInt(KEY_EPUB_NOVEL_TYPOGRAPHY_TICK, 0)
+
+	private fun novelKey(name: String) = "epub_novel_${epubNovelId}_$name"
+
+	var isEpubNovelTypography: Boolean
+		get() = epubNovelId != 0L && prefs.getBoolean(novelKey("typography"), false)
+		set(value) {
+			if (epubNovelId == 0L || value == isEpubNovelTypography) return
+			prefs.edit {
+				if (value) {
+					// Start from what the novel looks like now, so turning it on changes nothing by itself
+					putInt(novelKey("size"), epubFontSize)
+					putInt(novelKey("line"), epubLineHeight)
+					putString(novelKey("family"), epubFontFamily)
+				} else {
+					remove(novelKey("size"))
+					remove(novelKey("line"))
+					remove(novelKey("family"))
+				}
+				putBoolean(novelKey("typography"), value)
+				putInt(KEY_EPUB_NOVEL_TYPOGRAPHY_TICK, prefs.getInt(KEY_EPUB_NOVEL_TYPOGRAPHY_TICK, 0) + 1)
+			}
+		}
+
 	var epubFontSize: Int
-		get() = prefs.getInt(KEY_EPUB_FONT_SIZE, 100)
-		set(value) = prefs.edit { putInt(KEY_EPUB_FONT_SIZE, value.coerceIn(50, 200)) }
+		get() = if (isEpubNovelTypography) {
+			prefs.getInt(novelKey("size"), 100)
+		} else {
+			prefs.getInt(KEY_EPUB_FONT_SIZE, 100)
+		}
+		set(value) = putTypography(KEY_EPUB_FONT_SIZE, "size") { putInt(it, value.coerceIn(50, 200)) }
 
 	var epubFontFamily: String
-		get() = prefs.getString(KEY_EPUB_FONT_FAMILY, EPUB_FONT_APP) ?: EPUB_FONT_APP
-		set(value) = prefs.edit { putString(KEY_EPUB_FONT_FAMILY, value) }
+		get() = (if (isEpubNovelTypography) prefs.getString(novelKey("family"), null) else null)
+			?: prefs.getString(KEY_EPUB_FONT_FAMILY, EPUB_FONT_APP) ?: EPUB_FONT_APP
+		set(value) = putTypography(KEY_EPUB_FONT_FAMILY, "family") { putString(it, value) }
 
 	var epubLineHeight: Int
-		get() = prefs.getInt(KEY_EPUB_LINE_HEIGHT, 160)
-		set(value) = prefs.edit { putInt(KEY_EPUB_LINE_HEIGHT, value.coerceIn(100, 240)) }
+		get() = if (isEpubNovelTypography) {
+			prefs.getInt(novelKey("line"), 160)
+		} else {
+			prefs.getInt(KEY_EPUB_LINE_HEIGHT, 160)
+		}
+		set(value) = putTypography(KEY_EPUB_LINE_HEIGHT, "line") { putInt(it, value.coerceIn(100, 240)) }
+
+	private fun putTypography(
+		sharedKey: String,
+		novelName: String,
+		write: android.content.SharedPreferences.Editor.(String) -> Unit,
+	) {
+		val novel = isEpubNovelTypography
+		prefs.edit {
+			write(if (novel) novelKey(novelName) else sharedKey)
+			// The novel's own values have no key of their own to watch, so the reader watches this one
+			if (novel) putInt(KEY_EPUB_NOVEL_TYPOGRAPHY_TICK, prefs.getInt(KEY_EPUB_NOVEL_TYPOGRAPHY_TICK, 0) + 1)
+		}
+	}
 
 	var epubParagraphSpacing: Int
 		get() = prefs.getInt(KEY_EPUB_PARAGRAPH_SPACING, 0)
@@ -1709,6 +1764,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_EXPLORE_SINGLE_KIND = "explore_single_kind"
 		const val KEY_EPUB_FONT_SIZE = "epub_font_size"
 		const val KEY_EPUB_FONT_FAMILY = "epub_font_family"
+		const val KEY_EPUB_NOVEL_TYPOGRAPHY_TICK = "epub_novel_typography_tick"
 
 		/** Until the reader font is picked, novels use the app font (or serif when there is none). */
 		const val EPUB_FONT_APP = "app"

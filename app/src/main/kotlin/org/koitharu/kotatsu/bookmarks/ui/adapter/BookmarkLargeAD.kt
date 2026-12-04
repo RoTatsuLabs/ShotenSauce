@@ -4,6 +4,7 @@ import android.content.res.ColorStateList
 import androidx.core.view.isVisible
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.bookmarks.domain.Bookmark
+import org.koitharu.kotatsu.bookmarks.domain.epubHighlight
 import org.koitharu.kotatsu.bookmarks.domain.highlightText
 import org.koitharu.kotatsu.core.ui.list.AdapterDelegateClickListenerAdapter
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
@@ -31,7 +32,8 @@ fun bookmarkLargeAD(
 			binding.imageViewThumb.setImageAsync(item)
 			binding.progressView.setProgress(item.percent, false)
 		} else {
-			binding.textViewHighlight.text = highlight
+			val note = item.epubHighlight?.note.orEmpty()
+			binding.textViewHighlight.text = if (note.isEmpty()) highlight else "$highlight\n\n$note"
 		}
 	}
 }
