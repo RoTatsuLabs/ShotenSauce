@@ -51,6 +51,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,6 +78,10 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.alternatives.domain.MigrationOptions
+import org.koitharu.kotatsu.alternatives.domain.MigrationReport
+import org.koitharu.kotatsu.alternatives.domain.confidenceOf
+import org.koitharu.kotatsu.alternatives.domain.MatchConfidence
 import org.koitharu.kotatsu.alternatives.ui.AutoFixService
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
@@ -136,9 +141,39 @@ class BrokenSourcesMigrationFragment :
 			DropSauceTheme {
 				val state by viewModel.state.collectAsState()
 				val progress by AutoFixService.progress.collectAsStateWithLifecycle()
+				val report by MigrationReport.last.collectAsState()
+				var showPresets by remember { mutableStateOf(false) }
+				var showReport by remember { mutableStateOf(false) }
+				if (showPresets) {
+					PresetDialog(
+						presets = state.presets,
+						onApply = viewModel::applyPreset,
+						onDelete = viewModel::deletePreset,
+						onSave = viewModel::savePreset,
+						onDismiss = { showPresets = false },
+					)
+				}
+				val shownReport = report
+				if (showReport && shownReport != null) {
+					MigrationReportDialog(
+						report = shownReport,
+						onUndo = { viewModel.undo(it.mangaId) },
+						onDismiss = { showReport = false },
+					)
+				}
 				BrokenSourcesMigrationScreen(
 					state = state,
 					progress = progress,
+					report = shownReport,
+					onOptionsChange = viewModel::setOptions,
+					onOpenPresets = { showPresets = true },
+					onHideUnmatchedChange = viewModel::setHideUnmatched,
+					onHideWithoutNewerChange = viewModel::setHideWithoutNewer,
+					onMigrateNow = viewModel::migrateNow,
+					onReportDetails = { showReport = true },
+					onReportRetry = ::retryFailed,
+					onReportUndoAll = { viewModel.undo() },
+					onReportDismiss = viewModel::dismissReport,
 					imageLoader = imageLoader,
 					onToggle = viewModel::toggle,
 					onToggleRecommended = {
@@ -176,6 +211,7 @@ class BrokenSourcesMigrationFragment :
 					requireContext(),
 					viewModel.selectedSourceKeys(),
 					viewModel.checkedTargets(),
+					state.options,
 				)
 			) {
 				Toast.makeText(requireContext(), R.string.broken_sources_migration_started, Toast.LENGTH_LONG).show()
@@ -186,6 +222,21 @@ class BrokenSourcesMigrationFragment :
 
 			MigrationStep.REVIEW -> viewModel.migrateReviewed()
 		}
+	}
+
+	private fun retryFailed() {
+		val report = MigrationReport.last.value ?: return
+		val started = AutoFixService.startForIds(
+			requireContext(),
+			report.retryable.map { it.mangaId },
+			report.targets,
+			report.options,
+		)
+		Toast.makeText(
+			requireContext(),
+			if (started) R.string.broken_sources_migration_started else R.string.error_occurred,
+			Toast.LENGTH_LONG,
+		).show()
 	}
 
 	private fun showReplacementPicker(item: ReviewItem) {
@@ -223,6 +274,9 @@ class BrokenSourcesMigrationFragment :
 				Toast.LENGTH_LONG,
 			).show()
 		}
+		viewModel.onUndone.observeEvent(viewLifecycleOwner) { count ->
+			Toast.makeText(requireContext(), getString(R.string.migration_undo_done, count), Toast.LENGTH_LONG).show()
+		}
 		addMenuProvider(object : MenuProvider {
 			override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 				menu.add(Menu.NONE, MENU_INFO, Menu.NONE, R.string.migration_information).apply {
@@ -248,6 +302,16 @@ class BrokenSourcesMigrationFragment :
 private fun BrokenSourcesMigrationScreen(
 	state: BrokenSourcesMigrationState,
 	progress: AutoFixService.Progress?,
+	report: MigrationReport?,
+	onOptionsChange: (MigrationOptions) -> Unit,
+	onOpenPresets: () -> Unit,
+	onHideUnmatchedChange: (Boolean) -> Unit,
+	onHideWithoutNewerChange: (Boolean) -> Unit,
+	onMigrateNow: (ReviewItem) -> Unit,
+	onReportDetails: () -> Unit,
+	onReportRetry: () -> Unit,
+	onReportUndoAll: () -> Unit,
+	onReportDismiss: () -> Unit,
 	imageLoader: ImageLoader,
 	onToggle: (String) -> Unit,
 	onToggleRecommended: () -> Unit,
@@ -291,6 +355,15 @@ private fun BrokenSourcesMigrationScreen(
 		}
 
 		if (state.step == MigrationStep.SOURCES) {
+			if (report != null && progress == null) {
+				MigrationReportCard(
+					report = report,
+					onDetails = onReportDetails,
+					onRetry = onReportRetry,
+					onUndoAll = onReportUndoAll,
+					onDismiss = onReportDismiss,
+				)
+			}
 			ScopeChips(isNovel = state.isNovelScope, enabled = !isBusy, onChange = onNovelScopeChange)
 		}
 
@@ -308,6 +381,8 @@ private fun BrokenSourcesMigrationScreen(
 					onToggleAll = onToggleAllTargets,
 					onMove = onMoveTarget,
 					onManualReviewChange = onManualReviewChange,
+					onOptionsChange = onOptionsChange,
+					onOpenPresets = onOpenPresets,
 				)
 
 				state.step == MigrationStep.REVIEW -> ReviewList(
@@ -316,6 +391,9 @@ private fun BrokenSourcesMigrationScreen(
 					onPick = onPickReplacement,
 					onPreview = onPreviewReplacement,
 					onSkip = onSkipReplacement,
+					onHideUnmatchedChange = onHideUnmatchedChange,
+					onHideWithoutNewerChange = onHideWithoutNewerChange,
+					onMigrateNow = onMigrateNow,
 				)
 
 				state.isLoading -> Box(
@@ -483,6 +561,8 @@ private fun TargetList(
 	onToggleAll: () -> Unit,
 	onMove: (Int, Int) -> Unit,
 	onManualReviewChange: (Boolean) -> Unit,
+	onOptionsChange: (MigrationOptions) -> Unit,
+	onOpenPresets: () -> Unit,
 ) {
 	val haptic = rememberHapticEffect()
 	var rowPitch by remember { mutableFloatStateOf(0f) }
@@ -530,6 +610,12 @@ private fun TargetList(
 			SettingsSwitch(checked = state.isManualReview, onCheckedChange = onManualReviewChange)
 		}
 		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+		MigrationOptionsPanel(
+			options = state.options,
+			isManualReview = state.isManualReview,
+			onChange = onOptionsChange,
+			onOpenPresets = onOpenPresets,
+		)
 		SourceSectionHeader(
 			title = stringResource(R.string.migrate_search_in),
 			isChecked = state.checkedTargets.size == targets.size,
@@ -600,8 +686,26 @@ private fun ReviewList(
 	onPick: (ReviewItem) -> Unit,
 	onPreview: (Manga) -> Unit,
 	onSkip: (ReviewItem) -> Unit,
+	onHideUnmatchedChange: (Boolean) -> Unit,
+	onHideWithoutNewerChange: (Boolean) -> Unit,
+	onMigrateNow: (ReviewItem) -> Unit,
 ) {
 	Column(modifier = Modifier.fillMaxSize()) {
+		Row(
+			modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+			horizontalArrangement = Arrangement.spacedBy(8.dp),
+		) {
+			FilterChip(
+				selected = state.hideUnmatched,
+				onClick = { onHideUnmatchedChange(!state.hideUnmatched) },
+				label = { Text(stringResource(R.string.migration_filter_unmatched)) },
+			)
+			FilterChip(
+				selected = state.hideWithoutNewer,
+				onClick = { onHideWithoutNewerChange(!state.hideWithoutNewer) },
+				label = { Text(stringResource(R.string.migration_filter_no_newer)) },
+			)
+		}
 		if (state.isReviewSearching) {
 			val done = state.review.count { it.candidates != null }
 			Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
@@ -627,13 +731,15 @@ private fun ReviewList(
 				.fillMaxSize()
 				.nestedScroll(rememberNestedScrollInteropConnection()),
 		) {
-			items(state.review, key = { it.seed.id }) { item ->
+			items(state.visibleReview, key = { it.seed.id }) { item ->
 				ReviewRow(
 					item = item,
 					imageLoader = imageLoader,
 					onClick = { onPick(item) },
 					onPreview = onPreview,
 					onSkip = { onSkip(item) },
+					onMigrateNow = { onMigrateNow(item) },
+					enabled = !state.isMigrating,
 				)
 				SourceDivider()
 			}
@@ -649,9 +755,12 @@ private fun ReviewRow(
 	onClick: () -> Unit,
 	onPreview: (Manga) -> Unit,
 	onSkip: () -> Unit,
+	onMigrateNow: () -> Unit,
+	enabled: Boolean,
 ) {
 	val context = LocalContext.current
 	val shown = item.choice ?: item.seed
+	val matchPercent = item.score?.let { stringResource(R.string.migration_match_percent, (it * 100).toInt()) }.orEmpty()
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -697,6 +806,17 @@ private fun ReviewRow(
 						buildAnnotatedString {
 							append("${item.seed.source.getTitle(context)} → ${choice.source.getTitle(context)} · ")
 							append(pluralStringResource(R.plurals.chapters, chapters, chapters))
+							item.score?.let { score ->
+								val scoreColor = when (confidenceOf(score)) {
+									MatchConfidence.HIGH -> colorResource(R.color.common_green)
+									MatchConfidence.MEDIUM -> MaterialTheme.colorScheme.onSurfaceVariant
+									MatchConfidence.LOW -> colorResource(R.color.common_red)
+								}
+								append(" · ")
+								withStyle(SpanStyle(color = scoreColor)) {
+									append(matchPercent)
+								}
+							}
 							if (diff != 0) {
 								append("  ")
 								withStyle(SpanStyle(color = diffColor)) {
@@ -730,6 +850,14 @@ private fun ReviewRow(
 				Icon(
 					painter = painterResource(R.drawable.ic_open_external),
 					contentDescription = stringResource(R.string.preview),
+					modifier = Modifier.size(20.dp),
+				)
+			}
+			Spacer(Modifier.width(4.dp))
+			FilledTonalIconButton(onClick = onMigrateNow, enabled = enabled, modifier = Modifier.size(40.dp)) {
+				Icon(
+					painter = painterResource(R.drawable.ic_check),
+					contentDescription = stringResource(R.string.migration_migrate_now),
 					modifier = Modifier.size(20.dp),
 				)
 			}
