@@ -379,19 +379,18 @@ fun MangaGridCard(
 		coverShape
 	}
 
-	val darkAccent = remember(colors.primary) { lerp(colors.primary, Color.Black, 0.78f) }
+	val darkAccent = remember(colors.primary) { lerp(colors.primary, Color.Black, 0.86f) }
 	val scrimBrush = remember(darkAccent) {
 		Brush.verticalGradient(
 			colorStops = arrayOf(
 				0.00f to darkAccent.copy(alpha = 0.00f),
-				0.18f to darkAccent.copy(alpha = 0.04f),
-				0.34f to darkAccent.copy(alpha = 0.15f),
-				0.50f to darkAccent.copy(alpha = 0.31f),
-				0.64f to darkAccent.copy(alpha = 0.49f),
-				0.76f to darkAccent.copy(alpha = 0.64f),
-				0.86f to darkAccent.copy(alpha = 0.77f),
-				0.94f to darkAccent.copy(alpha = 0.86f),
-				1.00f to darkAccent.copy(alpha = 0.95f),
+				0.16f to darkAccent.copy(alpha = 0.12f),
+				0.32f to darkAccent.copy(alpha = 0.32f),
+				0.48f to darkAccent.copy(alpha = 0.56f),
+				0.64f to darkAccent.copy(alpha = 0.72f),
+				0.78f to darkAccent.copy(alpha = 0.80f),
+				0.90f to darkAccent.copy(alpha = 0.83f),
+				1.00f to darkAccent.copy(alpha = 0.84f),
 			),
 		)
 	}
@@ -449,7 +448,7 @@ fun MangaGridCard(
 					modifier = Modifier
 						.align(Alignment.BottomCenter)
 						.fillMaxWidth()
-						.height(if (isCompact) 60.dp else 72.dp)
+						.height(if (isCompact) 76.dp else 92.dp)
 						.background(scrimBrush),
 				)
 				Text(

@@ -446,8 +446,8 @@ class AniListRepository @Inject constructor(
 
 	private fun ScrobblerManga(json: JSONObject, sourceTitle: String): ScrobblerManga {
 		val title = json.getJSONObject("title")
-		val titles = title.keys().asSequence().mapNotNull { title.getStringOrNull(it) }.toList() +
-			json.optJSONArray("synonyms")?.toStringSet().orEmpty()
+		val primaryTitles = title.keys().asSequence().mapNotNull { title.getStringOrNull(it) }.toList()
+		val titles = primaryTitles + json.optJSONArray("synonyms")?.toStringSet().orEmpty()
 		return ScrobblerManga(
 			id = json.getLong("id"),
 			name = title.getString("userPreferred"),
@@ -470,10 +470,11 @@ class AniListRepository @Inject constructor(
 					for (i in 0 until arr.length()) arr.optJSONObject(i)?.getStringOrNull("name")?.let { add(it) }
 				}
 			},
-			isBestMatch = isTitleMatch(sourceTitle, titles),
+			isBestMatch = isTitleMatch(sourceTitle, primaryTitles),
 			kind = json.getStringOrNull("format"),
 			year = json.optJSONObject("startDate")?.optInt("year")?.takeIf { it > 0 },
 			chapters = json.optInt("chapters").takeIf { it > 0 },
+			primaryTitles = primaryTitles,
 			titles = titles,
 		)
 	}

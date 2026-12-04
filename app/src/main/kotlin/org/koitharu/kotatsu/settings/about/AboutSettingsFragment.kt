@@ -92,6 +92,7 @@ import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
+import org.koitharu.kotatsu.settings.compose.asHero
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
@@ -483,9 +484,8 @@ private fun AboutHero(appVersion: String) {
 			}
 			Text(
 				text = stringResource(R.string.app_name),
-				style = MaterialTheme.typography.headlineLarge,
+				style = MaterialTheme.typography.headlineLarge.asHero(),
 				color = cs.onPrimaryContainer,
-				fontWeight = FontWeight.Bold,
 			)
 			Row(
 				horizontalArrangement = Arrangement.spacedBy(8.dp),

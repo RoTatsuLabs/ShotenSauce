@@ -405,6 +405,7 @@ fun ScrobblerManga.toCandidate() = BulkTrackCandidate(
 	kind = kind,
 	year = year,
 	chapters = chapters,
+	isBestMatch = isBestMatch,
 )
 
 /** Done / total for the step the session is on. */

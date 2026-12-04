@@ -75,7 +75,7 @@ class FavouritesListViewModel @Inject constructor(
 	/** Pulling the list down checks every title of this category for new chapters. */
 	fun onRefresh() {
 		controller.onRefresh()
-		trackScheduler.startNow(categoryId)
+		trackScheduler.startForCategory(categoryId)
 	}
 
 	fun setSortOrder(value: ListSortOrder) = controller.setSortOrder(value)
