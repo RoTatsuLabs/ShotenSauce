@@ -75,6 +75,7 @@ It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSa
 - Auto-track: favourites are tracked on every tracker you use together with your reading progress. Uncertain matches wait for your review.
 - Smart categories: when a title's status changes on a tracker, it moves to the category you bound to that status.
 - Downloads with filters, drag to reorder, parallel pages, charging-only mode, smart retries, and download-ahead while you read.
+- Mass migration between sources: matches scored by title and author, copy or replace, review with undo, retry and saved presets.
 - Local and scheduled backups, Telegram backups with selectable contents, and Kotatsu and Mihon backup restore. Every backup and restore runs with a progress notification and a cancel button.
 - Material 3 Expressive details page with colours taken from the cover, custom fonts (`.ttf` or `.otf`), and home screen widgets.
 - Secret space (hidden library, history, bookmarks and downloads behind a PIN or fingerprint) and app lock.

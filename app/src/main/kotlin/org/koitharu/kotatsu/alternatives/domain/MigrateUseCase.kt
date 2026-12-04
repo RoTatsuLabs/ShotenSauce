@@ -1,20 +1,45 @@
 package org.koitharu.kotatsu.alternatives.domain
 
 import androidx.room.withTransaction
+import org.koitharu.kotatsu.bookmarks.data.BookmarkEntity
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity
 import org.koitharu.kotatsu.core.model.getPreferredBranch
+import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.details.domain.ProgressUpdateUseCase
+import org.koitharu.kotatsu.favourites.data.FavouriteEntity
 import org.koitharu.kotatsu.history.data.HistoryEntity
 import org.koitharu.kotatsu.history.data.toMangaHistory
+import org.koitharu.kotatsu.local.data.LocalMangaRepository
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.scrobbling.common.domain.Scrobbler
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.tracker.data.TrackEntity
 import javax.inject.Inject
+
+/** What the library held for one manga before a migration touched it. */
+class MangaRows(
+	val favourites: List<FavouriteEntity>,
+	val prefs: MangaPrefsEntity?,
+	val bookmarks: List<BookmarkEntity>,
+	val history: HistoryEntity?,
+	val track: TrackEntity?,
+)
+
+/** Both sides of one migration as they were before it, so it can be put back. Kept in memory only. */
+class MigrationSnapshot(
+	val oldId: Long,
+	val newId: Long,
+	val old: MangaRows,
+	val new: MangaRows,
+	val oldScrobbling: Map<Scrobbler, ScrobblingInfo>,
+	val newWasScrobbled: Set<Scrobbler>,
+)
 
 class MigrateUseCase
 @Inject
@@ -24,6 +49,7 @@ constructor(
 	private val database: MangaDatabase,
 	private val progressUpdateUseCase: ProgressUpdateUseCase,
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
+	private val localMangaRepository: LocalMangaRepository,
 ) {
 	/**
 	 * @param migrateProgress when false the new manga simply takes the old one's place in the library:
@@ -35,6 +61,73 @@ constructor(
 		newManga: Manga,
 		migrateProgress: Boolean = true,
 	) {
+		migrate(oldManga, newManga, MigrationOptions(progress = migrateProgress))
+	}
+
+	/** Puts both manga back as [snapshot] found them. Downloads removed by the migration stay removed. */
+	suspend fun undo(snapshot: MigrationSnapshot) {
+		database.withTransaction {
+			restore(snapshot.oldId, snapshot.old)
+			restore(snapshot.newId, snapshot.new)
+		}
+		for ((scrobbler, info) in snapshot.oldScrobbling) {
+			if (!scrobbler.isEnabled) continue
+			runCatchingCancellable {
+				if (scrobbler !in snapshot.newWasScrobbled) {
+					scrobbler.unregisterScrobbling(snapshot.newId)
+				}
+				scrobbler.linkManga(snapshot.oldId, info.targetId, info.status ?: ScrobblingStatus.READING)
+				scrobbler.updateScrobblingInfo(
+					mangaId = snapshot.oldId,
+					rating = info.rating,
+					status = info.status,
+					comment = info.comment,
+				)
+			}
+		}
+	}
+
+	private suspend fun restore(mangaId: Long, rows: MangaRows) {
+		val favouritesDao = database.getFavouritesDao()
+		favouritesDao.delete(mangaId)
+		for (f in rows.favourites) {
+			favouritesDao.upsert(f)
+		}
+		val preferencesDao = database.getPreferencesDao()
+		preferencesDao.delete(mangaId)
+		rows.prefs?.let { preferencesDao.upsert(it) }
+		val bookmarksDao = database.getBookmarksDao()
+		bookmarksDao.deleteAll(mangaId)
+		if (rows.bookmarks.isNotEmpty()) {
+			bookmarksDao.upsert(rows.bookmarks)
+		}
+		val historyDao = database.getHistoryDao()
+		if (rows.history != null) {
+			historyDao.upsert(rows.history)
+			historyDao.recover(mangaId)
+		} else {
+			historyDao.delete(mangaId)
+		}
+		val tracksDao = database.getTracksDao()
+		tracksDao.delete(mangaId)
+		rows.track?.let { tracksDao.upsert(it) }
+	}
+
+	private suspend fun readRows(mangaId: Long) = MangaRows(
+		favourites = database.getFavouritesDao().findAllRaw(mangaId),
+		prefs = database.getPreferencesDao().find(mangaId),
+		bookmarks = database.getBookmarksDao().findAll(mangaId),
+		history = database.getHistoryDao().find(mangaId),
+		track = database.getTracksDao().find(mangaId),
+	)
+
+	suspend fun migrate(
+		oldManga: Manga,
+		newManga: Manga,
+		options: MigrationOptions,
+	): MigrationSnapshot {
+		val migrateProgress = options.progress
+		val copy = options.copy
 		// Only the progress migration needs the old chapter list; without it this network call is waste.
 		val oldDetails = if (migrateProgress && oldManga.chapters.isNullOrEmpty()) {
 			runCatchingCancellable {
@@ -49,12 +142,29 @@ constructor(
 			newManga
 		}
 		mangaDataRepository.storeManga(newDetails, replaceExisting = true)
+		val oldScrobbling = HashMap<Scrobbler, ScrobblingInfo>()
+		val newWasScrobbled = HashSet<Scrobbler>()
+		for (scrobbler in scrobblers) {
+			if (!scrobbler.isEnabled) continue
+			scrobbler.getScrobblingInfoOrNull(oldDetails.id)?.let { oldScrobbling[scrobbler] = it }
+			if (scrobbler.getScrobblingInfoOrNull(newDetails.id) != null) newWasScrobbled.add(scrobbler)
+		}
+		val snapshot = MigrationSnapshot(
+			oldId = oldDetails.id,
+			newId = newDetails.id,
+			old = readRows(oldDetails.id),
+			new = readRows(newDetails.id),
+			oldScrobbling = oldScrobbling,
+			newWasScrobbled = newWasScrobbled,
+		)
 		database.withTransaction {
 			// replace favorites
 			val favoritesDao = database.getFavouritesDao()
 			val oldFavourites = favoritesDao.findAllRaw(oldDetails.id)
 			if (oldFavourites.isNotEmpty()) {
-				favoritesDao.delete(oldDetails.id)
+				if (!copy) {
+					favoritesDao.delete(oldDetails.id)
+				}
 				for (f in oldFavourites) {
 					val e =
 						f.copy(
@@ -64,19 +174,25 @@ constructor(
 				}
 			}
 			// per-manga preferences: reading mode, colour filter, title/cover overrides
-			val preferencesDao = database.getPreferencesDao()
-			preferencesDao.find(oldDetails.id)?.let { prefs ->
-				preferencesDao.delete(oldDetails.id)
-				preferencesDao.upsert(prefs.copy(mangaId = newDetails.id))
+			if (options.preferences) {
+				val preferencesDao = database.getPreferencesDao()
+				preferencesDao.find(oldDetails.id)?.let { prefs ->
+					if (!copy) {
+						preferencesDao.delete(oldDetails.id)
+					}
+					preferencesDao.upsert(prefs.copy(mangaId = newDetails.id))
+				}
 			}
 			if (!migrateProgress) {
-				// Plain replacement: whatever the old entry had read, bookmarked or tracked goes with it.
-				database.getBookmarksDao().deleteAll(oldDetails.id)
-				database.getHistoryDao().delete(oldDetails.id)
-				database.getTracksDao().delete(oldDetails.id)
-				for (scrobbler in scrobblers) {
-					if (scrobbler.isEnabled) {
-						scrobbler.unregisterScrobbling(oldDetails.id)
+				if (!copy) {
+					// Plain replacement: whatever the old entry had read, bookmarked or tracked goes with it.
+					database.getBookmarksDao().deleteAll(oldDetails.id)
+					database.getHistoryDao().delete(oldDetails.id)
+					database.getTracksDao().delete(oldDetails.id)
+					for (scrobbler in scrobblers) {
+						if (scrobbler.isEnabled) {
+							scrobbler.unregisterScrobbling(oldDetails.id)
+						}
 					}
 				}
 				return@withTransaction
@@ -92,7 +208,9 @@ constructor(
 					val newChapterId = chapterIds[bookmark.chapterId] ?: return@mapNotNull null
 					bookmark.copy(mangaId = newDetails.id, chapterId = newChapterId)
 				}
-				bookmarksDao.deleteAll(oldDetails.id)
+				if (!copy) {
+					bookmarksDao.deleteAll(oldDetails.id)
+				}
 				if (migrated.isNotEmpty()) {
 					bookmarksDao.upsert(migrated)
 				}
@@ -103,7 +221,9 @@ constructor(
 			val newHistory =
 				if (oldHistory != null) {
 					val newHistory = makeNewHistory(oldDetails, newDetails, oldHistory)
-					historyDao.delete(oldDetails.id)
+					if (!copy) {
+						historyDao.delete(oldDetails.id)
+					}
 					historyDao.upsert(newHistory)
 					newHistory
 				} else {
@@ -124,15 +244,18 @@ constructor(
 						lastResult = TrackEntity.RESULT_EXTERNAL_MODIFICATION,
 						lastError = null,
 					)
-				tracksDao.delete(oldDetails.id)
+				if (!copy) {
+					tracksDao.delete(oldDetails.id)
+				}
 				tracksDao.upsert(newTrack)
 			}
-			// scrobbling
+			// scrobbling: one remote entry per manga, so a copy leaves the old entry as the one linked
+			if (copy) return@withTransaction
 			for (scrobbler in scrobblers) {
 				if (!scrobbler.isEnabled) {
 					continue
 				}
-				val prevInfo = scrobbler.getScrobblingInfoOrNull(oldDetails.id) ?: continue
+				val prevInfo = oldScrobbling[scrobbler] ?: continue
 				val status = prevInfo.status ?: when {
 					newHistory == null -> ScrobblingStatus.PLANNED
 					newHistory.percent == 1f -> ScrobblingStatus.COMPLETED
@@ -155,8 +278,15 @@ constructor(
 				}
 			}
 		}
+		if (options.removeDownloads && !oldDetails.isLocal) {
+			runCatchingCancellable {
+				localMangaRepository.findSavedMangaIndexed(oldDetails)?.let { localMangaRepository.delete(it.manga) }
+			}
+		}
 		progressUpdateUseCase(newManga)
+		return snapshot
 	}
+
 
 	private fun makeNewHistory(
 		oldManga: Manga,

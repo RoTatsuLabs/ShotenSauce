@@ -15,7 +15,14 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.alternatives.domain.AutoFixUseCase
+import org.koitharu.kotatsu.alternatives.domain.EntryStatus
+import org.koitharu.kotatsu.alternatives.domain.MigrationOptions
+import org.koitharu.kotatsu.alternatives.domain.MigrationReport
+import org.koitharu.kotatsu.alternatives.domain.ReportEntry
+import org.koitharu.kotatsu.alternatives.domain.matchScore
+import org.koitharu.kotatsu.core.model.chaptersCount
 import org.koitharu.kotatsu.alternatives.domain.MigrateUseCase
+import org.koitharu.kotatsu.alternatives.domain.MigrationSnapshot
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.util.ext.MutableEventFlow
@@ -46,6 +53,7 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 	private val sourcesRepository: MangaSourcesRepository,
 	private val autoFixUseCase: AutoFixUseCase,
 	private val migrateUseCase: MigrateUseCase,
+	private val presetStore: MigrationPresetStore,
 	@ApplicationContext private val context: Context,
 ) : ViewModel() {
 
@@ -55,10 +63,17 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 	/** Fires with the number of entries migrated once a reviewed migration is done. */
 	val onReviewMigrated = MutableEventFlow<Int>()
 
+	/** Fires with the number of entries put back by an undo. */
+	val onUndone = MutableEventFlow<Int>()
+
 	private var reviewJob: Job? = null
+
+	/** Entries migrated one by one from the review list, folded into the report when the review ends. */
+	private val migratedNow = ArrayList<ReportEntry>()
 
 	init {
 		observeSources()
+		_state.update { it.copy(presets = presetStore.getAll()) }
 	}
 
 	private fun observeSources() {
@@ -238,6 +253,45 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 		}
 	}
 
+	fun setOptions(options: MigrationOptions) {
+		_state.update { it.copy(options = options) }
+	}
+
+	fun setHideUnmatched(hide: Boolean) {
+		_state.update { it.copy(hideUnmatched = hide) }
+	}
+
+	fun setHideWithoutNewer(hide: Boolean) {
+		_state.update { it.copy(hideWithoutNewer = hide) }
+	}
+
+	fun savePreset(name: String) {
+		val trimmed = name.trim()
+		if (trimmed.isEmpty()) return
+		val current = _state.value
+		presetStore.save(MigrationPreset(trimmed, checkedTargets(), current.options))
+		_state.update { it.copy(presets = presetStore.getAll()) }
+	}
+
+	fun deletePreset(name: String) {
+		presetStore.delete(name)
+		_state.update { it.copy(presets = presetStore.getAll()) }
+	}
+
+	/** Orders the sources as the preset had them and ticks its sources; ones that are gone are ignored. */
+	fun applyPreset(preset: MigrationPreset) {
+		_state.update { current ->
+			val byName = current.targets.associateBy { it.name }
+			val ordered = preset.targets.mapNotNull { byName[it] }
+			val rest = current.targets.filter { it.name !in preset.targets }
+			current.copy(
+				targets = ordered + rest,
+				checkedTargets = ordered.mapTo(hashSetOf()) { it.name },
+				options = preset.options,
+			)
+		}
+	}
+
 	/** Review searches every ticked source per title, which is slow, so turning it on starts from none ticked. */
 	fun setManualReview(isManual: Boolean) {
 		_state.update {
@@ -252,6 +306,8 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 	fun startReview() {
 		val sourceKeys = selectedSourceKeys().toList()
 		val targets = checkedTargets()
+		val options = _state.value.options
+		migratedNow.clear()
 		_state.update { it.copy(step = MigrationStep.REVIEW, review = emptyList(), reviewTotal = 0) }
 		reviewJob?.cancel()
 		reviewJob = viewModelScope.launch(Dispatchers.Default) {
@@ -264,33 +320,112 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 					continue
 				}
 				_state.update { it.copy(review = it.review + ReviewItem(seed, null, null)) }
-				val candidates = runCatchingCancellable { autoFixUseCase.findCandidates(seed, targets) }
+				val candidates = runCatchingCancellable { autoFixUseCase.findCandidates(seed, targets, options) }
 					.getOrDefault(emptyList())
-				val choice = runCatchingCancellable { autoFixUseCase.pickWorking(candidates) }.getOrNull()
-				updateReviewItem(seed.id) { it.copy(candidates = candidates, choice = choice) }
+				val choice = runCatchingCancellable {
+					autoFixUseCase.pickWorking(candidates, seed, options.prioritizeChapters)
+				}.getOrNull()
+				updateReviewItem(seed.id) {
+					it.copy(candidates = candidates, choice = choice, score = choice?.let { c -> matchScore(seed, c) })
+				}
 			}
 		}
 	}
 
 	/** [manga] null means the entry is skipped. */
 	fun chooseReplacement(seedId: Long, manga: Manga?) {
-		updateReviewItem(seedId) { it.copy(choice = manga) }
+		updateReviewItem(seedId) { item ->
+			item.copy(choice = manga, score = manga?.let { matchScore(item.seed, it) })
+		}
 	}
 
 	fun migrateReviewed() {
 		val items = _state.value.review.filter { it.choice != null }
+		val options = _state.value.options
+		val targets = checkedTargets()
 		_state.update { it.copy(isMigrating = true) }
 		viewModelScope.launch(Dispatchers.Default) {
 			var done = 0
+			val entries = ArrayList<ReportEntry>(migratedNow)
 			for (item in items) {
-				runCatchingCancellable { migrateUseCase(item.seed, checkNotNull(item.choice)) }
-					.onSuccess { done++ }
-					.onFailure { it.printStackTraceDebug() }
+				val choice = checkNotNull(item.choice)
+				runCatchingCancellable { migrateUseCase.migrate(item.seed, choice, options) }
+					.onSuccess { snapshot ->
+						done++
+						entries += reportEntry(item, choice, options, snapshot)
+					}
+					.onFailure {
+						it.printStackTraceDebug()
+						entries += ReportEntry(item.seed.id, item.seed.title, EntryStatus.FAILED)
+					}
 			}
+			migratedNow.clear()
+			publishReport(entries, targets, options)
 			_state.update {
 				it.copy(step = MigrationStep.SOURCES, selectedSources = emptySet(), review = emptyList(), isMigrating = false)
 			}
 			onReviewMigrated.call(done)
+		}
+	}
+
+	/** Migrates a single entry from the review list right away and takes it off the list. */
+	fun migrateNow(item: ReviewItem) {
+		val choice = item.choice ?: return
+		val options = _state.value.options
+		if (_state.value.isMigrating) return
+		_state.update { it.copy(isMigrating = true) }
+		viewModelScope.launch(Dispatchers.Default) {
+			runCatchingCancellable { migrateUseCase.migrate(item.seed, choice, options) }
+				.onSuccess { snapshot ->
+					migratedNow += reportEntry(item, choice, options, snapshot)
+					_state.update { current ->
+						current.copy(
+							review = current.review.filterNot { it.seed.id == item.seed.id },
+							reviewTotal = current.reviewTotal - 1,
+						)
+					}
+				}
+				.onFailure { it.printStackTraceDebug() }
+			_state.update { it.copy(isMigrating = false) }
+		}
+	}
+
+	/** Puts back the entries of the last report: all undoable ones, or just [mangaId]. */
+	fun undo(mangaId: Long? = null) {
+		val report = MigrationReport.last.value ?: return
+		val targets = report.undoable.filter { mangaId == null || it.mangaId == mangaId }
+		if (targets.isEmpty()) return
+		viewModelScope.launch(Dispatchers.Default) {
+			val restored = HashSet<Long>()
+			for (entry in targets) {
+				val snapshot = entry.snapshot ?: continue
+				runCatchingCancellable { migrateUseCase.undo(snapshot) }
+					.onSuccess { restored += entry.mangaId }
+					.onFailure { it.printStackTraceDebug() }
+			}
+			MigrationReport.last.value = report.withUndone(restored)
+			onUndone.call(restored.size)
+		}
+	}
+
+	fun dismissReport() {
+		MigrationReport.last.value = null
+	}
+
+	private fun reportEntry(item: ReviewItem, choice: Manga, options: MigrationOptions, snapshot: MigrationSnapshot) =
+		ReportEntry(
+			mangaId = item.seed.id,
+			title = item.seed.title,
+			status = if (options.copy) EntryStatus.COPIED else EntryStatus.MIGRATED,
+			toTitle = choice.title,
+			toSource = choice.source.getTitle(context),
+			score = item.score,
+			snapshot = snapshot,
+		)
+
+	private fun publishReport(entries: List<ReportEntry>, targets: List<String>, options: MigrationOptions) {
+		if (entries.isNotEmpty()) {
+			MigrationReport.last.value = MigrationReport(entries, targets, options)
 		}
 	}
 
@@ -300,6 +435,9 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 		if (step == MigrationStep.SOURCES || _state.value.isMigrating) return step != MigrationStep.SOURCES
 		if (step == MigrationStep.REVIEW) {
 			reviewJob?.cancel()
+			// Entries already migrated one by one still get their report, so they can be undone
+			publishReport(migratedNow.toList(), checkedTargets(), _state.value.options)
+			migratedNow.clear()
 		}
 		_state.update { it.copy(step = MigrationStep.entries[step.ordinal - 1], review = emptyList()) }
 		return true
@@ -366,7 +504,21 @@ data class BrokenSourcesMigrationState(
 	val reviewTotal: Int = 0,
 	val isMigrating: Boolean = false,
 	val isNovelScope: Boolean = false,
+	val options: MigrationOptions = MigrationOptions(),
+	val hideUnmatched: Boolean = false,
+	val hideWithoutNewer: Boolean = false,
+	val presets: List<MigrationPreset> = emptyList(),
 ) {
+	/** The review list as shown. Filters only hide rows: everything with a match still migrates. */
+	val visibleReview: List<ReviewItem>
+		get() = review.filter { item ->
+			val unmatched = item.candidates != null && item.choice == null
+			val choice = item.choice
+			val seedChapters = item.seed.chaptersCount()
+			val noNewer = choice != null && seedChapters > 0 && choice.chaptersCount() <= seedChapters
+			!(hideUnmatched && unmatched) && !(hideWithoutNewer && noNewer)
+		}
+
 	/** The first step's list for the chosen kind; ticks on the other kind are kept but ignored. */
 	val scopedSources: List<LibrarySourceOption>
 		get() = sources.filter { it.isNovel == isNovelScope }
@@ -393,6 +545,7 @@ data class ReviewItem(
 	val seed: Manga,
 	val candidates: List<Manga>?,
 	val choice: Manga?,
+	val score: Float? = null,
 )
 
 @Immutable
