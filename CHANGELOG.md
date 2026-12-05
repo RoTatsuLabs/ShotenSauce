@@ -19,6 +19,7 @@
 - Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed
 - Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
 - Each author or studio name under a title can be tapped on its own to search for it
+- Redesigned search and search results, with live search progress and swipeable manga/novels
 - Feed has one category popup, a manga/novel filter and an on-device filter
 - Bottom bar blur fades out cleanly at the end of lists
 - Bolder, sharper header font on top bars, details, stats and hero screens
@@ -27,6 +28,7 @@
 
 ### Fixed
 - Send progress again no longer sends titles whose tracker is already up to date
+- Reader and pages list getting stuck reloading on short chapters between long ones
 - Bulk tracking sometimes picking an unrelated title over exact matches
 - Tapping a distant category tab in favourites skipping the swipe animation
 - Filter chips in the chapters list using the wrong colors
