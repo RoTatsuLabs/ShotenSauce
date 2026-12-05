@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.core.util.ext
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.os.VibrationAttributes
@@ -196,6 +197,7 @@ fun rememberHapticEffect(): (HapticEffect) -> Unit {
  * A soft swell that settles into a light tap — reserved for the eye health reminder so it never
  * feels like an ordinary UI tap. Silently skipped where the vibrator can't play primitives.
  */
+@SuppressLint("WrongConstant")
 fun Context.playReminderHaptic() {
 	if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !isHapticFeedbackEnabledInApp(this)) {
 		return

@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.settings
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
+import com.google.android.material.snackbar.Snackbar
 import android.view.ViewGroup
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import androidx.compose.foundation.layout.Column
@@ -100,7 +101,9 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 	}
 
 	private fun openGithub() {
-		router.openExternalBrowser(getString(R.string.url_github), getString(R.string.source_code))
+		if (!router.openExternalBrowser(getString(R.string.url_github), getString(R.string.source_code))) {
+			Snackbar.make(requireView(), R.string.operation_not_supported, Snackbar.LENGTH_SHORT).show()
+		}
 	}
 
 	private fun openSection(section: SettingsSection) {

@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.network.interceptor
 import android.annotation.SuppressLint
 import android.content.Context
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -87,6 +88,11 @@ class CloudflareInterceptor(
 				"mihon",
 			)
 			view.webViewClient = object : WebViewClient() {
+				override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+					latch.countDown()
+					return true
+				}
+
 				override fun onPageFinished(view: WebView, url: String) {
 					val newCookie = cookieManager.get(requestUrl.toHttpUrl())
 						.firstOrNull { it.name == "cf_clearance" }

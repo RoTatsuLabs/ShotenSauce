@@ -50,6 +50,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -481,9 +483,9 @@ private fun DownloadRow(
 ) {
 	val context = LocalContext.current
 	// Drag to reorder: moving past half of the row's height swaps it with its neighbour.
-	var dragY by remember { mutableStateOf(0f) }
+	var dragY by remember { mutableFloatStateOf(0f) }
 	var dragging by remember { mutableStateOf(false) }
-	var rowHeight by remember { mutableStateOf(0) }
+	var rowHeight by remember { mutableIntStateOf(0) }
 	val container by animateColorAsState(
 		when {
 			dragging -> MaterialTheme.colorScheme.surfaceContainerHighest

@@ -2,7 +2,7 @@
 <animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
 	xmlns:aapt="http://schemas.android.com/aapt">
 	<aapt:attr name="android:drawable">
-		<vector xmlns:android="http://schemas.android.com/apk/res/android"
+		<vector
 			android:width="288dp"
 			android:height="288dp"
 			android:viewportWidth="1600"

@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Base64
 import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -100,6 +101,11 @@ class JsHost @Inject constructor(
 				view.settings.javaScriptEnabled = true
 				view.settings.domStorageEnabled = true
 				view.webViewClient = object : WebViewClient() {
+					override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+						loaded.completeExceptionally(IllegalStateException("WebView render process is gone"))
+						return true
+					}
+
 					override fun onPageFinished(view: WebView, url: String?) {
 						loaded.complete(Unit)
 					}

@@ -63,10 +63,11 @@ class ProxySettingsFragment : BaseComposeSettingsFragment(R.string.proxy) {
 		savedInstanceState: Bundle?,
 	): View = ComposeView(requireContext()).apply {
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+		val isTestingFlow = isTesting.asStateFlow()
 		setContent {
 			DropSauceTheme {
 				ProxyScreen(
-					isTesting = isTesting.asStateFlow(),
+					isTesting = isTestingFlow,
 					onTestConnection = ::testConnection,
 				)
 			}

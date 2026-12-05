@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.browser
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.os.Looper
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -22,6 +23,12 @@ open class BrowserClient(
 	/**
 	 * https://stackoverflow.com/questions/57414530/illegalstateexception-reasonphrase-cant-be-empty-with-android-webview
 	 */
+
+	/** Without this the app is killed together with the WebView's renderer. */
+	override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+		callback.onLoadingStateChanged(isLoading = false)
+		return true
+	}
 
 	override fun onPageFinished(webView: WebView, url: String) {
 		super.onPageFinished(webView, url)

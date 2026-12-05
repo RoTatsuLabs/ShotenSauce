@@ -582,7 +582,7 @@ private fun MihonPreferenceRow(
 		is MultiSelectListPreference -> {
 			val entries = pref.entries?.map { it.toString() } ?: emptyList()
 			val values = pref.entryValues?.map { it.toString() } ?: emptyList()
-			var selected by remember(rev) { mutableStateOf(pref.values) }
+			var selected by remember(rev) { mutableStateOf<Set<String>>(pref.values.toSet()) }
 			MultiSelectSettingsItem(
 				title = title,
 				entries = entries,
@@ -711,7 +711,7 @@ private fun rememberSourceInt(
 	key: String,
 	default: Int,
 ): androidx.compose.runtime.MutableState<Int> {
-	val state = remember(prefs, key) { mutableStateOf(prefs.getInt(key, default)) }
+	val state = remember(prefs, key) { mutableIntStateOf(prefs.getInt(key, default)) }
 	return remember(state, prefs) {
 		object : androidx.compose.runtime.MutableState<Int> {
 			override var value: Int

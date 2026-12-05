@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,7 +43,6 @@ import org.koitharu.kotatsu.details.data.MangaDetails
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
-import java.util.Locale
 
 /**
  * Reading progress, the title type and the last update in one card. The type and the update are left
@@ -62,10 +62,11 @@ internal fun InfoBento(
 		RecentChaptersDialog(details = details, onDismiss = { showRecent = false })
 	}
 	val schedule = remember(details) { details?.let { ReleaseSchedule.detect(it.allChapters.map { c -> c.uploadDate }) } }
+	val locale = LocalConfiguration.current.locales[0]
 	val scheduleText = when (schedule) {
 		is ReleaseSchedule.Weekly -> stringResource(
 			R.string.release_schedule_weekly,
-			schedule.day.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()),
+			schedule.day.getDisplayName(java.time.format.TextStyle.FULL, locale),
 		)
 		is ReleaseSchedule.Every -> pluralStringResource(R.plurals.release_schedule_every, schedule.days, schedule.days)
 		null -> null

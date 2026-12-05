@@ -77,11 +77,13 @@ class TrackerSettingsFragment : BaseComposeSettingsFragment(R.string.check_for_n
 		savedInstanceState: Bundle?,
 	): View = ComposeView(requireContext()).apply {
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+		val notificationsEnabledStateFlow = notificationsEnabledState.asStateFlow()
+		val dozeAvailableStateFlow = dozeAvailableState.asStateFlow()
 		setContent {
 			DropSauceTheme {
-				val notificationsEnabled by notificationsEnabledState.asStateFlow().collectAsState()
+				val notificationsEnabled by notificationsEnabledStateFlow.collectAsState()
 				val categories by viewModel.categories.collectAsState()
-				val dozeAvailable by dozeAvailableState.asStateFlow().collectAsState()
+				val dozeAvailable by dozeAvailableStateFlow.collectAsState()
 				TrackerScreen(
 					notificationsEnabled = notificationsEnabled,
 					categories = categories,
