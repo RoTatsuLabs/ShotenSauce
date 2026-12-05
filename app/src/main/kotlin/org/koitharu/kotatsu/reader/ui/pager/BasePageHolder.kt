@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.pager
 
+import android.annotation.SuppressLint
 import android.content.ComponentCallbacks2
 import android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 import android.content.Context
@@ -108,6 +109,8 @@ abstract class BasePageHolder<B : ViewBinding>(
 		applyUpscale()
 	}
 
+	// The image is reloaded right below, so whether the decoder factory changed does not matter.
+	@SuppressLint("CheckResult")
 	fun reloadImage() {
 		val source = (viewModel.state.value as? PageState.Shown)?.source ?: return
 		settings.applyBitmapConfig(ssiv)

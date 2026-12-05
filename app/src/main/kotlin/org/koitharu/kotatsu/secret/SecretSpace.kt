@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.secret
 
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.Application
@@ -67,6 +68,8 @@ object SecretSpace {
 	var isActive = false
 		private set
 
+	// The application's base context, which lives as long as the process does.
+	@SuppressLint("StaticFieldLeak")
 	private lateinit var raw: Context
 	private val handler = Handler(Looper.getMainLooper())
 
@@ -469,6 +472,6 @@ object SecretSpace {
 	private fun isMainProcess(context: Context) = processName() == context.packageName
 
 	private fun processName(): String = runCatching {
-		File("/proc/self/cmdline").readText().trim { it <= ' ' }
+		File("/proc/self/cmdline").readText().substringBefore('\u0000').trim()
 	}.getOrDefault("")
 }

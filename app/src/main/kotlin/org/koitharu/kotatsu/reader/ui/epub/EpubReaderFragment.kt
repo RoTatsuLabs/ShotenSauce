@@ -2221,4 +2221,4 @@ internal fun resolveChapterLink(currentUrl: String, href: String, chapterUrls: L
 }
 
 private fun normalizeEpubEntry(value: String): String =
-	java.net.URLDecoder.decode(value.trimStart('/'), Charsets.UTF_8).replace('\\', '/')
+	java.net.URLDecoder.decode(value.trimStart('/'), "UTF-8").replace('\\', '/')

@@ -77,9 +77,10 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 		savedInstanceState: Bundle?,
 	): View = ComposeView(requireContext()).apply {
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+		val scrobblerSummaryFlow = scrobblerSummary.asStateFlow()
 		setContent {
 			DropSauceTheme {
-				val summaries by scrobblerSummary.asStateFlow().collectAsState()
+				val summaries by scrobblerSummaryFlow.collectAsState()
 				// Re-counted whenever the summaries change, which they do after signing in or out
 				val tracked = remember(summaries) { ScrobblerService.values().filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
 				ServicesScreen(

@@ -42,6 +42,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -142,7 +143,7 @@ private fun NoteEditor(
 	var showFormats by rememberSaveable { mutableStateOf(false) }
 	val undo = remember { mutableStateListOf<TextFieldValue>() }
 	val redo = remember { mutableStateListOf<TextFieldValue>() }
-	var lastPush by remember { mutableStateOf(0L) }
+	var lastPush by remember { mutableLongStateOf(0L) }
 	val focus = remember { FocusRequester() }
 	val dirty = value.text.trim() != saved.trim()
 

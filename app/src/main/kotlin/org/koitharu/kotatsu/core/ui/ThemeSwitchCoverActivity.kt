@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.core.ui
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.UiModeManager
 import android.content.Context
@@ -22,6 +23,7 @@ import android.os.SystemClock
 import android.view.PixelCopy
 import android.view.View
 import android.view.WindowManager
+import android.window.OnBackInvokedDispatcher
 import android.view.animation.PathInterpolator
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.WindowCompat
@@ -87,8 +89,14 @@ class ThemeSwitchCoverActivity : Activity() {
 			window.isStatusBarContrastEnforced = false
 			window.isNavigationBarContrastEnforced = false
 		}
-		window.attributes = window.attributes.apply {
-			layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+			window.attributes = window.attributes.apply {
+				layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+			}
+		}
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			// Back does nothing while the cover is up.
+			onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) {}
 		}
 		val view = CircularRevealCoverView(this, shot, originX, originY)
 		coverView = view
@@ -111,7 +119,8 @@ class ThemeSwitchCoverActivity : Activity() {
 		super.onDestroy()
 	}
 
-	@Deprecated("Deprecated in Java")
+	@Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
+	@SuppressLint("GestureBackNavigation")
 	override fun onBackPressed() = Unit
 
 	private fun reveal() {

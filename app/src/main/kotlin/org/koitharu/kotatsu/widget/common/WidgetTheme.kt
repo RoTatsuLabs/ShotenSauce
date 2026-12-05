@@ -179,8 +179,16 @@ object WidgetTheme {
 	}
 
 	fun apply(context: Context, views: RemoteViews) {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
 		val colors = colors(context) ?: return
 		apply(views, colors)
+	}
+
+	/** Dynamic colours need Android 12; [colors] is null, and nothing is applied, before that. */
+	fun applyIfPresent(views: RemoteViews, colors: WidgetColors?) {
+		if (colors != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			apply(views, colors)
+		}
 	}
 
 	private fun isNight(context: Context, themeMode: Int): Boolean = when (themeMode) {

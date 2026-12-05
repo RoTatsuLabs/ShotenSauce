@@ -141,14 +141,19 @@ class DownloadsSettingsFragment :
 		savedInstanceState: Bundle?,
 	): View = ComposeView(requireContext()).apply {
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+		val storageSummaryFlow = storageSummary.asStateFlow()
+		val directoryCountFlow = directoryCount.asStateFlow()
+		val pagesDirSummaryFlow = pagesDirSummary.asStateFlow()
+		val dozeAvailableFlow = dozeAvailable.asStateFlow()
+		val categoriesFlow = categories.asStateFlow()
 		setContent {
 			DropSauceTheme {
 				DownloadsScreen(
-					storageSummary = storageSummary.asStateFlow(),
-					directoryCount = directoryCount.asStateFlow(),
-					pagesDirSummary = pagesDirSummary.asStateFlow(),
-					dozeAvailable = dozeAvailable.asStateFlow(),
-					categories = categories.asStateFlow(),
+					storageSummary = storageSummaryFlow,
+					directoryCount = directoryCountFlow,
+					pagesDirSummary = pagesDirSummaryFlow,
+					dozeAvailable = dozeAvailableFlow,
+					categories = categoriesFlow,
 					onDownloadCategoriesChange = ::setNewChaptersDownloadCategories,
 					onOpenSpeed = {
 						(activity as? SettingsActivity)?.openFragment(
