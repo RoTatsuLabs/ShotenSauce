@@ -33,6 +33,7 @@ import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import org.koitharu.kotatsu.core.model.parcelable.ParcelableManga
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
 import org.koitharu.kotatsu.core.util.ext.getDrawableOrThrow
 import org.koitharu.kotatsu.core.util.ext.getParcelableExtraCompat
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
@@ -171,7 +172,9 @@ class ReaderTtsService : LifecycleService() {
 				)
 				.build(),
 		)
-		NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification(isPlaying))
+		if (checkNotificationPermission(CHANNEL_ID)) {
+			NotificationManagerCompat.from(this).notify(NOTIFICATION_ID, buildNotification(isPlaying))
+		}
 	}
 
 	private fun startForeground() {

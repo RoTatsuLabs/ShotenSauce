@@ -111,6 +111,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -220,7 +221,7 @@ fun ExploreScreen(
 	actions: ExploreActions,
 	onContentHeightChanged: (Int) -> Unit = {},
 ) {
-	val config = LocalConfiguration.current
+	val windowInfo = LocalWindowInfo.current
 	val density = LocalDensity.current
 	val barScrollConnection = rememberCoordinatorBarScrollConnection(host)
 	val listSpacingNormal = dimensionResource(R.dimen.list_spacing_normal)
@@ -234,7 +235,7 @@ fun ExploreScreen(
 	val containerWidthDp = if (containerWidthPx > 0) {
 		with(density) { containerWidthPx.toDp() }
 	} else {
-		(config.screenWidthDp.dp - startPad - endPad).coerceAtLeast(280.dp)
+		(with(density) { windowInfo.containerSize.width.toDp() } - startPad - endPad).coerceAtLeast(280.dp)
 	}
 	val isWide = containerWidthDp >= 600.dp
 

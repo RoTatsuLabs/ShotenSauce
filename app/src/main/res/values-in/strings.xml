@@ -1544,7 +1544,7 @@
     <string name="import_mode_fill">Isi jika kosong</string>
     <string name="override_details">Detail</string>
     <string name="override_genres_hint">Pisahkan dengan koma</string>
-    <string name="override_rating_label">Rating (0-10)</string>
+    <string name="override_rating_label">Rating (0–10)</string>
     <string name="override_default">Bawaan</string>
     <string name="import_from_tracker_hint">Nilainya diisikan ke editor, jadi kamu bisa memeriksanya sebelum menyimpan.</string>
     <string name="import_from_tracker_empty">Manga ini belum terhubung ke tracker mana pun</string>

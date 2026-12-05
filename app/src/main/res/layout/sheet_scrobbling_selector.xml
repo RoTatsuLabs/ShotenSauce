@@ -51,7 +51,8 @@
 				android:orientation="horizontal"
 				android:paddingStart="8dp"
 				android:paddingEnd="8dp"
-				android:visibility="gone">
+				android:visibility="gone"
+				tools:ignore="NestedWeights">
 
 				<ImageView
 					android:id="@+id/imageView_tracker"

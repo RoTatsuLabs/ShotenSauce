@@ -56,7 +56,7 @@ class StreakWidget : AppWidgetProvider() {
 				R.id.widget_streak_root,
 				WidgetIntents.openActivity(appContext, Intent(appContext, StatsActivity::class.java), 0),
 			)
-			colors?.let { c -> WidgetTheme.apply(views, c) }
+			WidgetTheme.applyIfPresent(views, colors)
 			appWidgetManager.updateAppWidget(appWidgetIds, views)
 		}
 	}

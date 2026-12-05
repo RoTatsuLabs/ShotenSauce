@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.core.ui.list.decor
 
-import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Rect
 import android.graphics.RectF
@@ -14,6 +13,7 @@ import androidx.interpolator.view.animation.LinearOutSlowInInterpolator
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.RecyclerView.NO_ID
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.list.animatorDurationScale
 
 private const val FADE_DURATION = 150L
 private const val NO_FADE = Long.MIN_VALUE / 2
@@ -80,7 +80,7 @@ abstract class AbstractSelectionItemDecoration : RecyclerView.ItemDecoration() {
 		fades[id] = if (elapsed < duration) now - (duration - elapsed) else now
 	}
 
-	private fun fadeDuration() = (FADE_DURATION * ValueAnimator.getDurationScale()).toLong()
+	private fun fadeDuration() = (FADE_DURATION * animatorDurationScale()).toLong()
 
 	private fun overlayAlpha(id: Long, now: Long, duration: Long): Float {
 		val isSelected = id in selection

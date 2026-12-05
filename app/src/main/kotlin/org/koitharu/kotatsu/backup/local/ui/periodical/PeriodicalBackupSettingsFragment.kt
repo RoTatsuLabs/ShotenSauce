@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.backup.local.ui.periodical
 
+import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -89,6 +90,8 @@ class PeriodicalBackupSettingsFragment :
 		}
 	}
 
+	// The link is meant for whatever browser or app the user has, so the intent is implicit on purpose.
+	@SuppressLint("UnsafeImplicitIntentLaunch")
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
 		notificationPermission.requestOnce(requireContext())

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -273,13 +274,13 @@ private fun SecretScreen(
 	onImport: () -> Unit,
 ) {
 	val context = LocalContext.current.applicationContext
-	var leaveDelay by remember { mutableStateOf(SecretSpace.leaveDelayMs) }
+	var leaveDelay by remember { mutableLongStateOf(SecretSpace.leaveDelayMs) }
 	val usedBytes by produceState<Long?>(null) {
 		value = withContext(Dispatchers.IO) { SecretSpace.usedBytes(context) }
 	}
 	var duress by remember { mutableStateOf(SecretSpace.hasDuressPin) }
-	var logCount by remember { mutableStateOf(SecretSpace.intrusionLog.size) }
-	var wipeAfter by remember { mutableStateOf(SecretSpace.wipeAfterFails) }
+	var logCount by remember { mutableIntStateOf(SecretSpace.intrusionLog.size) }
+	var wipeAfter by remember { mutableIntStateOf(SecretSpace.wipeAfterFails) }
 	var biometric by remember { mutableStateOf(SecretSpace.isBiometricEnabled) }
 	var holdEntry by remember { mutableStateOf(SecretSpace.isHoldEntry) }
 	var showImportDialog by remember { mutableStateOf(false) }

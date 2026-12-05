@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.core.ui.list
 
 import android.animation.ValueAnimator
+import android.os.Build
 import android.view.View
 import android.view.ViewGroup
 import androidx.dynamicanimation.animation.DynamicAnimation
@@ -15,6 +16,18 @@ import kotlin.math.max
 private const val RELEASE_FRACTION = 0.7f
 private const val MIN_SCALE = 0.9f
 private const val MAX_SCALE = 0.985f
+
+/**
+ * The system animator duration scale. Before Android 13 only on/off is known: the scale is 1 while
+ * animations run and 0 when they are turned off.
+ */
+fun animatorDurationScale(): Float = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+	ValueAnimator.getDurationScale()
+} else if (ValueAnimator.areAnimatorsEnabled()) {
+	1f
+} else {
+	0f
+}
 
 /**
  * Spring-driven dip-and-pop selection feedback, M3 Expressive style.
@@ -46,7 +59,7 @@ fun View.playSelectionPressAnimation(press: SelectionPress) {
 	cancelRipple()
 	val item = itemViewOrSelf()
 	item.cancelRipple()
-	if (ValueAnimator.getDurationScale() == 0f) {
+	if (animatorDurationScale() == 0f) {
 		return
 	}
 	val spring = item.getTag(R.id.selection_spring) as? SelectionSpring

@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.browser
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.os.Looper
+import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -14,6 +15,8 @@ import kotlinx.coroutines.runBlocking
 import org.koitharu.kotatsu.core.network.webview.adblock.AdBlock
 import java.io.ByteArrayInputStream
 
+// onRenderProcessGone is overridden below; lint does not see it on this open class.
+@SuppressLint("MissingOnRenderProcessGone")
 open class BrowserClient(
 	private val callback: BaseBrowserActivity,
 	private val adBlock: AdBlock?,
@@ -22,6 +25,12 @@ open class BrowserClient(
 	/**
 	 * https://stackoverflow.com/questions/57414530/illegalstateexception-reasonphrase-cant-be-empty-with-android-webview
 	 */
+
+	/** Without this the app is killed together with the WebView's renderer. */
+	override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+		callback.onLoadingStateChanged(isLoading = false)
+		return true
+	}
 
 	override fun onPageFinished(webView: WebView, url: String) {
 		super.onPageFinished(webView, url)

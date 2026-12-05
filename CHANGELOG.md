@@ -32,6 +32,7 @@ TL;DR: A secret space that backs itself up, a Privacy & Security category, redes
 - Reader and pages list getting stuck reloading on short chapters between long ones
 - Bulk tracking sometimes picking an unrelated title over exact matches
 - Tapping a distant category tab in favourites skipping the swipe animation
+- The app closing when a web view runs out of memory while solving a Cloudflare check or loading a page
 - Filter chips in the chapters list using the wrong colors
 - Top bar icons in settings taking a moment to update when switching screens
 

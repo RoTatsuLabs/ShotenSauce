@@ -195,7 +195,18 @@ android {
 			'CustomViewStyleable',
 			'ClickableViewAccessibility',
 			'SetTextI18n',
-			'NotifyDataSetChanged'
+			'NotifyDataSetChanged',
+			// Version bumps are made on purpose, not on a lint prompt.
+			'AndroidGradlePluginVersion',
+			// Resources are read through the context the screen already holds, not re-queried per recomposition.
+			'LocalContextGetResourceValueCall',
+			// The "always" action items are deliberate: those buttons must stay on the bar.
+			'AlwaysShowAction',
+			// Big splash and banner vectors are drawn once, so the size advice does not apply.
+			'VectorRaster',
+			// Material's text appearance and collapsing toolbar internals are read on purpose.
+			'RestrictedApi',
+			'UsableSpace'
 	}
 	// F-Droid rejects APKs carrying this block (dependency list encrypted for Google Play).
 	dependenciesInfo {

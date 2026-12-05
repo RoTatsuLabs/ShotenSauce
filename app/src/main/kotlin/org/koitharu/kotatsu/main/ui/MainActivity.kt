@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.main.ui
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
@@ -262,7 +263,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	) {
 		adjustFabVisibility(topFragment = fragment)
 		adjustAppbar(topFragment = fragment, transition = transition)
-		barBlur?.invalidate()
+		invalidateBarBlur()
 		if (fromUser) {
 			actionModeDelegate.finishActionMode()
 			viewBinding.appbar.setExpanded(true)
@@ -614,7 +615,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			(barsInsets.top * StatusBarScrim.HEIGHT_FACTOR).roundToInt()
 		}
 		viewBinding.statusBarScrim.updateLayoutParams { height = statusBarZone }
-		barBlur?.statusBarZone = statusBarZone.toFloat()
+		setBarBlurStatusBarZone(statusBarZone)
 		updateContainerBottomMargin()
 		// The rail sits at the start edge, so nothing next to it needs the start insets (system bars or cutout).
 		return insets.consume(v, typeMask, start = hasRail)
@@ -864,6 +865,18 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		}
 	}
 
+	// barBlur is only ever created on Android 13+, so a non-null value means the API is there.
+	@SuppressLint("NewApi")
+	private fun invalidateBarBlur() {
+		barBlur?.invalidate()
+	}
+
+	@SuppressLint("NewApi")
+	private fun setBarBlurStatusBarZone(zone: Int) {
+		barBlur?.statusBarZone = zone.toFloat()
+	}
+
+	@SuppressLint("NewApi")
 	private fun onBarBlurChanged() {
 		val blur = barBlur
 		blur?.isEnabled = settings.isBarBlurEnabled
