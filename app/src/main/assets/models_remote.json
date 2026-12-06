@@ -1,0 +1,160 @@
+{
+  "version": 1,
+  "base": "https://huggingface.co/finnuen/lemon-mtl-models/resolve/main/",
+  "total": 992902896,
+  "models": [
+    {
+      "file": "animetext_yolo12x.onnx",
+      "label": "AnimeText",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 236662175,
+      "sha256": "5dd2bb9f3bd1562d4a2207e38ccbfa4c81b8161552b3120cd0f7936399fe1fdd"
+    },
+    {
+      "file": "animetext_yolo12l.onnx",
+      "label": "AnimeText",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 105843236,
+      "sha256": "a5bf575476d244bd5e7f31fe3a4bfa94f7188c89befda104f0c878b98b31cc24"
+    },
+    {
+      "file": "animetext_yolo12m.onnx",
+      "label": "AnimeText",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 80709725,
+      "sha256": "c1ab3098b067ffa0368d9a52520e5e5b20faacd25a780aa9405e743f788b29db"
+    },
+    {
+      "file": "animetext_yolo12s.onnx",
+      "label": "AnimeText",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 37199730,
+      "sha256": "836da98a0fb1bc5f9b3ce38812cebe59e9bf11bfbeb22aefdc01ea10060a36b1"
+    },
+    {
+      "file": "animetext_yolo12n.onnx",
+      "label": "AnimeText",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 10502045,
+      "sha256": "1964b71a8ff4f12920ac4fba9abde57ed7b0ef5c41bd50a78df85b7dc19c2e14"
+    },
+    {
+      "file": "comic_text_bubble_detector_int8.onnx",
+      "label": "Bubble detection",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 11120765,
+      "sha256": "5fe9e4f576e49d4e7e8b0e029d6d3cdc252abd4694113e1cae120e62c931ea79"
+    },
+    {
+      "file": "speech_bubble_yolo11n.onnx",
+      "label": "Bubble detection",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 12509314,
+      "sha256": "760146a01c3e9f547bc271751bedacd30ae973bfa043dd7761069be7ae0b1336"
+    },
+    {
+      "file": "hayai_prefill_int4.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 112231104,
+      "sha256": "bd20e4da252c473cff866669c336bbb65918db5abea467c03fb5ebfb32eaa91d"
+    },
+    {
+      "file": "hayai_decode_int8.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 87780429,
+      "sha256": "912ac589f2e537295be6a57b84dce64950a2f67b2c92125b665aea9bf543a930"
+    },
+    {
+      "file": "lama_512_int8.onnx",
+      "label": "Inpainting",
+      "stages": [
+        "inpainting"
+      ],
+      "bytes": 62074990,
+      "sha256": "cab19978adc306622fe37ef60d4a52103b99c98141d499c2a2366a7ed1255dbe"
+    },
+    {
+      "file": "hayai_inpaint_nano_512.onnx",
+      "label": "Inpainting",
+      "stages": [
+        "inpainting"
+      ],
+      "bytes": 9198267,
+      "sha256": "77780a305b84485df69eac2405fff715efd3ba36bef94ccec552dcda44197f4e"
+    },
+    {
+      "file": "comic_text_mask_384.onnx",
+      "label": "Masking",
+      "stages": [
+        "detection"
+      ],
+      "bytes": 57312337,
+      "sha256": "469b99ecd238ed576137c29b2830f73a28663b6bde65d7845fa4baaee65f9cc2"
+    },
+    {
+      "file": "paddle_v6_small_det.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 9880512,
+      "sha256": "d73e0058b7a8086bbd57f3d10b8bcd4ff95363f67e06e2762b5e814fe9c9410e"
+    },
+    {
+      "file": "paddle_v6_small_rec.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 21159378,
+      "sha256": "5435fd747c9e0efe15a96d0b378d5bd157e9492ed8fd80edf08f30d02fa24634"
+    },
+    {
+      "file": "paddle_v6_medium_det.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 62032837,
+      "sha256": "eb13b44b25bb36f89528b68720af8a61d9cf381176107f465db1757b65d086e1"
+    },
+    {
+      "file": "paddle_v6_medium_rec.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 76554979,
+      "sha256": "9c09abf0957f7968c7586464b7397b84ad2387a0497a351af40e9acc71b673ba"
+    },
+    {
+      "file": "paddle_v6_dict_18708.json",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 131073,
+      "sha256": "46f800890c516f8a4e9e9d690f1ef9dc8d36782333463363d80307d572acb8be"
+    }
+  ]
+}

@@ -346,6 +346,65 @@ class ReaderViewModel @Inject constructor(
         return chaptersLoader.getPages(chapterId)
     }
 
+    /**
+     * Copies the open chapter's pages into [dir] for the translation editor and
+     * returns a project name with the files, in reading order; null when no chapter is open.
+     */
+    /**
+     * The pages to translate, in reading order starting at the page on screen:
+     * the chapter's name and each page's id with a local copy of its image.
+     */
+    suspend fun pagesForTranslation(
+        context: android.content.Context,
+        dir: java.io.File,
+        onlyCurrentPage: Boolean = false,
+        onlyMissing: Boolean = false,
+    ): Pair<String, List<org.koitharu.kotatsu.mtl.auto.TranslationJobs.Item>>? {
+        val state = readingState.value ?: return null
+        val chapterId = state.chapterId
+        val all = chaptersLoader.getPages(chapterId).takeIf { it.isNotEmpty() } ?: return null
+        val start = state.page.coerceIn(0, all.lastIndex)
+        val ordered = if (onlyCurrentPage) listOf(all[start]) else all.drop(start) + all.take(start)
+        val pages = if (onlyMissing) ordered.filterNot { org.koitharu.kotatsu.mtl.auto.TranslatedPages.has(context, it.id) } else ordered
+        if (pages.isEmpty()) return null
+        val chapterTitle = mangaDetails.value?.allChapters?.firstOrNull { it.id == chapterId }?.title.orEmpty()
+        val name = listOf(getMangaOrNull()?.title.orEmpty(), chapterTitle).filter { it.isNotBlank() }
+            .joinToString(" - ").ifBlank { "Chapter" }
+            .let { if (onlyCurrentPage) "$it - p${start + 1}" else it }
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val items = ArrayList<org.koitharu.kotatsu.mtl.auto.TranslationJobs.Item>(pages.size)
+        pages.forEachIndexed { index, page ->
+            // A translated page is translated again from its original, never from the translation
+            val kept = org.koitharu.kotatsu.mtl.auto.TranslatedPages.sourceFile(context, page.id)
+            val translated = org.koitharu.kotatsu.mtl.auto.TranslatedPages.target(context, page.id)
+            val source = when {
+                kept.isFile -> Uri.fromFile(kept)
+                translated.isFile -> {
+                    translated.delete()
+                    pageLoader.loadPage(page, force = true)
+                }
+                else -> pageLoader.loadPage(page, force = false)
+            }
+            val target = java.io.File(dir, "%04d.jpg".format(index + 1))
+            val copied = context.contentResolver.openInputStream(source)?.use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+                true
+            } ?: false
+            if (copied) items += org.koitharu.kotatsu.mtl.auto.TranslationJobs.Item(page.id, Uri.fromFile(target))
+        }
+        return if (items.isEmpty()) null else name to items
+    }
+
+    /** The id of the page on screen, or null before the chapter is loaded. */
+    suspend fun currentPageId(): Long? {
+        val state = readingState.value ?: return null
+        return chaptersLoader.getPages(state.chapterId).getOrNull(state.page)?.id
+    }
+
+    /** What the glossary and cached translations are filed under for this manga. */
+    fun mangaKey(): String = getMangaOrNull()?.id?.toString().orEmpty()
+
     fun saveCurrentPage(
         pageSaveHelper: PageSaveHelper
     ) {

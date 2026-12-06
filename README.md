@@ -79,6 +79,7 @@ It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSa
 - Local and scheduled backups, Telegram backups with selectable contents, and Kotatsu and Mihon backup restore. Every backup and restore runs with a progress notification and a cancel button.
 - Material 3 Expressive details page with colours taken from the cover, custom fonts (`.ttf` or `.otf`), and home screen widgets.
 - Secret space (hidden library, history, bookmarks and downloads behind a PIN or fingerprint) and app lock.
+- Manga translation on the phone: a reader bar button translates the chapter or the current page in the background, with a progress line on the reader bar, and each page is swapped in as soon as it is ready. Text is found and read on the device, translated by the provider you choose (Gemini, OpenAI, DeepL, your own endpoint, or Google ML Kit on the phone with no key) and painted back over cleaned pages. Translated pages are kept on the phone with a size limit; each manga has a glossary, the original can be shown again, and lines can be corrected by hand. Models download on first use.
 - Blurred 18+ titles and genres you pick, everywhere. Hold a cover to peek.
 - In-app updates, with APKs also published on GitHub Releases.
 
@@ -175,6 +176,8 @@ These projects also inspired features. They were written for this app, and their
 
 - [Hyoukan](https://github.com/PineappleTwilight/hyoukan): smart categories bound to tracker status, bookmark colours with a colour filter, Find duplicates, and the database integrity check with rolling snapshots
 - [AniZen](https://github.com/salmanbappi/AniZen): a sturdier downloader, with no retries on dead links, retry jitter and a free-space check
+
+The manga translation engine is a port of [Lemon MTL](https://github.com/finnuen/LemonMTL) by finnuen (Apache-2.0), itself a fork of [Koharu](https://github.com/mayocream/koharu). Its code is included here with its notices; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), which also lists the models and their licences.
 
 ## License
 

@@ -277,6 +277,13 @@ dependencies {
     implementation libs.androidx.compose.material3
     implementation libs.androidx.compose.activity
     implementation libs.androidx.graphics.shapes
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation libs.lifecycle.viewmodel.compose
+    implementation libs.lifecycle.runtime.compose
+    // On-device manga translation (detection, OCR, inpainting)
+    implementation libs.onnxruntime.android
+    implementation libs.mlkit.translate
+    implementation libs.mlkit.langid
 
 	implementation libs.androidx.room.runtime
 	implementation libs.androidx.room.ktx

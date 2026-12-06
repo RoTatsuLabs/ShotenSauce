@@ -141,6 +141,8 @@ class ReaderControlDelegate(
 
 		fun onSavePageClick()
 
+		fun onTranslateClick(anchor: android.view.View)
+
 		fun onScrollTimerClick(isLongClick: Boolean)
 
 		fun toggleScreenOrientation()

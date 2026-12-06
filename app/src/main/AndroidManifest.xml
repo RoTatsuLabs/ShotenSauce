@@ -728,6 +728,11 @@
 				<action android:name="${applicationId}.action.VIEW_MANGA" />
 			</intent-filter>
 		</activity>
+		<service
+			android:name="org.koitharu.kotatsu.mtl.service.ProcessingService"
+			android:exported="false"
+			android:foregroundServiceType="dataSync"
+			android:stopWithTask="false" />
 		<activity
 			android:name="org.koitharu.kotatsu.reader.ui.ReaderActivity"
 			android:exported="true">

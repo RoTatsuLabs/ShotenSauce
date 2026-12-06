@@ -370,6 +370,8 @@ class PageLoader @Inject constructor(
 		pace: Boolean,
 		skipCache: Boolean,
 	): Uri {
+		// A page translated from the reader's menu replaces the original everywhere
+		org.koitharu.kotatsu.mtl.auto.TranslatedPages.uriOf(context, page.id)?.let { return it }
 		val pageUrl = getPageUrl(page)
 		check(pageUrl.isNotBlank()) { "Cannot obtain full image url for $page" }
 		val uri = pageUrl.toUri()

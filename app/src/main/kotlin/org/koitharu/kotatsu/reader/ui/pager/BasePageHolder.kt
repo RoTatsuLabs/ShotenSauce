@@ -146,6 +146,12 @@ abstract class BasePageHolder<B : ViewBinding>(
 		context.registerComponentCallbacks(this)
 		viewModel.state.observe(this, ::onStateChanged)
 		viewModel.settingsProducer.observe(this, ::onConfigChanged)
+		lifecycleScope.launch {
+			org.koitharu.kotatsu.mtl.auto.TranslatedPages.updates.collect { pageId ->
+				val data = boundData ?: return@collect
+				if (data.id == pageId) viewModel.retry(data.toMangaPage(), isFromUser = false)
+			}
+		}
 	}
 
 	override fun onResume() {

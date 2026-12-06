@@ -207,3 +207,9 @@
 
 # The crash report reads these fields by reflection.
 -keepclassmembers class org.koitharu.kotatsu.core.CrashBuildInfo { public static final <fields>; }
+
+# ONNX Runtime looks up its Java classes and constructors by name from native code (JNI);
+# renaming or stripping them breaks model loading with "no non-static method ... <init>".
+-keep class ai.onnxruntime.** { *; }
+-keepclassmembers class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
