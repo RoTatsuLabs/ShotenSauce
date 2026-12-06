@@ -74,6 +74,13 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 				ReaderScreen(
 					onTapActions = router::openReaderTapGridSettings,
 					onOpenCategories = router::openFavoriteCategories,
+					onTranslate = {
+						(activity as? SettingsActivity)?.openFragment(
+							TranslateSettingsFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
 					onReaderBar = {
 						(activity as? SettingsActivity)?.openFragment(
 							ReaderBarSettingsFragment::class.java,
@@ -92,6 +99,7 @@ class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_setti
 private fun ReaderScreen(
 	onTapActions: () -> Unit,
 	onReaderBar: () -> Unit,
+	onTranslate: () -> Unit,
 	onOpenCategories: () -> Unit,
 ) {
 	val ctx = LocalContext.current
@@ -380,6 +388,16 @@ private fun ReaderScreen(
 						
 						shape = pos.shape,
 						onClick = onTapActions,
+					)
+				}
+				item { pos ->
+					NavigationSettingsItem(
+						title = stringResource(R.string.translate_section),
+						subtitle = stringResource(R.string.translate_settings_summary),
+						icon = R.drawable.ic_sparkles,
+						shape = pos.shape,
+						onClick = onTranslate,
+						badge = stringResource(R.string.translate_experimental),
 					)
 				}
 				item { pos ->

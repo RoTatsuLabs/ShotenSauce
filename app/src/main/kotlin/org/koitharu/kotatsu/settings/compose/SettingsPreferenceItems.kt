@@ -252,6 +252,7 @@ fun NavigationSettingsItem(
 	shape: Shape = MaterialTheme.shapes.medium,
 	enabled: Boolean = true,
 	below: @Composable (() -> Unit)? = null,
+	badge: String? = null,
 ) {
 	SettingsItem(
 		title = title,
@@ -262,12 +263,39 @@ fun NavigationSettingsItem(
 		shape = shape,
 		enabled = enabled,
 		onClick = onClick,
-		trailing = { NavigationChevron(enabled) },
+		trailing = {
+			Row(verticalAlignment = Alignment.CenterVertically) {
+				if (badge != null) {
+					FeatureBadge(badge)
+					Spacer(Modifier.width(8.dp))
+				}
+				NavigationChevron(enabled)
+			}
+		},
 		below = below,
 	)
 }
 
 private const val MAX_VALUE_PILLS = 8
+
+/** A small coloured pill that marks a feature as new or unfinished, such as "Experimental". */
+@Composable
+fun FeatureBadge(text: String, modifier: Modifier = Modifier) {
+	val cs = MaterialTheme.colorScheme
+	Surface(
+		modifier = modifier,
+		shape = CircleShape,
+		color = cs.tertiaryContainer,
+		contentColor = cs.onTertiaryContainer,
+	) {
+		Text(
+			text = text,
+			modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+			style = MaterialTheme.typography.labelSmall,
+			maxLines = 1,
+		)
+	}
+}
 
 /** The chevron on a tonal disc at the end of a row that opens another screen. */
 @Composable

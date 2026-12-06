@@ -2,9 +2,10 @@
 
 ## Unreleased
 
-TL;DR: A secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
+TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
 
 ### New
+- Translate manga on the phone: a Translate button in the reader bar (turn it on in Reader bar settings) translates the page or the chapter in the background with a progress line on the reader bar, and each page is swapped in as soon as it is ready. Text is found and read on the device (the manga's language is detected for you) and translated by Gemini, OpenAI, DeepL, your own endpoint, or on the phone with Google ML Kit, which needs no key; names stay consistent through a glossary per manga and the previous page's lines. Translated pages are kept on the phone with a size limit, can be switched back to the original, corrected line by line, or started automatically when a chapter opens; sound effects can stay as drawn, and tall webtoon pages are cut and stitched back. Models download on first use, and text detection can use the AnimeText models
 - A Privacy & Security settings category can hide the app in the recent apps list, show the app name instead of titles and covers in notifications, and clear history that has not been read for a chosen number of days
 - The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
 - Novels can bookmark a place inside a chapter from the reader's top bar; it is listed with the highlights and opens right there

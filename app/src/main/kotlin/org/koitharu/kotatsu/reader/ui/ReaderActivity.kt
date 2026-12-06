@@ -191,6 +191,7 @@ class ReaderActivity :
         readerManager = ReaderManager(supportFragmentManager, viewBinding.container, settings)
         setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
         applyTranslucentReaderBars()
+        translation.observe()
         touchHelper = TapGridDispatcher(viewBinding.root, this)
         scrollTimer = scrollTimerFactory.create(resources, this, this)
         pageSaveHelper = pageSaveHelperFactory.create(this)
@@ -982,6 +983,10 @@ class ReaderActivity :
         viewModel.toggleBookmark()
     }
 
+    override fun onTranslateClick(anchor: View) {
+        translation.showMenu(anchor)
+    }
+
     override fun onSavePageClick() {
         viewModel.saveCurrentPage(pageSaveHelper)
     }
@@ -1048,6 +1053,15 @@ class ReaderActivity :
 	private fun currentPdfFile(): File? {
 		val uri = viewModel.getCurrentPage()?.url?.toUri()?.takeIf { it.isPdfUri() } ?: return null
 		return PdfPages.parseUri(uri).first
+	}
+
+	private val translation by lazy {
+		ReaderTranslation(
+			activity = this,
+			viewModel = viewModel,
+			bar = { viewBinding.actionsView },
+			isNovel = { readerManager.isEpub },
+		)
 	}
 
 	private fun showUpscalePreview() {

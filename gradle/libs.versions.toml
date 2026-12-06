@@ -25,6 +25,9 @@ junrar = "8.1.2"
 kotlinPlugin = "2.4.21"
 ksp = "2.3.12"
 lifecycle = "2.11.0"
+onnxruntime = "1.32.0"
+mlkit-translate = "17.0.3"
+mlkit-langid = "17.0.6"
 markwon = "4.6.2"
 material = "1.14.0"
 moshi = "1.15.2"
@@ -112,6 +115,11 @@ xmlutil-core = { module = "io.github.pdvrieze.xmlutil:core-android", version.ref
 xmlutil-serialization = { module = "io.github.pdvrieze.xmlutil:serialization", version.ref = "xmlutil" }
 lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 lifecycle-service = { module = "androidx.lifecycle:lifecycle-service", version.ref = "lifecycle" }
+lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
+mlkit-translate = { module = "com.google.mlkit:translate", version.ref = "mlkit-translate" }
+mlkit-langid = { module = "com.google.mlkit:language-id", version.ref = "mlkit-langid" }
 lifecycle-viewmodel = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 markwon = { module = "io.noties.markwon:core", version.ref = "markwon" }
 material = { module = "com.google.android.material:material", version.ref = "material" }

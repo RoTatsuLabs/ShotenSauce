@@ -1,12 +1,16 @@
 package org.koitharu.kotatsu.reader.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.database.ContentObserver
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.provider.Settings
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -14,6 +18,7 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.annotation.AttrRes
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.google.android.material.slider.LabelFormatter
@@ -67,6 +72,14 @@ class ReaderActionsView @JvmOverloads constructor(
 	private var isSliderTracking = false
 	private var lastSliderStep = Float.NaN
 	private var scrubPreview: PageScrubPreview? = null
+	private var progressAnimator: ValueAnimator? = null
+	private var shownProgress = -1f
+	private val progressFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		color = context.getThemeColor(appcompatR.attr.colorPrimary)
+	}
+	private val progressTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		color = ColorUtils.setAlphaComponent(context.getThemeColor(appcompatR.attr.colorPrimary), 56)
+	}
 
 	var isSliderEnabled: Boolean
 		get() = binding.slider.isEnabled
@@ -152,6 +165,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.buttonNext.initAction()
 		binding.buttonPrev.initAction()
 		binding.buttonSave.initAction()
+		binding.buttonTranslate.initAction()
 		binding.buttonOptions.initAction()
 		binding.buttonScreenRotation.initAction()
 		binding.buttonPagesThumbs.initAction()
@@ -181,7 +195,53 @@ class ReaderActionsView @JvmOverloads constructor(
 		}
 	}
 
+	/**
+	 * Shows the translation's progress as a thin line along the top edge of the bar and as a
+	 * percent on the Translate button; null puts the icon back. The line is part of the bar, so it
+	 * hides and shows with it.
+	 */
+	fun setTranslateProgress(fraction: Float?) {
+		val button = binding.buttonTranslate
+		if (fraction == null) {
+			progressAnimator?.cancel()
+			shownProgress = -1f
+			button.text = null
+			button.setIconResource(R.drawable.ic_sparkles)
+		} else {
+			val target = fraction.coerceIn(0f, 1f)
+			button.icon = null
+			button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+			button.setPadding(0, 0, 0, 0)
+			button.text = "${(target * 100).toInt()}%"
+			val from = shownProgress.coerceAtLeast(0f)
+			progressAnimator?.cancel()
+			progressAnimator = ValueAnimator.ofFloat(from, target).apply {
+				duration = 250L
+				addUpdateListener {
+					shownProgress = it.animatedValue as Float
+					invalidate()
+				}
+				start()
+			}
+		}
+		invalidate()
+	}
+
+	override fun dispatchDraw(canvas: Canvas) {
+		super.dispatchDraw(canvas)
+		if (shownProgress < 0f) return
+		val thickness = 3f * resources.displayMetrics.density
+		val left = paddingLeft.toFloat()
+		val right = (width - paddingRight).toFloat()
+		val radius = thickness / 2f
+		val top = 0f
+		canvas.drawRoundRect(left, top, right, top + thickness, radius, radius, progressTrack)
+		val end = left + (right - left) * shownProgress
+		if (end > left) canvas.drawRoundRect(left, top, end, top + thickness, radius, radius, progressFill)
+	}
+
 	override fun onDetachedFromWindow() {
+		progressAnimator?.cancel()
 		settings.unsubscribe(this)
 		context.contentResolver.unregisterContentObserver(rotationObserver)
 		scrubPreview?.dismiss()
@@ -194,6 +254,7 @@ class ReaderActionsView @JvmOverloads constructor(
 			R.id.button_prev -> listener?.switchChapterBy(if (isChapterButtonsSwapped) 1 else -1)
 			R.id.button_next -> listener?.switchChapterBy(if (isChapterButtonsSwapped) -1 else 1)
 			R.id.button_save -> listener?.onSavePageClick()
+			R.id.button_translate -> listener?.onTranslateClick(v)
 			// The dock button is a toggle: tap starts/stops autoscroll, long-press opens the panel.
 			R.id.button_timer -> listener?.onScrollTimerClick(isLongClick = true)
 			R.id.button_pages_thumbs -> AppRouter.from(this)?.showChapterPagesSheet()
@@ -314,6 +375,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.buttonPagesThumbs.isVisible = ReaderControl.PAGES_SHEET in controls
 		binding.buttonScreenRotation.isVisible = ReaderControl.SCREEN_ROTATION in controls
 		binding.buttonSave.isVisible = ReaderControl.SAVE_PAGE in controls
+		binding.buttonTranslate.isVisible = ReaderControl.TRANSLATE in controls
 		binding.buttonTimer.isVisible = ReaderControl.TIMER in controls
 		binding.buttonBookmark.isVisible = ReaderControl.BOOKMARK in controls
 		binding.buttonOptions.isVisible = isLandscape
@@ -335,6 +397,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		ReaderControl.PAGES_SHEET -> binding.buttonPagesThumbs.slot()
 		ReaderControl.SCREEN_ROTATION -> binding.buttonScreenRotation.slot()
 		ReaderControl.SAVE_PAGE -> binding.buttonSave.slot()
+		ReaderControl.TRANSLATE -> binding.buttonTranslate.slot()
 		ReaderControl.TIMER -> binding.buttonTimer.slot()
 		ReaderControl.BOOKMARK -> binding.buttonBookmark.slot()
 	}
