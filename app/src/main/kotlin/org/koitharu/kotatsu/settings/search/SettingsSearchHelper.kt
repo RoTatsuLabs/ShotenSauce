@@ -80,8 +80,7 @@ class SettingsSearchHelper @Inject constructor(
 		section(R.string.appearance, AppearanceSettingsFragment::class.java) { sectionCrumbs ->
 			group(sectionCrumbs, "Theme") { crumbs ->
 				addItem(AppSettings.KEY_COLOR_THEME, R.string.color_theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
-				addItem(AppSettings.KEY_THEME, R.string.theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.themes))
-				addItem(AppSettings.KEY_THEME_AMOLED, R.string.black_dark_theme, R.string.black_dark_theme_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_THEME, R.string.theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordRes = intArrayOf(R.string.black_dark_theme, R.string.black_dark_theme_summary), keywordArrayRes = intArrayOf(R.array.themes))
 				addItem(AppSettings.KEY_APP_ICON, R.string.app_icon, R.string.app_icon_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_APP_LOCALE, R.string.language, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_DETAILS_COVER_COLOR, R.string.details_cover_color, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
@@ -341,6 +340,7 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_SMART_ASK, R.string.smart_status_ask, R.string.smart_status_ask_summary, crumbs + ctx.getString(R.string.smart_reading_status), SmartStatusSettingsFragment::class.java)
 				addItem("bulk_track", R.string.bulk_track, R.string.bulk_track_summary, crumbs + ctx.getString(R.string.tracking_options), TrackingSettingsFragment::class.java)
 				addItem("tracker_import", R.string.tracker_import, R.string.tracker_import_summary, crumbs + ctx.getString(R.string.tracking_options), TrackerImportSettingsFragment::class.java)
+				addItem(AppSettings.KEY_TRACKER_TITLE_LANGUAGE, R.string.tracker_title_language, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java, keywordText = listOf("english", "romaji", "romanized", "native", "korean", "japanese"))
 				addItem("anilist", R.string.anilist, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("kitsu", R.string.kitsu, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("mal", R.string.mal, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)

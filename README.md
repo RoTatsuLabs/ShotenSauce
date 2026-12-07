@@ -56,7 +56,7 @@ It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSa
   <img src="assets/main_favorites-preview.webp" alt="ShotenSauce favorites screen" width="31%" />
   <img src="assets/feed-preview.webp" alt="ShotenSauce feed screen" width="31%" />
   <img src="assets/settings-preview.webp" alt="ShotenSauce settings screen" width="31%" />
-  <img src="assets/extension_page-preview.webp" alt="ShotenSauce source browsing screen" width="31%" />
+  <img src="assets/explore-preview.webp" alt="ShotenSauce explore screen" width="31%" />
   <img src="assets/manga_details_page-preview.webp" alt="ShotenSauce details screen" width="31%" />
   <img src="assets/chapters_list-preview.webp" alt="ShotenSauce chapter list" width="31%" />
   <img src="assets/paged_reading_ui-preview.webp" alt="ShotenSauce manga reading screen" width="31%" />

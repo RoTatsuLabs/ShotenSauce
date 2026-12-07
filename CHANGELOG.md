@@ -12,6 +12,8 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - A highlight in a novel can carry a note, written from the selection menu or by tapping the highlight, and shown in the bookmarks list
 - A novel can keep its own text size, line spacing and font, with an "Only for this novel" switch in the reader settings
 - The chapter count in a tracker's sheet can be typed in by hand, up or down, by tapping it
+- Pick the title language for tracker results, defaulting to English
+- Filter installed extensions by manga or novel
 - Hold a favourite category tab to check that tab for new chapters
 - Start over button in Link your library to cancel and reset a run
 
@@ -23,13 +25,19 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
 - Each author or studio name under a title can be tapped on its own to search for it
 - Redesigned search and search results, with live search progress and swipeable manga/novels
+- Better novel formatting, with fewer unwanted jumps and your saved positions and highlights preserved
+- Redesigned theme switcher with Black built in, plus faster, smoother switching
+- Lighter, smoother scrolling and cover loading in favourites and history
 - Feed has one category popup, a manga/novel filter and an on-device filter
-- Bottom bar blur fades out cleanly at the end of lists
 - Bolder, sharper header font on top bars, details, stats and hero screens
-- Faster, smoother theme switching in settings and initial setup
+- Better touch feedback across covers, menus and buttons
+- Bottom bar blur fades out cleanly at the end of lists
+- Static app icon set as the default for everyone
+- F-Droid build explains why Google Drive sync is GitHub-only
 
 ### Fixed
 - Send progress again no longer sends titles whose tracker is already up to date
+- SFW only mode still showing titles from Mixed extensions
 - Reader and pages list getting stuck reloading on short chapters between long ones
 - Bulk tracking sometimes picking an unrelated title over exact matches
 - Tapping a distant category tab in favourites skipping the swipe animation
