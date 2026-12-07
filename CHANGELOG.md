@@ -25,9 +25,13 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
 - Each author or studio name under a title can be tapped on its own to search for it
 - Redesigned search and search results, with live search progress and swipeable manga/novels
+- Faster app startup and lower background battery and CPU usage
+- Faster reader page loading
+- Faster library loading, downloads and backups
+- Faster extension updates and catalog browsing
 - Better novel formatting, with fewer unwanted jumps and your saved positions and highlights preserved
 - Redesigned theme switcher with Black built in, plus faster, smoother switching
-- Lighter, smoother scrolling and cover loading in favourites and history
+- Lighter, smoother scrolling across favourites, history, feed and explore
 - Feed has one category popup, a manga/novel filter and an on-device filter
 - Bolder, sharper header font on top bars, details, stats and hero screens
 - Better touch feedback across covers, menus and buttons

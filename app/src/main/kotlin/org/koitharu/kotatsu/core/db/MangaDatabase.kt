@@ -59,6 +59,7 @@ import org.koitharu.kotatsu.core.db.migrations.Migration39To40
 import org.koitharu.kotatsu.core.db.migrations.Migration40To41
 import org.koitharu.kotatsu.core.db.migrations.Migration41To42
 import org.koitharu.kotatsu.core.db.migrations.Migration42To43
+import org.koitharu.kotatsu.core.db.migrations.Migration43To44
 import org.koitharu.kotatsu.core.db.dao.MangaNotesDao
 import org.koitharu.kotatsu.core.db.entity.MangaNoteEntity
 import org.koitharu.kotatsu.core.db.migrations.Migration2To3
@@ -92,7 +93,7 @@ import org.koitharu.kotatsu.tracker.data.TrackEntity
 import org.koitharu.kotatsu.tracker.data.TrackLogEntity
 import org.koitharu.kotatsu.tracker.data.TracksDao
 
-const val DATABASE_VERSION = 43
+const val DATABASE_VERSION = 44
 
 @Database(
 	entities = [
@@ -184,6 +185,7 @@ fun getDatabaseMigrations(context: Context): Array<Migration> = arrayOf(
 	Migration40To41(),
 	Migration41To42(),
 	Migration42To43(),
+	Migration43To44(),
 )
 
 fun MangaDatabase(context: Context): MangaDatabase {

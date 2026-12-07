@@ -67,7 +67,8 @@ class BackupService : BaseBackupRestoreService() {
 				}
 			}
 			try {
-				ZipOutputStream(contentResolver.openOutputStream(destination)).use { output ->
+				val stream = contentResolver.openOutputStream(destination) ?: throw FileNotFoundException()
+				ZipOutputStream(stream.buffered(64 * 1024)).use { output ->
 					repository.createBackup(output, progress, sections)
 				}
 			} catch (e: Throwable) {
