@@ -1302,6 +1302,14 @@ private fun SourcesPage(
 	val sourceItems = remember(items) { items.filterIsInstance<MangaSourceItem>() }
 	val (pinned, unpinned) = remember(sourceItems) { sourceItems.partition { it.source.isPinned } }
 	val isSelecting = selectedIds.isNotEmpty()
+	val pinnedSelectedIds = remember(selectedIds, pinned) {
+		if (selectedIds.isEmpty() || pinned.isEmpty()) emptySet()
+		else selectedIds.filterTo(HashSet()) { id -> pinned.any { it.id == id } }
+	}
+	val unpinnedSelectedIds = remember(selectedIds, unpinned) {
+		if (selectedIds.isEmpty() || unpinned.isEmpty()) emptySet()
+		else selectedIds.filterTo(HashSet()) { id -> unpinned.any { it.id == id } }
+	}
 
 	Column(modifier.fillMaxWidth()) {
 		// Pinned extensions are their own section at the top of the tab, under their own heading.
@@ -1312,7 +1320,7 @@ private fun SourcesPage(
 				layout = layout,
 				gridColumns = gridColumns,
 				maxWidth = maxWidth,
-				selectedIds = selectedIds,
+				selectedIds = pinnedSelectedIds,
 				isSelecting = isSelecting,
 				imageLoader = imageLoader,
 				actions = actions,
@@ -1327,7 +1335,7 @@ private fun SourcesPage(
 				layout = layout,
 				gridColumns = gridColumns,
 				maxWidth = maxWidth,
-				selectedIds = selectedIds,
+				selectedIds = unpinnedSelectedIds,
 				isSelecting = isSelecting,
 				imageLoader = imageLoader,
 				actions = actions,
@@ -1449,8 +1457,9 @@ private fun <T> SimpleGrid(
 	key: (T) -> Any,
 	content: @Composable (index: Int, item: T) -> Unit,
 ) {
+	val rows = remember(items, columns) { items.chunked(columns) }
 	Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
-		for ((rowIndex, row) in items.chunked(columns).withIndex()) {
+		for ((rowIndex, row) in rows.withIndex()) {
 			Row(horizontalArrangement = Arrangement.spacedBy(spacing)) {
 				for ((column, item) in row.withIndex()) {
 					key(key(item)) {
@@ -1723,7 +1732,7 @@ private fun SourceRow(
 			}
 		}
 	}
-	val actionsAlpha by animateFloatAsState(
+	val actionsAlphaState = animateFloatAsState(
 		targetValue = if (isSelecting) 0.38f else 1f,
 		animationSpec = MaterialTheme.motionScheme.defaultEffectsSpec(),
 		label = "rowActionsAlpha",
@@ -1754,7 +1763,7 @@ private fun SourceRow(
 			}
 		}
 		Row(
-			modifier = Modifier.alpha(actionsAlpha),
+			modifier = Modifier.graphicsLayer { alpha = actionsAlphaState.value },
 			horizontalArrangement = Arrangement.spacedBy(JoinedGap),
 		) {
 			RowActionButton(

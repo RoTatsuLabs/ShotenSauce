@@ -51,6 +51,7 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
+import javax.inject.Provider
 
 @HiltWorker
 class PeriodicalBackupWorker @AssistedInject constructor(
@@ -161,7 +162,7 @@ class PeriodicalBackupWorker @AssistedInject constructor(
 			coroutineScope {
 				val updateJob = launch { progress.collect { updateProgress(it) } }
 				try {
-					ZipOutputStream(file.outputStream()).use { output ->
+					ZipOutputStream(file.outputStream().buffered(64 * 1024)).use { output ->
 						repository.createBackup(output, progress, sections)
 					}
 				} finally {
@@ -262,7 +263,7 @@ class PeriodicalBackupWorker @AssistedInject constructor(
 	}
 
 	class Scheduler @Inject constructor(
-		private val workManager: WorkManager,
+		private val workManagerProvider: Provider<WorkManager>,
 		private val settings: AppSettings,
 	) : PeriodicWorkScheduler {
 
@@ -278,7 +279,7 @@ class PeriodicalBackupWorker @AssistedInject constructor(
 
 		private suspend fun scheduleTarget(target: String, tag: String, frequencyMillis: Long) {
 			if (frequencyMillis <= 0L) {
-				workManager.cancelUniqueWork(tag).await()
+				workManagerProvider.get().cancelUniqueWork(tag).await()
 				return
 			}
 			val constraints = Constraints.Builder()
@@ -291,19 +292,19 @@ class PeriodicalBackupWorker @AssistedInject constructor(
 				.addTag(tag)
 				.setBackoffCriteria(BackoffPolicy.LINEAR, 30, TimeUnit.MINUTES)
 				.build()
-			workManager
+			workManagerProvider.get()
 				.enqueueUniquePeriodicWork(tag, ExistingPeriodicWorkPolicy.UPDATE, request)
 				.await()
 		}
 
 		override suspend fun unschedule() {
-			workManager.cancelUniqueWork(TAG).await()
-			workManager.cancelUniqueWork(TAG_TELEGRAM).await()
+			workManagerProvider.get().cancelUniqueWork(TAG).await()
+			workManagerProvider.get().cancelUniqueWork(TAG_TELEGRAM).await()
 		}
 
 		override suspend fun isScheduled(): Boolean {
 			return listOf(TAG, TAG_TELEGRAM).any { tag ->
-				workManager.awaitUniqueWorkInfoByName(tag).any { !it.state.isFinished }
+				workManagerProvider.get().awaitUniqueWorkInfoByName(tag).any { !it.state.isFinished }
 			}
 		}
 	}

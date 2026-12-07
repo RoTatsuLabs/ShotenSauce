@@ -79,7 +79,7 @@ class LocalMangaParser(private val uri: Uri) {
 		}
 		(uri.resolveFsAndPath()).use { (fileSystem, rootPath) ->
 			val index = MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX)
-			val mangaInfo = index?.getMangaInfo()
+			val mangaInfo = index?.getMangaInfo(withChapters = withDetails)
 			if (mangaInfo != null) {
 				val coverEntry: Path? = index.getCoverEntry()?.let { rootPath / it }?.takeIf {
 					fileSystem.exists(it)
@@ -172,9 +172,14 @@ class LocalMangaParser(private val uri: Uri) {
 	private fun getIndexedEpubManga(file: File, withDetails: Boolean): LocalManga? {
 		val (index, entryNames) = uri.resolveFsAndPath().use { (fileSystem, rootPath) ->
 			val index = MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX) ?: return null
-			index to fileSystem.listRecursively(rootPath).mapTo(HashSet()) { it.toString() }
+			val names = if (withDetails) {
+				fileSystem.listRecursively(rootPath).mapTo(HashSet()) { it.toString() }
+			} else {
+				emptySet()
+			}
+			index to names
 		}
-		val info = index.getMangaInfo() ?: return null
+		val info = index.getMangaInfo(withChapters = withDetails) ?: return null
 		return LocalManga(
 			info.copy(
 				source = LocalMangaSource,
@@ -207,7 +212,7 @@ class LocalMangaParser(private val uri: Uri) {
 			getIndexedEpubManga(epubFiles.single(), withDetails)?.let { return it }
 		}
 		val isCollection = epubFiles.size > 1 || rootFile.isDirectory
-		val books = epubFiles.map { it to EpubParser.parse(it) }
+		val books = epubFiles.map { it to EpubParser.parse(it, withToc = withDetails) }
 		val (firstFile, firstBook) = books.first()
 		val chapters = if (withDetails) {
 			val result = ArrayList<MangaChapter>()
@@ -320,10 +325,10 @@ class LocalMangaParser(private val uri: Uri) {
 		?.minWithOrNull(compareBy(AlphanumComparator()) { it.path })
 		?.toPdfUri(0)
 
-	suspend fun getMangaInfo(): Manga? = runInterruptible(Dispatchers.IO) {
+	suspend fun getMangaInfo(withChapters: Boolean = true): Manga? = runInterruptible(Dispatchers.IO) {
 		uri.resolveFsAndPath().use { (fileSystem, rootPath) ->
 			val index = MangaIndex.read(fileSystem, rootPath / ENTRY_NAME_INDEX)
-			index?.getMangaInfo()
+			index?.getMangaInfo(withChapters = withChapters)
 		}
 	}
 
@@ -464,7 +469,7 @@ class LocalMangaParser(private val uri: Uri) {
 			for (root in roots) {
 				launch {
 					val parser = getOrNull(File(root, fileName)) ?: getOrNull(File(root, "$fileName.cbz"))
-					val info = runCatchingCancellable { parser?.getMangaInfo() }.getOrNull()
+					val info = runCatchingCancellable { parser?.getMangaInfo(withChapters = false) }.getOrNull()
 					if (info?.id == manga.id) {
 						send(parser)
 					}

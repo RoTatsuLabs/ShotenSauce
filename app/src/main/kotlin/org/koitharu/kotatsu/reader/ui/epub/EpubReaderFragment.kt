@@ -1272,7 +1272,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				.setTextDirection(if (spec.isRtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)
 				.setIncludePad(true)
 				.setLineSpacing(0f, spec.lineHeight / 100f)
-				.setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+				.setBreakStrategy(BREAK_STRATEGY_HIGH_QUALITY)
 				.setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
 				.apply {
 					if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -1433,7 +1433,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		typeface = readerTypeface
 		setLineSpacing(0f, effectiveLineHeight / 100f)
 		includeFontPadding = true
-		breakStrategy = Layout.BREAK_STRATEGY_HIGH_QUALITY
+		breakStrategy = BREAK_STRATEGY_HIGH_QUALITY
 		hyphenationFrequency = Layout.HYPHENATION_FREQUENCY_NONE
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			isFallbackLineSpacing = true
@@ -2909,3 +2909,6 @@ internal fun resolveChapterLink(currentUrl: String, href: String, chapterUrls: L
 
 private fun normalizeEpubEntry(value: String): String =
 	EpubHtmlCompiler.decodeUriPart(value.trimStart('/')).replace('\\', '/')
+
+/** LineBreaker.BREAK_STRATEGY_HIGH_QUALITY, which Layout repeats as the same number for older versions. */
+private const val BREAK_STRATEGY_HIGH_QUALITY = 1
