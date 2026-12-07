@@ -19,6 +19,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -26,7 +27,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -597,7 +597,6 @@ private fun MenuRow(
 	val interactionSource = remember { MutableInteractionSource() }
 	// A held row must not also fire its click when the finger is lifted.
 	var holdFired by remember { mutableStateOf(false) }
-	val isPressed by interactionSource.collectIsPressedAsState()
 	val isFocused by interactionSource.collectIsFocusedAsState()
 	var rowTop by remember { mutableFloatStateOf(Float.NaN) }
 	var rowHeight by remember { mutableFloatStateOf(0f) }
@@ -631,7 +630,7 @@ private fun MenuRow(
 			.fillMaxWidth()
 			.height(ItemHeight)
 			.clip(RoundedCornerShape(ItemHeight / 2))
-			.background(if (isPressed || isFocused) colors.highlight else Color.Transparent)
+			.background(if (isFocused) colors.highlight else Color.Transparent)
 			.then(
 				if (entry.hold == null) {
 					Modifier
@@ -655,7 +654,7 @@ private fun MenuRow(
 			)
 			.clickable(
 				interactionSource = interactionSource,
-				indication = null,
+				indication = LocalIndication.current,
 				enabled = entry.isEnabled,
 				role = Role.Button,
 				onClick = {

@@ -10,6 +10,7 @@ import dagger.multibindings.ElementsIntoSet
 import okhttp3.OkHttpClient
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.network.CloudFlareInterceptor
 import org.koitharu.kotatsu.core.network.CurlLoggingInterceptor
@@ -138,6 +139,7 @@ object ScrobblingModule {
 		authenticator: KitsuAuthenticator,
 		rateLimits: TrackerRateLimitRegistry,
 		usageLimiter: TrackerRateLimiter,
+		settings: AppSettings,
 	): KitsuRepository {
 		val okHttp = OkHttpClient.Builder().apply {
 			authenticator(authenticator)
@@ -149,7 +151,7 @@ object ScrobblingModule {
 				addInterceptor(CurlLoggingInterceptor())
 			}
 		}.build()
-		return KitsuRepository(context, okHttp, storage, database)
+		return KitsuRepository(context, okHttp, storage, database, settings)
 	}
 
 	@Provides

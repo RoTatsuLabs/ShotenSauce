@@ -9,6 +9,8 @@ import androidx.compose.ui.res.pluralStringResource
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
 import org.koitharu.kotatsu.parsers.model.MangaState
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.getValue
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.image.coverBlur
@@ -317,7 +319,10 @@ internal fun CoverCard(
 				},
 				modifier = Modifier
 					.fillMaxSize()
-					.clickable { actions.onCoverClick(manga) }
+					.clickable(
+						interactionSource = remember { MutableInteractionSource() },
+						indication = ripple(color = Color.White),
+					) { actions.onCoverClick(manga) }
 					.coverBlur(manga),
 			)
 			if (nsfwLabel != null) {
@@ -361,7 +366,9 @@ internal fun HeroTexts(
 		textAlign = align,
 		maxLines = 4,
 		overflow = TextOverflow.Ellipsis,
-		modifier = Modifier.clickable { actions.onTitleClick(manga.title) },
+		modifier = Modifier
+			.clip(RoundedCornerShape(8.dp))
+			.clickable { actions.onTitleClick(manga.title) },
 	)
 	val altTitles = manga.altTitles.filter { it.isNotBlank() }
 	if (altTitles.isNotEmpty()) {
@@ -399,6 +406,7 @@ internal fun HeroTexts(
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 					modifier = Modifier
+						.clip(RoundedCornerShape(8.dp))
 						.clickable { actions.onAuthorClick(author) }
 						.padding(end = if (index < authors.lastIndex) 4.dp else 0.dp),
 				)
@@ -479,9 +487,10 @@ internal fun SourcePill(
 	modifier: Modifier = Modifier,
 ) {
 	Surface(
+		onClick = onClick,
 		shape = RoundedCornerShape(50),
 		color = MaterialTheme.colorScheme.surfaceContainer,
-		modifier = modifier.clickable(onClick = onClick),
+		modifier = modifier,
 	) {
 		Row(
 			modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),

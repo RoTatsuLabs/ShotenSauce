@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.details.ui
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -105,11 +104,7 @@ internal fun Pill(
 ) {
 	val container = if (highlighted) accent.copy(alpha = 0.20f) else MaterialTheme.colorScheme.surfaceContainer
 	val content = if (highlighted) accent else MaterialTheme.colorScheme.onSurfaceVariant
-	Surface(
-		shape = RoundedCornerShape(50),
-		color = container,
-		modifier = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-	) {
+	val pillContent: @Composable () -> Unit = {
 		Row(
 			modifier = Modifier.padding(horizontal = 13.dp, vertical = 8.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -125,6 +120,20 @@ internal fun Pill(
 				overflow = TextOverflow.Ellipsis,
 			)
 		}
+	}
+	if (onClick != null) {
+		Surface(
+			onClick = onClick,
+			shape = RoundedCornerShape(50),
+			color = container,
+			content = pillContent,
+		)
+	} else {
+		Surface(
+			shape = RoundedCornerShape(50),
+			color = container,
+			content = pillContent,
+		)
 	}
 }
 

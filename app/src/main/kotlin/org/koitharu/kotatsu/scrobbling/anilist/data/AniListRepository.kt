@@ -11,6 +11,7 @@ import org.json.JSONObject
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.parsers.exception.GraphQLException
 import org.koitharu.kotatsu.parsers.InternalParsersApi
 import org.koitharu.kotatsu.parsers.util.await
@@ -55,6 +56,7 @@ class AniListRepository @Inject constructor(
 	@ScrobblerType(ScrobblerService.ANILIST) private val okHttp: OkHttpClient,
 	@ScrobblerType(ScrobblerService.ANILIST) private val storage: ScrobblerStorage,
 	private val db: MangaDatabase,
+	private val settings: AppSettings,
 ) : ScrobblerRepository {
 
 	private val clientId = context.getString(R.string.anilist_clientId)
@@ -448,10 +450,11 @@ class AniListRepository @Inject constructor(
 		val title = json.getJSONObject("title")
 		val primaryTitles = title.keys().asSequence().mapNotNull { title.getStringOrNull(it) }.toList()
 		val titles = primaryTitles + json.optJSONArray("synonyms")?.toStringSet().orEmpty()
+		val chosenName = selectTitle(title, primaryTitles.firstOrNull().orEmpty())
 		return ScrobblerManga(
 			id = json.getLong("id"),
-			name = title.getString("userPreferred"),
-			altName = title.getStringOrNull("native"),
+			name = chosenName,
+			altName = title.getStringOrNull("native")?.takeIf { it != chosenName },
 			cover = json.getJSONObject("coverImage").getString("medium"),
 			url = json.getString("siteUrl"),
 			names = buildList {
@@ -481,7 +484,7 @@ class AniListRepository @Inject constructor(
 
 	private fun ScrobblerMangaInfo(json: JSONObject): ScrobblerMangaInfo {
 		val title = json.getJSONObject("title")
-		val name = title.getString("userPreferred")
+		val name = selectTitle(title, title.getString("userPreferred"))
 		val authors = ArrayList<String>()
 		val edges = json.optJSONObject("staff")?.optJSONArray("edges")
 		if (edges != null) {
@@ -535,6 +538,14 @@ class AniListRepository @Inject constructor(
 			},
 		)
 	}
+
+	private fun selectTitle(title: JSONObject, fallback: String): String = settings.trackerTitleLanguage.select(
+		english = title.getStringOrNull("english"),
+		romaji = title.getStringOrNull("romaji"),
+		native = title.getStringOrNull("native"),
+		default = title.getStringOrNull("userPreferred"),
+		fallback = fallback,
+	)
 
 	@Suppress("FunctionName")
 	private fun AniListUser(json: JSONObject) = ScrobblerUser(

@@ -41,12 +41,14 @@ import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerTitleLanguage
 import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.reader.ui.eyeReminderDuration
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
+import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsItem
@@ -207,6 +209,10 @@ private fun ServicesScreen(
 	var syncTrackers by rememberBooleanPref(AppSettings.KEY_TRACKER_SYNC, false)
 	val priorityValue by rememberStringPref(AppSettings.KEY_TRACKER_PRIORITY, TrackerPriority.DEFAULT_STRING)
 	val priority = TrackerPriority.parse(priorityValue)
+	var trackerTitleLanguage by rememberStringPref(
+		AppSettings.KEY_TRACKER_TITLE_LANGUAGE,
+		TrackerTitleLanguage.ENGLISH.name,
+	)
 
 	var eyeReminder by rememberBooleanPref(AppSettings.KEY_EYE_REMINDER, false)
 	var eyeReminderInterval by rememberIntPref(
@@ -359,6 +365,18 @@ private fun ServicesScreen(
 							icon = R.drawable.ic_tracker_settings,
 							shape = pos.shape,
 							onClick = onOpenTracking,
+						)
+					}
+					item { pos ->
+						val languages = TrackerTitleLanguage.entries
+						ListSettingsItem(
+							title = stringResource(R.string.tracker_title_language),
+							entries = languages.map { stringResource(it.titleResId) },
+							entryValues = languages.map { it.name },
+							selectedValue = trackerTitleLanguage,
+							onValueChange = { trackerTitleLanguage = it },
+							icon = R.drawable.ic_tracker_language,
+							shape = pos.shape,
 						)
 					}
 				}
