@@ -206,16 +206,6 @@ fun DetailsExpressiveScreen(
 
 			AltTitlesCard(titles = manga.altTitles)
 
-			if (scrobblings.isNotEmpty()) {
-				ScrobblingSection(
-					items = scrobblings,
-					manga = manga,
-					imageLoader = imageLoader,
-					accent = accentColor,
-					onCardClick = actions.onScrobblingCardClick,
-				)
-			}
-
 			if (related.isNotEmpty()) {
 				RelatedSection(
 					items = related,
@@ -223,6 +213,16 @@ fun DetailsExpressiveScreen(
 					imageLoader = imageLoader,
 					onMore = { actions.onRelatedMore(manga) },
 					onItemClick = actions.onRelatedClick,
+				)
+			}
+
+			if (scrobblings.isNotEmpty()) {
+				ScrobblingSection(
+					items = scrobblings,
+					manga = manga,
+					imageLoader = imageLoader,
+					accent = accentColor,
+					onCardClick = actions.onScrobblingCardClick,
 				)
 			}
 
