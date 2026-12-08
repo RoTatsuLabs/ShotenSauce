@@ -617,11 +617,11 @@
     <string name="allow_always">Selalu izinkan</string>
     <string name="filter_search_warning">Sumber ini tidak mendukung pencarian dengan filter. Filter Anda telah dikosongkan</string>
     <string name="manga_replaced">Manga \"%1$s\" (%2$s) diganti dengan \"%3$s\" (%4$s)</string>
-    <string name="content_type_manhua">Komik Mandarin (manhua)</string>
+    <string name="content_type_manhua">Manhua</string>
     <string name="user_manual">Manual pengguna</string>
     <string name="destination_directory">Direktori tujuan</string>
     <string name="download_new_chapters">Unduh bab baru</string>
-    <string name="content_type_manhwa">Komik Korea (Manhwa)</string>
+    <string name="content_type_manhwa">Manhwa</string>
     <string name="source_code">Kode sumber</string>
     <string name="download_cellular_confirm">Izinkan mengunduh melalui jaringan seluler?</string>
     <string name="demographics">Demografis</string>
