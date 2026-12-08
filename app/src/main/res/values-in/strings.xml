@@ -198,7 +198,7 @@
     <string name="about">Tentang</string>
     <string name="check_for_updates">Periksa pembaruan</string>
     <string name="update_prereleases">Versi pra-rilis</string>
-    <string name="update_prereleases_summary">Tawarkan juga versi beta dan pra-rilis lain saat memeriksa pembaruan</string>
+    <string name="update_prereleases_summary">Ikut tawarkan versi beta</string>
     <string name="app_version">Versi %s</string>
     <string name="internal_storage">Penyimpanan internal</string>
     <string name="external_storage">Penyimpanan eksternal</string>
@@ -687,7 +687,7 @@
     <string name="hide_from_main_screen">Sembunyikan dari layar utama</string>
     <string name="collapse_long_description">Tutup deskripsi panjang</string>
     <string name="changelog">Catatan Perubahan</string>
-    <string name="changelog_summary">Riwayat perubahan untuk versi yang baru dirilis</string>
+    <string name="changelog_summary">Riwayat versi terbaru</string>
     <string name="reader_multitask_summary">Memungkinkan anda untuk tetap membuka beberapa \"pembaca\" dengan manga yang berbeda pada saat yang sama</string>
     <string name="manga_override_hint">Perubahan ini akan memengaruhi cara manga ditampilkan di aplikasi</string>
     <string name="additional_action_required">Tindakan tambahan diperlukan</string>
@@ -1897,4 +1897,29 @@
     <string name="translate_settings_summary">Penyedia, bahasa, model, dan halaman tersimpan</string>
     <string name="translate_stop">Hentikan terjemahan</string>
     <string name="translate_experimental">Eksperimental</string>
+    <string name="bulk_track_reset">Mulai ulang</string>
+    <string name="bulk_track_reset_message">Ini menghentikan proses yang berjalan dan mulai dari awal. Yang sudah tertaut tetap tertaut.</string>
+    <string name="bulk_track_reset_title">Batalkan penyiapan?</string>
+    <string name="category_filter">Filter kategori</string>
+    <string name="category_tabs">Tab kategori</string>
+    <string name="checking_category_updates">Memeriksa chapter baru di \"%1$s\"</string>
+    <string name="checking_for_updates">Memeriksa chapter baru</string>
+    <string name="clear_filters">Hapus filter</string>
+    <string name="epub_footnote">Catatan</string>
+    <string name="epub_go_to_note">Buka catatan</string>
+    <string name="open_link">Buka tautan</string>
+    <string name="search_matches">Judul yang cocok</string>
+    <string name="search_progress">Mencari %1$d/%2$d</string>
+    <string name="show_item_counts">Tampilkan jumlah item</string>
+    <string name="sort_by_date">Urutkan menurut tanggal</string>
+    <string name="sync_fdroid_action">Ambil rilis GitHub</string>
+    <string name="sync_fdroid_message">Masuk Google Drive memakai Google Play Services, yang tidak diizinkan kebijakan F-Droid. Unduh rilis GitHub kalau ingin sinkronisasi cloud.</string>
+    <string name="sync_fdroid_summary">Tersedia di rilis GitHub</string>
+    <string name="sync_fdroid_title">Sinkronisasi Google Drive tidak tersedia di build F-Droid</string>
+    <string name="tracker_title_language">Bahasa judul</string>
+    <string name="tracker_title_language_default">Bawaan pelacak</string>
+    <string name="tracker_title_language_english">Inggris</string>
+    <string name="tracker_title_language_native">Asli</string>
+    <string name="tracker_title_language_romaji">Romaji</string>
+    <string name="updates_already_checking">Sedang memeriksa chapter baru</string>
 </resources>
