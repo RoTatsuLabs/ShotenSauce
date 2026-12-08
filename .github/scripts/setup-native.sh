@@ -17,3 +17,6 @@ if [ -n "$ndk" ]; then
     sleep $((attempt * 10))
   done || true
 fi
+
+# The Rust library (app/src/main/rust) cross-compiles for the Android ABIs.
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android i686-linux-android

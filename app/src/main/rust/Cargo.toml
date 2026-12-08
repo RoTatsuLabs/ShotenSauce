@@ -1,0 +1,20 @@
+[package]
+name = "shoten-native"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "shoten_native"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "=0.21.1"
+sha2 = "0.10"
+pbkdf2 = { version = "0.12", default-features = false, features = ["hmac"] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

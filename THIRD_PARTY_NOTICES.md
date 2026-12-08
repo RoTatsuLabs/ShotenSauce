@@ -37,3 +37,6 @@ used only when the on-device provider is chosen; its language models download fr
 on first use.
 
 ONNX Runtime (Microsoft) is MIT licensed.
+
+The Rust library (`app/src/main/rust`) uses the `jni`, `sha2` and `pbkdf2` crates, each MIT or
+Apache-2.0 licensed.

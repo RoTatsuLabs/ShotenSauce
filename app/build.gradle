@@ -362,3 +362,57 @@ dependencies {
 // for the GitHub version (the one used day to day).
 tasks.register('installDebug') { dependsOn 'installGithubDebug' }
 tasks.register('installPreview') { dependsOn 'installGithubPreview' }
+
+// Rust library (src/main/rust): the pixel loops of the translation pipeline and PBKDF2. Every use has
+// a Kotlin fallback, so the build skips it when cargo is missing or -PskipRust is given.
+def rustTriples = [
+	'arm64-v8a'  : ['aarch64-linux-android', 'aarch64-linux-android', 'AARCH64_LINUX_ANDROID'],
+	'armeabi-v7a': ['armv7-linux-androideabi', 'armv7a-linux-androideabi', 'ARMV7_LINUX_ANDROIDEABI'],
+	'x86_64'     : ['x86_64-linux-android', 'x86_64-linux-android', 'X86_64_LINUX_ANDROID'],
+	'x86'        : ['i686-linux-android', 'i686-linux-android', 'I686_LINUX_ANDROID'],
+]
+def rustAbis = project.findProperty('abiOnly') ? [project.findProperty('abiOnly').toString()] : rustTriples.keySet().toList()
+// Looks cargo up on PATH instead of running it: starting a process at configuration time breaks the
+// configuration cache.
+def hasCargo = {
+	(System.getenv('PATH') ?: '').split(File.pathSeparator).any {
+		new File(it, 'cargo').canExecute() || new File(it, 'cargo.exe').canExecute()
+	}
+}
+def rustEnabled = !project.hasProperty('skipRust') && hasCargo()
+if (!rustEnabled) {
+	logger.warn('Rust library skipped: the app falls back to its Kotlin code')
+}
+def rustLibs = layout.buildDirectory.dir('rustJniLibs')
+def ndkDir = androidComponents.sdkComponents.ndkDirectory
+rustAbis.each { abi ->
+	def (triple, clang, envName) = rustTriples[abi]
+	def cargo = tasks.register("cargoBuild-${abi}", Exec) {
+		onlyIf { rustEnabled }
+		workingDir = file('src/main/rust')
+		inputs.dir('src/main/rust/src')
+		inputs.file('src/main/rust/Cargo.toml')
+		inputs.file('src/main/rust/Cargo.lock')
+		outputs.dir(layout.buildDirectory.dir("rustTarget/${triple}"))
+		commandLine 'cargo', 'build', '--release', '--locked', '--target', triple,
+				'--target-dir', layout.buildDirectory.dir('rustTarget').get().asFile.absolutePath
+		doFirst {
+			def os = System.getProperty('os.name').toLowerCase()
+			def host = os.contains('mac') ? 'darwin-x86_64' : os.contains('win') ? 'windows-x86_64' : 'linux-x86_64'
+			def ext = os.contains('win') ? '.cmd' : ''
+			def bin = new File(ndkDir.get().asFile, "toolchains/llvm/prebuilt/${host}/bin")
+			environment "CARGO_TARGET_${envName}_LINKER", new File(bin, "${clang}26-clang${ext}").absolutePath
+		}
+	}
+	tasks.register("copyRust-${abi}", Copy) {
+		onlyIf { rustEnabled }
+		dependsOn cargo
+		from(layout.buildDirectory.file("rustTarget/${triple}/release/libshoten_native.so"))
+		into(rustLibs.map { it.dir(abi) })
+	}
+}
+def buildRust = tasks.register('buildRust') {
+	dependsOn rustAbis.collect { "copyRust-${it}" }
+}
+android.sourceSets.main.jniLibs.srcDir(rustLibs.get().asFile)
+tasks.matching { it.name ==~ /merge.*JniLibFolders/ }.configureEach { dependsOn buildRust }

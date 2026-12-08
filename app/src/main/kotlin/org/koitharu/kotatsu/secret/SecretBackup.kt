@@ -231,9 +231,10 @@ internal object SecretBackup {
 	}
 
 	private fun deriveKeys(password: CharArray, salt: ByteArray): ByteArray =
-		SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-			.generateSecret(PBEKeySpec(password, salt, ITERATIONS, 512))
-			.encoded
+		NativeCrypto.derive(password, salt, ITERATIONS, 512)
+			?: SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+				.generateSecret(PBEKeySpec(password, salt, ITERATIONS, 512))
+				.encoded
 
 	private fun random(size: Int) = ByteArray(size).also { SecureRandom().nextBytes(it) }
 

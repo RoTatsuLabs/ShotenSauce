@@ -383,9 +383,10 @@ object SecretSpace {
 	}
 
 	private fun derive(pin: String, salt: ByteArray, iterations: Int): ByteArray =
-		SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
-			.generateSecret(PBEKeySpec(pin.toCharArray(), salt, iterations, 256))
-			.encoded
+		NativeCrypto.derive(pin.toCharArray(), salt, iterations, 256)
+			?: SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+				.generateSecret(PBEKeySpec(pin.toCharArray(), salt, iterations, 256))
+				.encoded
 
 	private fun ByteArray.toHex() = joinToString("") { "%02x".format(it) }
 
