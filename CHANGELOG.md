@@ -2,16 +2,19 @@
 
 ## Unreleased
 
+## 1.2.3 (2026-12-08)
+
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
 
 ### New
-- Translate manga on the phone: a Translate button in the reader bar (turn it on in Reader bar settings) translates the page or the chapter in the background with a progress line on the reader bar, and each page is swapped in as soon as it is ready. Text is found and read on the device (the manga's language is detected for you) and translated by Gemini, OpenAI, DeepL, your own endpoint, or on the phone with Google ML Kit, which needs no key; names stay consistent through a glossary per manga and the previous page's lines. Translated pages are kept on the phone with a size limit, can be switched back to the original, corrected line by line, or started automatically when a chapter opens; sound effects can stay as drawn, and tall webtoon pages are cut and stitched back. Models download on first use, and text detection can use the AnimeText models
+- Translate manga on the phone: a Translate button in the reader dock (turn it on in Reader dock settings) translates the page or the chapter in the background with a progress line on the reader dock, and each page is swapped in as soon as it is ready. Text is found and read on the device (the manga's language is detected for you) and translated by Gemini, OpenAI, DeepL, your own endpoint, or on the phone with Google ML Kit, which needs no key; names stay consistent through a glossary per manga and the previous page's lines. Translated pages are kept on the phone with a size limit, can be switched back to the original, corrected line by line, or started automatically when a chapter opens; sound effects can stay as drawn, and tall webtoon pages are cut and stitched back. Models download on first use, and text detection can use the AnimeText models
 - A Privacy & Security settings category can hide the app in the recent apps list, show the app name instead of titles and covers in notifications, and clear history that has not been read for a chosen number of days
 - The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
 - Novels can bookmark a place inside a chapter from the reader's top bar; it is listed with the highlights and opens right there
 - A highlight in a novel can carry a note, written from the selection menu or by tapping the highlight, and shown in the bookmarks list
 - A novel can keep its own text size, line spacing and font, with an "Only for this novel" switch in the reader settings
 - The chapter count in a tracker's sheet can be typed in by hand, up or down, by tapping it
+- Turn a PDF into an EPUB to read it like a book, without pages
 - Pick the title language for tracker results, defaulting to English
 - Filter installed extensions by manga or novel
 - Hold a favourite category tab to check that tab for new chapters
@@ -24,12 +27,13 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Import from trackers scans and adds in the background with a progress notification, and keeps the results to pick from after the app is closed
 - Import from trackers can send each type (manga, manhwa, manhua, novel) to a category of its own, or create one named after the type
 - Each author or studio name under a title can be tapped on its own to search for it
-- Redesigned search and search results, with live search progress and swipeable manga/novels
+- Redesigned search and search results, with live search progress and swipeable manga/novels, and searching only favourites or history
 - Faster app startup and lower background battery and CPU usage
 - Faster reader page loading
 - Faster library loading, downloads and backups
 - Faster extension updates and catalog browsing
 - Better novel formatting, with fewer unwanted jumps and your saved positions and highlights preserved
+- Novel TTS button turns into a mini player with play, pause and skip
 - Redesigned theme switcher with Black built in, plus faster, smoother switching
 - Lighter, smoother scrolling across favourites, history, feed and explore
 - Feed has one category popup, a manga/novel filter and an on-device filter
@@ -37,7 +41,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Better touch feedback across covers, menus and buttons
 - Bottom bar blur fades out cleanly at the end of lists
 - Static app icon set as the default for everyone
-- F-Droid build explains why Google Drive sync is GitHub-only
+- F-Droid build explains why Google sync is GitHub-only
 
 ### Fixed
 - Send progress again no longer sends titles whose tracker is already up to date
