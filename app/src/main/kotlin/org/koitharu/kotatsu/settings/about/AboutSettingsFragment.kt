@@ -72,6 +72,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.graphics.shapes.CornerRounding
 import androidx.graphics.shapes.Cubic
 import androidx.graphics.shapes.Morph
@@ -482,10 +483,22 @@ private fun AboutHero(appVersion: String) {
 					},
 				)
 			}
+			// One line: a long name ("ShotenSauce Preview") shrinks to fit instead of wrapping
+			val heroStyle = MaterialTheme.typography.headlineLarge.asHero()
+			var titleSize by remember(heroStyle) { mutableStateOf(heroStyle.fontSize) }
 			Text(
 				text = stringResource(R.string.app_name),
-				style = MaterialTheme.typography.headlineLarge.asHero(),
+				style = heroStyle,
+				fontSize = titleSize,
 				color = cs.onPrimaryContainer,
+				maxLines = 1,
+				softWrap = false,
+				textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+				onTextLayout = { layout ->
+					if (layout.didOverflowWidth && titleSize.value > MIN_TITLE_SP) {
+						titleSize = (titleSize.value * 0.92f).coerceAtLeast(MIN_TITLE_SP).sp
+					}
+				},
 			)
 			Row(
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -723,3 +736,5 @@ private fun List<Cubic>.toComposePath(): Path {
 	path.close()
 	return path
 }
+
+private const val MIN_TITLE_SP = 18f
