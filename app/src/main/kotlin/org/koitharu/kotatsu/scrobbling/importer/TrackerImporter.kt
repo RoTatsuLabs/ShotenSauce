@@ -189,6 +189,35 @@ class TrackerImporter @Inject constructor(
 		s.copy(items = s.items.map { if (it.chosen != null) it.copy(checked = checked) else it })
 	}
 
+	/**
+	 * Picks [manga], found by the user's own search, for the item [key]: it joins the candidates and is chosen
+	 * and ticked, so it moves to the matched list.
+	 */
+	suspend fun pickFound(key: String, manga: Manga) {
+		store.load()
+		if (_session.value.items.isEmpty()) {
+			val saved = store.state.value.session
+			if (saved.items.isNotEmpty()) {
+				_session.value = saved.copy(phase = if (saved.phase == ImportPhase.DONE) ImportPhase.DONE else ImportPhase.READY)
+			}
+		}
+		// Kept in the database like the scan results, so the add finds it without searching again
+		db.withTransaction {
+			val tags = manga.tags.toEntities()
+			db.getTagsDao().upsert(tags)
+			db.getMangaDao().upsert(manga.toEntity(), tags)
+		}
+		val candidate = ImportCandidate(manga.id, manga.title, manga.source.getTitle(context), manga.coverUrl)
+		edit(key) { item ->
+			val existing = item.candidates.indexOfFirst { it.mangaId == candidate.mangaId }
+			if (existing >= 0) {
+				item.copy(chosen = existing, checked = true)
+			} else {
+				item.copy(candidates = listOf(candidate) + item.candidates, chosen = 0, checked = true)
+			}
+		}
+	}
+
 	fun pick(key: String, index: Int) = edit(key) {
 		if (index in it.candidates.indices) it.copy(chosen = index, checked = true) else it
 	}

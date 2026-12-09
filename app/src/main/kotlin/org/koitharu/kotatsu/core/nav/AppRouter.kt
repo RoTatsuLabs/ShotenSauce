@@ -164,6 +164,17 @@ class AppRouter private constructor(
         )
     }
 
+    /** A global search whose results are picked for the tracker import item [importKey] instead of opened. */
+    fun openSearchToPick(query: String, importKey: String) {
+        breadcrumb("Search") { "pick for import \"$query\"" }
+        startActivity(
+            Intent(contextOrNull() ?: return, SearchActivity::class.java)
+                .putExtra(KEY_QUERY, query)
+                .putExtra(KEY_KIND, SearchKind.SIMPLE)
+                .putExtra(KEY_PICK_IMPORT, importKey),
+        )
+    }
+
     fun openSearch(source: MangaSource, query: String) {
         breadcrumb("Search") { "${source.name} search \"$query\"" }
         openList(source, MangaListFilter(query = query), null)
@@ -945,6 +956,7 @@ class AppRouter private constructor(
         const val KEY_MANGA = "manga"
         const val KEY_MANGA_LIST = "manga_list"
         const val KEY_PAGES = "pages"
+        const val KEY_PICK_IMPORT = "pick_import"
         const val KEY_PREVIEW = "preview"
         const val KEY_QUERY = "query"
         const val KEY_READER_MODE = "reader_mode"

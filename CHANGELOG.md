@@ -7,6 +7,7 @@
 
 ### Changed
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, and titles that could not be linked are offered again on the next scan
+- "Search in sources" in the tracker import now picks the result you tap for that title instead of opening it
 
 ## 1.2.3 (2026-12-08)
 

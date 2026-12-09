@@ -82,7 +82,6 @@ import org.koitharu.kotatsu.scrobbling.importer.ImportItem
 import org.koitharu.kotatsu.scrobbling.importer.ImportPhase
 import org.koitharu.kotatsu.scrobbling.importer.ImportSession
 import org.koitharu.kotatsu.scrobbling.importer.TrackerImporter
-import org.koitharu.kotatsu.search.domain.SearchKind
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
@@ -123,7 +122,7 @@ class TrackerImportSettingsFragment : BaseComposeSettingsFragment(R.string.track
 					favourites = favourites,
 					imageLoader = imageLoader,
 					isInfoVisible = isInfoVisible,
-					onSearch = { AppRouter.from(requireView())?.openSearch(it.title, SearchKind.SIMPLE) },
+					onSearch = { AppRouter.from(requireView())?.openSearchToPick(it.title, it.key) },
 				)
 			}
 		}
