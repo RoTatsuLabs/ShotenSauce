@@ -2,14 +2,14 @@
 
 ## Unreleased
 
-### New
+### Added
 - A ShotenSauce Discord invite in About, next to the DropSauce one
 
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
 
-### New
+### Added
 - Translate manga on the phone: a Translate button in the reader dock (turn it on in Reader dock settings) translates the page or the chapter in the background with a progress line on the reader dock, and each page is swapped in as soon as it is ready. Text is found and read on the device (the manga's language is detected for you) and translated by Gemini, OpenAI, DeepL, your own endpoint, or on the phone with Google ML Kit, which needs no key; names stay consistent through a glossary per manga and the previous page's lines. Translated pages are kept on the phone with a size limit, can be switched back to the original, corrected line by line, or started automatically when a chapter opens; sound effects can stay as drawn, and tall webtoon pages are cut and stitched back. Models download on first use, and text detection can use the AnimeText models
 - A Privacy & Security settings category can hide the app in the recent apps list, show the app name instead of titles and covers in notifications, and clear history that has not been read for a chosen number of days
 - The secret space can back itself up on its own every day, week or month into a folder you pick, locked with the password you set; it runs quietly when the app starts, with no notification, keeps the newest five and is set in the secret space settings
@@ -23,7 +23,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Hold a favourite category tab to check that tab for new chapters
 - Start over button in Link your library to cancel and reset a run
 
-### Improved
+### Changed
 - Mass migration scores each match by title and author, can copy instead of replace, choose what to carry over, search deeper, skip unsure matches, migrate or hide single entries in the review, save its setup as a preset, and keeps a report with retry and undo
 - Downloads can wait while the battery is low and go on once it recovers, set in the download settings
 - Fonts can be set per section (titles, body text, menus and buttons, the details title and description, the novel reader), each from your added fonts or the app font, in the font settings
@@ -57,12 +57,12 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Filter chips in the chapters list using the wrong colors
 - Top bar icons in settings taking a moment to update when switching screens
 
-### Others
+### Other
 - Static app icon set as the default for everyone
 
 ## 1.2.2 (2026-12-02)
 
-### New
+### Added
 - Statistics can be filtered to comics or novels
 - A novel chapter that won't load is read from another novel favourite with the same title, like comics already did
 - The reading time left for a novel uses your own novel reading pace, and a longer default until you have some, instead of the comic average
@@ -75,11 +75,11 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - The secret space settings can change the secret code
 - Import from trackers adds the titles of your AniList, MyAnimeList, Shikimori and Kitsu lists to favourites, laid out like Link your library: pick trackers, statuses and where they go, scan, tick, add; scanning again retries every title that is not in favourites yet
 
-### Improved
+### Changed
 - The PIN is typed on an on-screen keypad instead of the system keyboard
 - Link your library matches titles the way Track untracked favourites did: alternative titles, look-alike spellings and a check that the type fits, with the closest entry first when nothing is clear, and it shares the tracker rate limit with the rest of the app
 
-### Changes
+### Changed
 - The secret space unlocks with the fingerprint by default when the device has one
 - The secret space PIN is stored with PBKDF2 and a random salt, wrong tries lock the check for a growing time, and the PIN dialogs block screenshots; older PINs upgrade on the next correct entry
 - Track untracked favourites in the tracking options is replaced by Link your library; "Send progress again" keeps the pass that sends every favourite's progress once more
@@ -91,9 +91,9 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 
 ## 1.2.1 (2026-12-02)
 
-### New
+### Added
 
-### Improved
+### Changed
 - Redesigned favourites, with pinned titles, category counts you can hide, filter chips and drag to move
 - Refreshed history to match favourites, with compact sections, a fold-all option and a simple date sort
 
@@ -104,7 +104,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 ## 1.2.0 (2026-11-27)
 
 
-### New
+### Added
 - Link your whole library to a tracker in one go, instead of one title at a time
 - Unlinking a tracker can also remove the title from your list on its website
 - Sync between trackers, shown once you are signed in to two or more: drag them into a priority order, and chapters, rating and status from the highest one that has them are copied to the other trackers a title is linked to when you open it; chapters only move forward
@@ -126,7 +126,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - New Erza theme, a deep garnet red, at the end of the colour scheme list
 - History got a refresh: tidier date sections (today, yesterday, this week, then by month) with how many you read in each, tap a section to fold it away and the app remembers (or open them all again from the ⋮ menu), and hold one to select everything in it
 
-### Improved
+### Changed
 - Tracker search results show the type, year and chapter count, so the right one's easy to spot
 - Redesigned the updates feed, with last updated time, source filters and clearing read entries
 - Pop-up messages always show above the nav bar now, and you can swipe them down to dismiss
@@ -202,7 +202,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 ## 1.1.5 (2026-11-20)
 
 
-### New
+### Added
 - Smart reading status: a tracker title moves to Reading when you read it, comes back from On hold or Dropped, becomes Re-reading when you restart it and Completed at the last chapter (switch in Services)
 - Tracker start and finish dates for AniList, MyAnimeList, Kitsu and MangaBaka
 - Pause stale titles: Reading titles you have not opened for 30 to 180 days move to On hold (off by default)
@@ -221,7 +221,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - Refreshing a comic also sends your progress to trackers that are behind
 - The tracker sheet shows the score in the tracker's own scale next to the stars, and you can tap it to type an exact score
 
-### Improved
+### Changed
 - The app is now called ShotenSauce, and the Themed and Mono icons use the new logo
 - Titles already in your favourites under another source get a duplicate icon and that source's logo on the cover
 - Download settings are regrouped into Storage, Network and speed, and Speed and retries
@@ -250,7 +250,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 
 This is a small update you can skip: it is mainly there to get the app onto F-Droid, with some small UI changes.
 
-### Improved
+### Changed
 - Redesigned the display options menu and the reader options menu for manga and novels
 - Two page layout options moved to settings > reader, and now on by default
 - Backups now include pinned sources, extension settings, saved filters, novel plugin settings and every manga's reader mode
@@ -264,13 +264,13 @@ This is a small update you can skip: it is mainly there to get the app onto F-Dr
 ## 1.1.3 (2026-11-13)
 
 
-### New
+### Added
 - JPEG XL image support (fixes sources that use it, like Kagane)
 - Quick add to default category button on the details page (hold it to change or disable)
 - Option to split wide pages manually with a button instead of automatically (settings > reader > fit wide pages)
 - Extensions per row option (settings > extensions)
 
-### Improved
+### Changed
 - Refreshed settings design with visual previews for theme, list layout, and reader mode
 - Smooth fade transition when switching between light and dark theme
 - Faster, lower-memory loading for AVIF and JPEG XL pages
