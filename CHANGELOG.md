@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- The Discord login is now stored encrypted and is no longer included in Android backups or device transfers. Presence that cannot start is shown in the Discord settings
+
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.

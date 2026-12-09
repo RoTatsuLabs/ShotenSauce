@@ -1,8 +1,9 @@
 package org.koitharu.kotatsu.scrobbling.discord.data
 
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.koitharu.kotatsu.core.prefs.AppSettings
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -11,28 +12,33 @@ private const val EXPIRY_MARGIN_MS = 60_000L
 /** Keeps the signed-in Discord account and hands out access tokens that are still valid. */
 @Singleton
 class DiscordAuth @Inject constructor(
-	private val settings: AppSettings,
+	private val store: DiscordAccountStore,
 ) {
 
 	private val refreshMutex = Mutex()
 
-	init {
-		settings.clearLegacyDiscordToken()
-	}
-
 	val isSignedIn: Boolean
-		get() = settings.discordAccessToken != null
+		get() = store.account.value != null
 
 	val userName: String?
-		get() = settings.discordUserName
+		get() = store.account.value?.userName
+
+	/** The signed-in user's name (empty when unknown), or null when signed out. Emits on every change. */
+	val signedInUser: Flow<String?> = store.account.map { account -> account?.userName.orEmpty().takeIf { account != null } }
 
 	fun signIn(tokens: DiscordTokens, user: DiscordUser) {
-		storeTokens(tokens)
-		settings.discordUserName = user.name
+		store.save(
+			DiscordAccount(
+				accessToken = tokens.accessToken,
+				refreshToken = tokens.refreshToken,
+				expiresAtMillis = tokens.expiresAtMillis,
+				userName = user.name,
+			),
+		)
 	}
 
 	fun signOut() {
-		settings.clearDiscordAccount()
+		store.clear()
 		DiscordRpcManager.destroy()
 	}
 
@@ -42,19 +48,27 @@ class DiscordAuth @Inject constructor(
 	 * account is then signed out).
 	 */
 	suspend fun validAccessToken(): String? = refreshMutex.withLock {
-		val token = settings.discordAccessToken ?: return null
-		val expiresAt = settings.discordTokenExpiresAt
+		val account = store.account.value ?: return null
+		val token = account.accessToken
+		val expiresAt = account.expiresAtMillis
 		if (expiresAt == 0L || System.currentTimeMillis() < expiresAt - EXPIRY_MARGIN_MS) {
 			return token
 		}
-		val refreshToken = settings.discordRefreshToken
+		val refreshToken = account.refreshToken
 		if (refreshToken == null) {
 			signOut()
 			return null
 		}
 		when (val result = DiscordRpcManager.refreshTokens(refreshToken)) {
 			is DiscordTokenResult.Success -> {
-				storeTokens(result.tokens)
+				store.save(
+					account.copy(
+						accessToken = result.tokens.accessToken,
+						// Discord rotates refresh tokens; keep the old one when a response omits it.
+						refreshToken = result.tokens.refreshToken ?: refreshToken,
+						expiresAtMillis = result.tokens.expiresAtMillis,
+					),
+				)
 				result.tokens.accessToken
 			}
 
@@ -65,12 +79,5 @@ class DiscordAuth @Inject constructor(
 
 			DiscordTokenResult.Failed -> null
 		}
-	}
-
-	private fun storeTokens(tokens: DiscordTokens) {
-		settings.discordAccessToken = tokens.accessToken
-		// Discord rotates refresh tokens; keep the old one when a response omits it.
-		tokens.refreshToken?.let { settings.discordRefreshToken = it }
-		settings.discordTokenExpiresAt = tokens.expiresAtMillis
 	}
 }
