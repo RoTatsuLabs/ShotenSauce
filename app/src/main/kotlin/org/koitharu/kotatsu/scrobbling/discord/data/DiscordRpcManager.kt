@@ -86,7 +86,8 @@ object DiscordRpcManager {
 	// OAuth2 > Redirects of the Discord application.
 	private val redirectUri = "discord-$appId:/authorize/callback"
 
-	enum class Status { Disconnected, Connecting, Connected }
+	/** [Failed]: the presence could not start at all (no library, no Activity, or the SDK refused). */
+	enum class Status { Disconnected, Connecting, Connected, Failed }
 
 	enum class OnlineStatus(val value: Int) {
 		Online(0),
@@ -95,6 +96,7 @@ object DiscordRpcManager {
 	}
 
 	private val lock = Any()
+	private val engineLock = Any()
 
 	/** Serializes the callback pump with native teardown: the SDK must not be freed mid-callback. */
 	private val nativeLock = Any()
@@ -109,6 +111,10 @@ object DiscordRpcManager {
 
 	@Volatile
 	private var hasEngineActivity = false
+
+	/** The Activity the SDK holds. Weak, so this object never keeps one alive by itself. */
+	@Volatile
+	private var engineActivity: WeakReference<Activity>? = null
 
 	@Volatile
 	private var pendingToken: String? = null
@@ -143,7 +149,7 @@ object DiscordRpcManager {
 
 	/** True while connecting or connected, but not while a disconnect is on its way. */
 	val isActive: Boolean
-		get() = _status.value != Status.Disconnected && !disconnecting
+		get() = (_status.value == Status.Connecting || _status.value == Status.Connected) && !disconnecting
 
 	val isReady: Boolean
 		get() = ready
@@ -197,22 +203,28 @@ object DiscordRpcManager {
 			System.loadLibrary("slopsauce_discord")
 		} catch (e: UnsatisfiedLinkError) {
 			Log.e(TAG, "Failed to load slopsauce_discord", e)
+			_status.value = Status.Failed
 			return false
 		}
 		trackActivities(context.applicationContext as Application)
 		// The SDK looks for the Discord app as soon as its client exists, and that needs an
 		// activity already, so one is handed over before the client is created.
-		val engineActivity = activity ?: lastActivity?.get()
-		if (engineActivity == null) {
+		val hostActivity = activity ?: lastActivity?.get()
+		if (hostActivity == null) {
 			Log.w(TAG, "No activity to hand to the SDK")
+			_status.value = Status.Failed
 			return false
 		}
-		attachActivity(engineActivity)
+		attachActivity(hostActivity)
 		if (!nativeInit(appId)) {
 			Log.w(TAG, "nativeInit returned false")
+			// The Activity handed over above is not needed when there is no client.
+			releaseEngineActivity(hostActivity)
+			_status.value = Status.Failed
 			return false
 		}
 		initialized = true
+		if (_status.value == Status.Failed) _status.value = Status.Disconnected
 		callbackJob = scope.launch {
 			while (isActive) {
 				try {
@@ -243,6 +255,9 @@ object DiscordRpcManager {
 			}
 
 			override fun onActivityDestroyed(activity: Activity) {
+				// The SDK keeps the Activity it was given, so a finished one has to be taken back
+				// before it is forgotten here.
+				releaseEngineActivity(activity)
 				if (lastActivity?.get() === activity) lastActivity = null
 			}
 
@@ -275,10 +290,38 @@ object DiscordRpcManager {
 			Log.w(TAG, "setEngineActivity failed", e)
 			return
 		}
+		engineActivity = WeakReference(activity)
 		hasEngineActivity = true
 		val token = pendingToken ?: return
 		pendingToken = null
 		if (initialized) connect(token)
+	}
+
+	/**
+	 * Makes sure the SDK no longer holds [activity]. If it is the Activity the SDK has, the next
+	 * resumed one takes its place; with none to hand over, the SDK's reference is cleared. A
+	 * connection that needs an Activity waits until one is attached again.
+	 */
+	fun releaseEngineActivity(activity: Activity?) {
+		if (activity == null) return
+		synchronized(engineLock) {
+			if (engineActivity?.get() !== activity) return
+			engineActivity = null
+			hasEngineActivity = false
+			val next = lastActivity?.get()?.takeIf { it !== activity && !it.isFinishing && !it.isDestroyed }
+			if (next != null && initialized) {
+				attachActivity(next)
+				return
+			}
+			try {
+				// setEngineActivity(null) would throw, so the SDK's static field is cleared directly.
+				DiscordSocialSdkInit::class.java.getDeclaredField("engineActivity")
+					.apply { isAccessible = true }
+					.set(null, null)
+			} catch (e: Throwable) {
+				Log.w(TAG, "Could not clear the engine activity", e)
+			}
+		}
 	}
 
 	/**
@@ -310,8 +353,9 @@ object DiscordRpcManager {
 			override fun onAuthorizationComplete(error: String?, authCode: String?, returnedState: String?) {
 				if (finished) return
 				finished = true
-				val stateMismatch = returnedState != null && returnedState != expectedState
-				if (!error.isNullOrEmpty() || authCode.isNullOrEmpty() || stateMismatch) {
+				// The state must come back, and unchanged: a missing one is as bad as a wrong one.
+				val stateValid = returnedState != null && returnedState == expectedState
+				if (!error.isNullOrEmpty() || authCode.isNullOrEmpty() || !stateValid) {
 					Log.w(TAG, "Authorization failed or cancelled: $error")
 					finish(null)
 					return

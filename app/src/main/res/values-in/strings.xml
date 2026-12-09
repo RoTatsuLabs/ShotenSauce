@@ -704,6 +704,7 @@
     <string name="collapse">Sembunyikan</string>
     <string name="discord_rpc">Status Aktivitas Discord</string>
     <string name="discord_rpc_summary">Tampilkan status membaca Anda di Discord</string>
+    <string name="discord_presence_failed">Presence Discord gagal dimulai. Buka ulang aplikasi, atau masuk lagi.</string>
     <string name="discord_rpc_description">Membaca manga di ShotenSauce - aplikasi pembaca manga</string>
     <string name="manga_restricted_description">Manga ini tidak tersedia untuk dibaca di sumber ini. Coba cari di sumber lain atau buka di browser untuk informasi lebih lanjut</string>
     <string name="chapters_load_failed">Gagal memuat daftar bab</string>

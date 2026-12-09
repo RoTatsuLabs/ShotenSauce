@@ -12,6 +12,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,11 +24,13 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.Flow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAuth
 import org.koitharu.kotatsu.scrobbling.discord.ui.DiscordLoginActivity
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordPlaceholders
+import org.koitharu.kotatsu.scrobbling.discord.data.DiscordRpcManager
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
@@ -55,6 +58,9 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 		setContent {
 			DropSauceTheme {
 				DiscordScreen(
+					signedInUser = auth.signedInUser,
+					isSignedInInitially = auth.isSignedIn,
+					userNameInitially = auth.userName.orEmpty(),
 					onSignIn = ::openSignIn,
 					onSignOut = auth::signOut,
 				)
@@ -69,6 +75,9 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 
 @Composable
 private fun DiscordScreen(
+	signedInUser: Flow<String?>,
+	isSignedInInitially: Boolean,
+	userNameInitially: String,
 	onSignIn: () -> Unit,
 	onSignOut: () -> Unit,
 ) {
@@ -77,11 +86,14 @@ private fun DiscordScreen(
 	var readingPresence by rememberBooleanPref(AppSettings.KEY_DISCORD_RPC_READING_PRESENCE, false)
 	var showTimestamp by rememberBooleanPref(AppSettings.KEY_DISCORD_RPC_SHOW_TIMESTAMP, true)
 	var activityName by rememberStringPref(AppSettings.KEY_DISCORD_RPC_ACTIVITY_NAME, "")
-	val accessToken by rememberStringPref(AppSettings.KEY_DISCORD_ACCESS_TOKEN, "")
-	val userName by rememberStringPref(AppSettings.KEY_DISCORD_USER_NAME, "")
+	val signedInName by signedInUser.collectAsState(
+		initial = if (isSignedInInitially) userNameInitially else null,
+	)
+	val rpcStatus by DiscordRpcManager.status.collectAsState()
 	var showSignOutDialog by remember { mutableStateOf(false) }
 
-	val isSignedIn = accessToken.isNotEmpty()
+	val isSignedIn = signedInName != null
+	val userName = signedInName.orEmpty()
 	val button1 = rememberButtonPrefs(
 		AppSettings.KEY_DISCORD_RPC_BUTTON1_ENABLED,
 		true,
@@ -104,7 +116,11 @@ private fun DiscordScreen(
 				item { pos ->
 					SwitchSettingsItem(
 						title = stringResource(R.string.discord_rpc),
-						subtitle = stringResource(R.string.discord_rpc_summary),
+						subtitle = if (rpcEnabled && rpcStatus == DiscordRpcManager.Status.Failed) {
+							stringResource(R.string.discord_presence_failed)
+						} else {
+							stringResource(R.string.discord_rpc_summary)
+						},
 						checked = rpcEnabled,
 						onCheckedChange = { rpcEnabled = it },
 						icon = R.drawable.ic_discord,
