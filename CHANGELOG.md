@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-### Fixed
-- The Discord login is now stored encrypted and is no longer included in Android backups or device transfers. Presence that cannot start is shown in the Discord settings
-
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
@@ -47,6 +44,7 @@ TL;DR: Translate manga on the phone from the reader, a secret space that backs i
 - F-Droid build explains why Google sync is GitHub-only
 
 ### Fixed
+- The Discord login is now stored encrypted and is no longer included in Android backups or device transfers. Presence that cannot start is shown in the Discord settings
 - Send progress again no longer sends titles whose tracker is already up to date
 - SFW only mode still showing titles from Mixed extensions
 - Reader and pages list getting stuck reloading on short chapters between long ones
