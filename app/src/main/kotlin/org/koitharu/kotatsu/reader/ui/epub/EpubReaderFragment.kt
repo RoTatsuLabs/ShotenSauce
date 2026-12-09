@@ -1257,6 +1257,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		return (viewHeight - verticalTopPx - verticalBottomPx - padAllowance).coerceAtLeast(1)
 	}
 
+	// LineBreaker's constant is the same number as the deprecated Layout one, and inlined at build time.
+	@SuppressLint("InlinedApi")
 	private fun paginate(spec: PaginateSpec, range: IntRange): List<NativePage> {
 		// Callers load [range] on IO and snapshot [spec] on Main first - safe for Dispatchers.Default.
 		val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
@@ -1427,6 +1429,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		}
 	}
 
+	// LineBreaker's constant is the same number as the deprecated Layout one, and inlined at build time.
+	@SuppressLint("InlinedApi")
 	private fun applyTextStyle(textView: TextView, paged: Boolean) = with(textView) {
 		setTextColor(foregroundColor)
 		setBackgroundColor(backgroundColor)
