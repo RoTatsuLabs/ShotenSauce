@@ -62,6 +62,7 @@ import org.koitharu.kotatsu.parsers.util.find
 import org.koitharu.kotatsu.parsers.util.mapNotNullToSet
 import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.parsers.util.nullIfEmpty
+import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAccount
 import org.koitharu.kotatsu.reader.domain.ReaderColorFilter
 import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerTitleLanguage
 import java.io.File
@@ -1479,35 +1480,25 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val discordButton2Url: String
 		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON2_URL, null).orEmpty()
 
-	/** OAuth2 access token of the Discord account signed in through the Social SDK. */
-	var discordAccessToken: String?
-		get() = prefs.getString(KEY_DISCORD_ACCESS_TOKEN, null)?.trim()?.nullIfEmpty()
-		set(value) = prefs.edit { putString(KEY_DISCORD_ACCESS_TOKEN, value?.nullIfEmpty()) }
-
-	var discordRefreshToken: String?
-		get() = prefs.getString(KEY_DISCORD_REFRESH_TOKEN, null)?.trim()?.nullIfEmpty()
-		set(value) = prefs.edit { putString(KEY_DISCORD_REFRESH_TOKEN, value?.nullIfEmpty()) }
-
-	/** When the access token stops working, in epoch milliseconds, or 0 when it is unknown. */
-	var discordTokenExpiresAt: Long
-		get() = prefs.getLong(KEY_DISCORD_TOKEN_EXPIRES_AT, 0L)
-		set(value) = prefs.edit { putLong(KEY_DISCORD_TOKEN_EXPIRES_AT, value) }
-
-	var discordUserName: String?
-		get() = prefs.getString(KEY_DISCORD_USER_NAME, null)?.nullIfEmpty()
-		set(value) = prefs.edit { putString(KEY_DISCORD_USER_NAME, value?.nullIfEmpty()) }
-
-	fun clearDiscordAccount() = prefs.edit {
-		remove(KEY_DISCORD_ACCESS_TOKEN)
-		remove(KEY_DISCORD_REFRESH_TOKEN)
-		remove(KEY_DISCORD_TOKEN_EXPIRES_AT)
-		remove(KEY_DISCORD_USER_NAME)
+	/**
+	 * The Discord account that older versions kept in these preferences in plain text, or null.
+	 * [removeLegacyDiscordAccount] deletes it once it has been moved to the encrypted store.
+	 */
+	fun readLegacyDiscordAccount(): DiscordAccount? {
+		val access = prefs.getString(KEY_DISCORD_ACCESS_TOKEN, null)?.trim()?.nullIfEmpty() ?: return null
+		return DiscordAccount(
+			accessToken = access,
+			refreshToken = prefs.getString(KEY_DISCORD_REFRESH_TOKEN, null)?.trim()?.nullIfEmpty(),
+			expiresAtMillis = prefs.getLong(KEY_DISCORD_TOKEN_EXPIRES_AT, 0L),
+			userName = prefs.getString(KEY_DISCORD_USER_NAME, null)?.nullIfEmpty(),
+		)
 	}
 
-	/** Removes the user token stored by the removed token-based login. */
-	fun clearLegacyDiscordToken() {
-		if (prefs.contains(KEY_DISCORD_TOKEN_LEGACY)) {
-			prefs.edit { remove(KEY_DISCORD_TOKEN_LEGACY) }
+	fun hasLegacyDiscordAccount(): Boolean = LEGACY_DISCORD_KEYS.any { prefs.contains(it) }
+
+	fun removeLegacyDiscordAccount() {
+		if (hasLegacyDiscordAccount()) {
+			prefs.edit { LEGACY_DISCORD_KEYS.forEach { remove(it) } }
 		}
 	}
 
@@ -2136,13 +2127,23 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DISCORD_RPC_BUTTON2_ENABLED = "discord_rpc_button2_enabled"
 		const val KEY_DISCORD_RPC_BUTTON2_LABEL = "discord_rpc_button2_label"
 		const val KEY_DISCORD_RPC_BUTTON2_URL = "discord_rpc_button2_url"
-		const val KEY_DISCORD_ACCESS_TOKEN = "discord_access_token"
-		const val KEY_DISCORD_REFRESH_TOKEN = "discord_refresh_token"
-		const val KEY_DISCORD_TOKEN_EXPIRES_AT = "discord_token_expires_at"
-		const val KEY_DISCORD_USER_NAME = "discord_user_name"
+		private const val KEY_DISCORD_ACCESS_TOKEN = "discord_access_token"
+		private const val KEY_DISCORD_REFRESH_TOKEN = "discord_refresh_token"
+		private const val KEY_DISCORD_TOKEN_EXPIRES_AT = "discord_token_expires_at"
+		private const val KEY_DISCORD_USER_NAME = "discord_user_name"
 
 		/** Key of the user token the removed token login stored. Only ever cleared, never read. */
 		private const val KEY_DISCORD_TOKEN_LEGACY = "discord_token"
+
+		/** Every key an older version kept the Discord account under, in plain text. */
+		private val LEGACY_DISCORD_KEYS = listOf(
+			KEY_DISCORD_ACCESS_TOKEN,
+			KEY_DISCORD_REFRESH_TOKEN,
+			KEY_DISCORD_TOKEN_EXPIRES_AT,
+			KEY_DISCORD_USER_NAME,
+			KEY_DISCORD_TOKEN_LEGACY,
+		)
+
 		const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 		const val KEY_ONBOARDING_INSTALL_ID = "onboarding_install_id"
 
