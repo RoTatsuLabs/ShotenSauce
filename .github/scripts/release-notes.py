@@ -13,7 +13,7 @@ import re
 import sys
 from pathlib import Path
 
-CATEGORIES = ("New", "Improved", "Removed", "Fixed", "Others")
+CATEGORIES = ("Added", "Changed", "Removed", "Fixed", "Other")
 SUMMARY = "TL;DR: "
 SUMMARY_MAX_CHARS = 240
 # "## Unreleased", "## 1.1.4 (2026-11-15)", and the older "## [1.1.4] - 2026-11-15" are all accepted
