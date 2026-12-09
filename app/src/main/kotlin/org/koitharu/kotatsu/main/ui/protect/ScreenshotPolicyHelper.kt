@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.main.ui.protect
 
 import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.annotation.MainThread
@@ -32,19 +33,30 @@ class ScreenshotPolicyHelper @Inject constructor(
 		(activity as? ContentContainer)?.setupScreenshotPolicy(activity)
 	}
 
-	// The recents thumbnail is taken as the window pauses, so the window is secure only from then on
+	// Android 13+ can switch the recents thumbnail off by itself, which works where a window flag
+	// added at pause time comes too late. It is set on resume as well, so it is in place long before.
+	override fun onActivityResumed(activity: Activity) {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			activity.setRecentsScreenshotEnabled(!settings.isRecentsPreviewHidden)
+			return
+		}
+		if (secureForRecents.remove(activity) == true && secureByPolicy[activity] != true) {
+			activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+		}
+	}
+
+	// Before Android 13 the window is made secure as it pauses, which is when the thumbnail is taken
 	override fun onActivityPaused(activity: Activity) {
-		if (!settings.isRecentsPreviewHidden) return
+		val hidden = settings.isRecentsPreviewHidden
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+			activity.setRecentsScreenshotEnabled(!hidden)
+			return
+		}
+		if (!hidden) return
 		val flags = activity.window.attributes.flags
 		if (flags and WindowManager.LayoutParams.FLAG_SECURE == 0) {
 			activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
 			secureForRecents[activity] = true
-		}
-	}
-
-	override fun onActivityResumed(activity: Activity) {
-		if (secureForRecents.remove(activity) == true && secureByPolicy[activity] != true) {
-			activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
 		}
 	}
 
