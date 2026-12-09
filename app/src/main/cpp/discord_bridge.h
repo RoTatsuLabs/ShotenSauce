@@ -1,6 +1,9 @@
 #pragma once
 
 #include <jni.h>
+#include <atomic>
+#include <cstdint>
+#include <memory>
 #include <mutex>
 #include <string>
 
@@ -18,7 +21,11 @@ public:
     DiscordBridge();
     ~DiscordBridge();
 
-    bool Init(int64_t appId, JavaVM* vm, jclass managerClass, jmethodID statusMethod);
+    /**
+     * Replaces the client. Takes ownership of [managerClass] (a global ref) only when it returns
+     * true; the caller releases it otherwise. [env] releases the previous class ref.
+     */
+    bool Init(JNIEnv* env, int64_t appId, JavaVM* vm, jclass managerClass, jmethodID statusMethod);
     void SetTokenAndConnect(const char* token);
     void SetActivity(
         int activityType,
@@ -37,11 +44,17 @@ public:
     void RunCallbacks();
 
 private:
-    void DestroyLocked(JNIEnv* env);
-    void FireStatusChanged(int statusCode, bool ready, bool authorized);
+    void FireStatusChanged(int statusCode, bool ready, bool authorized, uint64_t generation);
+    /** The client when it is connected and ready, else null. Never call into it under mutex_. */
+    std::shared_ptr<discordpp::Client> ReadyClient();
 
+    // Lock order: mutex_ is a leaf. No SDK call and no call into Kotlin is made while holding it.
+    // The client is shared so a call that already copied it stays valid across Destroy()/Init(), and
+    // generation_ lets a callback of an older client see that it is stale and do nothing.
     std::mutex mutex_;
-    discordpp::Client* client_;
+    std::shared_ptr<discordpp::Client> client_;
+    std::atomic<uint64_t> nextGeneration_{0};
+    uint64_t generation_ = 0;
     bool ready_;
     bool authorized_;
     JavaVM* javaVm_;

@@ -12,32 +12,24 @@
 DiscordBridge g_discordBridge;
 
 DiscordBridge::DiscordBridge()
-    : client_(nullptr), ready_(false), authorized_(false),
+    : ready_(false), authorized_(false),
       javaVm_(nullptr), managerClass_(nullptr), statusMethod_(nullptr) {}
 
 DiscordBridge::~DiscordBridge() = default;
 
-bool DiscordBridge::Init(int64_t appId, JavaVM* vm, jclass managerClass, jmethodID statusMethod) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (client_) {
-        delete client_;
-        client_ = nullptr;
-    }
-    ready_ = false;
-    authorized_ = false;
-    javaVm_ = vm;
-    managerClass_ = managerClass;
-    statusMethod_ = statusMethod;
-
+bool DiscordBridge::Init(JNIEnv* env, int64_t appId, JavaVM* vm, jclass managerClass, jmethodID statusMethod) {
+    const uint64_t gen = ++nextGeneration_;
+    std::shared_ptr<discordpp::Client> fresh;
     try {
-        client_ = new discordpp::Client();
-        client_->SetApplicationId(static_cast<uint64_t>(appId));
-        client_->SetStatusChangedCallback(
-            [this](discordpp::Client::Status status, discordpp::Client::Error error, int32_t detail) {
+        fresh = std::make_shared<discordpp::Client>();
+        fresh->SetApplicationId(static_cast<uint64_t>(appId));
+        fresh->SetStatusChangedCallback(
+            [this, gen](discordpp::Client::Status status, discordpp::Client::Error error, int32_t detail) {
                 bool ready;
                 bool authorized;
                 {
                     std::lock_guard<std::mutex> lk(mutex_);
+                    if (gen != generation_) return;
                     if (status == discordpp::Client::Status::Ready) {
                         ready_ = true;
                     } else if (status == discordpp::Client::Status::Disconnected) {
@@ -49,39 +41,87 @@ bool DiscordBridge::Init(int64_t appId, JavaVM* vm, jclass managerClass, jmethod
                 LOGI("Status changed: status=%d error=%d detail=%d ready=%d",
                      static_cast<int>(status), static_cast<int>(error), detail, ready ? 1 : 0);
                 // Called without the lock held: Kotlin may call straight back into the bridge.
-                FireStatusChanged(static_cast<int>(status), ready, authorized);
+                FireStatusChanged(static_cast<int>(status), ready, authorized, gen);
             });
-        return true;
     } catch (const std::exception& e) {
         LOGE("Init failed: %s", e.what());
+        return false;
     } catch (...) {
         LOGE("Init failed with an unknown exception");
+        return false;
     }
-    delete client_;
-    client_ = nullptr;
-    return false;
+
+    std::shared_ptr<discordpp::Client> old;
+    jclass oldClass;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        // A Destroy() or a newer Init() that started after this one wins.
+        if (gen < generation_) return false;
+        generation_ = gen;
+        old = std::move(client_);
+        oldClass = managerClass_;
+        client_ = std::move(fresh);
+        ready_ = false;
+        authorized_ = false;
+        javaVm_ = vm;
+        managerClass_ = managerClass;
+        statusMethod_ = statusMethod;
+    }
+    // The old client is shut down outside the lock: its callbacks are stale now and ignored.
+    if (old) {
+        try {
+            old->Disconnect();
+        } catch (...) {
+            LOGW("Init: Disconnect of the previous client threw (ignored)");
+        }
+        old.reset();
+    }
+    if (env && oldClass) env->DeleteGlobalRef(oldClass);
+    return true;
+}
+
+std::shared_ptr<discordpp::Client> DiscordBridge::ReadyClient() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return ready_ ? client_ : nullptr;
 }
 
 void DiscordBridge::SetTokenAndConnect(const char* token) {
     if (!token) return;
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!client_) {
+    std::shared_ptr<discordpp::Client> client;
+    uint64_t gen;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        client = client_;
+        gen = generation_;
+    }
+    if (!client) {
         LOGW("SetTokenAndConnect: no client");
         return;
     }
     try {
-        client_->UpdateToken(
+        client->UpdateToken(
             discordpp::AuthorizationTokenType::Bearer,
             std::string(token),
-            [this](discordpp::ClientResult result) {
+            [this, gen](discordpp::ClientResult result) {
                 if (!result.Successful()) {
                     LOGE("UpdateToken failed: %s (%d)", result.Error().c_str(), result.ErrorCode());
                     return;
                 }
-                std::lock_guard<std::mutex> lk(mutex_);
-                authorized_ = true;
-                if (client_ && !ready_) {
-                    client_->Connect();
+                std::shared_ptr<discordpp::Client> toConnect;
+                {
+                    std::lock_guard<std::mutex> lk(mutex_);
+                    if (gen != generation_ || !client_) return;
+                    authorized_ = true;
+                    if (!ready_) toConnect = client_;
+                }
+                if (toConnect) {
+                    try {
+                        toConnect->Connect();
+                    } catch (const std::exception& e) {
+                        LOGE("Connect threw: %s", e.what());
+                    } catch (...) {
+                        LOGE("Connect threw an unknown exception");
+                    }
                 }
             });
     } catch (const std::exception& e) {
@@ -100,8 +140,8 @@ void DiscordBridge::SetActivity(
     const char* button1Label, const char* button1Url,
     const char* button2Label, const char* button2Url
 ) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!client_ || !ready_) {
+    auto client = ReadyClient();
+    if (!client) {
         LOGW("SetActivity: client is not ready");
         return;
     }
@@ -139,7 +179,7 @@ void DiscordBridge::SetActivity(
             activity.AddButton(std::move(button));
         }
 
-        client_->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
+        client->UpdateRichPresence(std::move(activity), [](discordpp::ClientResult result) {
             if (!result.Successful()) {
                 LOGE("UpdateRichPresence failed: %s (%d)", result.Error().c_str(), result.ErrorCode());
             }
@@ -152,10 +192,10 @@ void DiscordBridge::SetActivity(
 }
 
 void DiscordBridge::SetOnlineStatus(int statusType) {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!client_ || !ready_) return;
+    auto client = ReadyClient();
+    if (!client) return;
     try {
-        client_->SetOnlineStatus(
+        client->SetOnlineStatus(
             static_cast<discordpp::StatusType>(statusType),
             [](discordpp::ClientResult result) {
                 if (!result.Successful()) {
@@ -171,10 +211,10 @@ void DiscordBridge::SetOnlineStatus(int statusType) {
 
 /** Current discordpp::StatusType of the signed-in user, or -1 when it can't be read. */
 int DiscordBridge::GetOnlineStatus() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!client_ || !ready_) return -1;
+    auto client = ReadyClient();
+    if (!client) return -1;
     try {
-        auto user = client_->GetCurrentUserV2();
+        auto user = client->GetCurrentUserV2();
         if (!user) return -1;
         return static_cast<int>(user->Status());
     } catch (const std::exception& e) {
@@ -186,10 +226,10 @@ int DiscordBridge::GetOnlineStatus() {
 }
 
 void DiscordBridge::Clear() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!client_ || !ready_) return;
+    auto client = ReadyClient();
+    if (!client) return;
     try {
-        client_->UpdateRichPresence(discordpp::Activity(), [](discordpp::ClientResult result) {
+        client->UpdateRichPresence(discordpp::Activity(), [](discordpp::ClientResult result) {
             if (!result.Successful()) {
                 LOGE("Clear failed: %s (%d)", result.Error().c_str(), result.ErrorCode());
             }
@@ -202,37 +242,21 @@ void DiscordBridge::Clear() {
 }
 
 void DiscordBridge::Disconnect() {
-    std::lock_guard<std::mutex> lock(mutex_);
-    if (!client_) return;
+    std::shared_ptr<discordpp::Client> client;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        client = client_;
+        ready_ = false;
+        authorized_ = false;
+    }
+    if (!client) return;
     try {
-        client_->Disconnect();
+        client->Disconnect();
     } catch (const std::exception& e) {
         LOGE("Disconnect threw: %s", e.what());
     } catch (...) {
         LOGE("Disconnect threw an unknown exception");
     }
-    ready_ = false;
-    authorized_ = false;
-}
-
-void DiscordBridge::DestroyLocked(JNIEnv* env) {
-    ready_ = false;
-    authorized_ = false;
-    if (client_) {
-        try {
-            client_->Disconnect();
-        } catch (...) {
-            LOGW("Destroy: Disconnect threw (ignored)");
-        }
-        delete client_;
-        client_ = nullptr;
-    }
-    if (env && managerClass_) {
-        env->DeleteGlobalRef(managerClass_);
-    }
-    managerClass_ = nullptr;
-    statusMethod_ = nullptr;
-    javaVm_ = nullptr;
 }
 
 void DiscordBridge::Destroy() {
@@ -250,10 +274,30 @@ void DiscordBridge::Destroy() {
             env = nullptr;
         }
     }
+
+    std::shared_ptr<discordpp::Client> old;
+    jclass cls;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        DestroyLocked(env);
+        // Callbacks of the client being torn down (and of any Init() still in flight) are stale now.
+        generation_ = ++nextGeneration_;
+        ready_ = false;
+        authorized_ = false;
+        old = std::move(client_);
+        cls = managerClass_;
+        managerClass_ = nullptr;
+        statusMethod_ = nullptr;
+        javaVm_ = nullptr;
     }
+    if (old) {
+        try {
+            old->Disconnect();
+        } catch (...) {
+            LOGW("Destroy: Disconnect threw (ignored)");
+        }
+        old.reset();
+    }
+    if (env && cls) env->DeleteGlobalRef(cls);
     if (attached) {
         vm->DetachCurrentThread();
     }
@@ -269,17 +313,14 @@ void DiscordBridge::RunCallbacks() {
     }
 }
 
-void DiscordBridge::FireStatusChanged(int statusCode, bool ready, bool authorized) {
+void DiscordBridge::FireStatusChanged(int statusCode, bool ready, bool authorized, uint64_t generation) {
     JavaVM* vm;
-    jclass cls;
-    jmethodID method;
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        if (generation != generation_) return;
         vm = javaVm_;
-        cls = managerClass_;
-        method = statusMethod_;
     }
-    if (!vm || !cls || !method) return;
+    if (!vm) return;
 
     JNIEnv* env = nullptr;
     bool attached = false;
@@ -291,11 +332,26 @@ void DiscordBridge::FireStatusChanged(int statusCode, bool ready, bool authorize
     } else if (envStatus != JNI_OK) {
         return;
     }
-    env->CallStaticVoidMethod(
-        cls, method, static_cast<jint>(statusCode),
-        static_cast<jboolean>(ready), static_cast<jboolean>(authorized));
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
+
+    // A local ref taken under the lock keeps the class valid even if Destroy() releases the global
+    // ref while this call is running.
+    jclass cls = nullptr;
+    jmethodID method = nullptr;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (generation == generation_ && managerClass_ && statusMethod_) {
+            cls = static_cast<jclass>(env->NewLocalRef(managerClass_));
+            method = statusMethod_;
+        }
+    }
+    if (cls) {
+        env->CallStaticVoidMethod(
+            cls, method, static_cast<jint>(statusCode),
+            static_cast<jboolean>(ready), static_cast<jboolean>(authorized));
+        if (env->ExceptionCheck()) {
+            env->ExceptionClear();
+        }
+        env->DeleteLocalRef(cls);
     }
     if (attached) {
         vm->DetachCurrentThread();
@@ -342,7 +398,7 @@ JNIEXPORT jboolean JNICALL JNI_FN(nativeInit)(JNIEnv* env, jobject /*thiz*/, jlo
         if (global) env->DeleteGlobalRef(global);
         return JNI_FALSE;
     }
-    if (!g_discordBridge.Init(static_cast<int64_t>(appId), vm, global, method)) {
+    if (!g_discordBridge.Init(env, static_cast<int64_t>(appId), vm, global, method)) {
         env->DeleteGlobalRef(global);
         return JNI_FALSE;
     }
