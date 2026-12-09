@@ -2,6 +2,7 @@
 <resources>
 	<string name="url_github" translatable="false">https://github.com/RoTatsuLabs/ShotenSauce</string>
 	<string name="url_discord_web" translatable="false">https://discord.gg/PTd2bYgz9m</string>
+	<string name="url_shotensauce_discord" translatable="false">https://discord.gg/6BsAKp4XUN</string>
 	<string name="url_dropsauce_website" translatable="false">https://drop-sauce.app/</string>
 	<string name="url_user_manual" translatable="false">https://drop-sauce.app/guide/</string>
 	<string name="github_updates_repo" translatable="false">RoTatsuLabs/ShotenSauce</string>

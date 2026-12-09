@@ -1537,6 +1537,7 @@
     <string name="discord_button_read_chapter">Read chapter</string>
     <string name="discord_rpc_summary">Show your reading status on Discord</string>
     <string name="discord_presence_failed">Discord presence could not start. Open the app again, or sign in again.</string>
+    <string name="shotensauce_discord" translatable="false">ShotenSauce Discord</string>
     <string name="upstream_discord" translatable="false">DropSauce Discord (upstream)</string>
     <string name="about_fork_of" translatable="false">Fork of DropSauce by HuzaifaKhalid1311</string>
     <string name="discord_rpc_description">Reading manga on ShotenSauce - a manga reader app</string>
