@@ -5,6 +5,9 @@
 ### Added
 - A ShotenSauce Discord invite in About, next to the DropSauce one
 
+### Changed
+- Importing from a tracker now also moves your reading progress to the chapter the tracker has, and titles that could not be linked are offered again on the next scan
+
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
