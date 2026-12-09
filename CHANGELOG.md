@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### New
+- A ShotenSauce Discord invite in About, next to the DropSauce one
+
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.

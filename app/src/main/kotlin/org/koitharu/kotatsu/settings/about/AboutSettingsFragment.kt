@@ -279,6 +279,15 @@ private fun AboutScreen(
 				}
 				item { pos ->
 					ActionSettingsItem(
+						title = stringResource(R.string.shotensauce_discord),
+						subtitle = stringResource(R.string.url_shotensauce_discord),
+						icon = R.drawable.ic_discord,
+						shape = pos.shape,
+						onClick = { onOpenLink(R.string.url_shotensauce_discord, R.string.discord) },
+					)
+				}
+				item { pos ->
+					ActionSettingsItem(
 						title = stringResource(R.string.upstream_discord),
 						subtitle = stringResource(R.string.url_discord_web),
 						icon = R.drawable.ic_discord,
