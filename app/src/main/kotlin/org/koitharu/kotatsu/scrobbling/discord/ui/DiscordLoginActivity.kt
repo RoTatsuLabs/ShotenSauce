@@ -48,6 +48,12 @@ class DiscordLoginActivity : ComponentActivity() {
 		}
 	}
 
+	override fun onDestroy() {
+		// The SDK keeps the Activity it was given: hand it over to the next screen or let it go.
+		DiscordRpcManager.releaseEngineActivity(this)
+		super.onDestroy()
+	}
+
 	private fun fail() {
 		Toast.makeText(this, R.string.discord_sign_in_failed, Toast.LENGTH_SHORT).show()
 		setResult(RESULT_CANCELED)
