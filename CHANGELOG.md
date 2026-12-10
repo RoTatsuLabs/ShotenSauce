@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- The Static app icon is no longer larger in dark mode and now matches the size of the other icons
+
 
 ## 1.2.3 (2026-12-08)
 
