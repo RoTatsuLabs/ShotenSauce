@@ -93,6 +93,13 @@ class SearchActivity : BaseActivity<ActivitySearchBinding>() {
 				if (!pickForImport(manga)) router.openDetails(manga)
 			}
 
+			// While picking for the import a long press looks at the title instead of selecting it
+			override fun onMangaLongClick(item: MangaListModel): Boolean {
+				if (importPickKey == null) return false
+				router.openDetails(item.toMangaWithOverride())
+				return true
+			}
+
 			override fun onReadClick(manga: Manga) {
 				if (!pickForImport(manga)) router.openReader(manga)
 			}
@@ -159,9 +166,13 @@ class SearchActivity : BaseActivity<ActivitySearchBinding>() {
 		if (isPicking) return true
 		isPicking = true
 		lifecycleScope.launch {
-			importer.pickFound(key, manga)
-			Toast.makeText(this@SearchActivity, getString(R.string.tracker_import_picked, manga.title), Toast.LENGTH_SHORT).show()
-			finish()
+			if (importer.pickFound(key, manga)) {
+				Toast.makeText(this@SearchActivity, getString(R.string.tracker_import_picked, manga.title), Toast.LENGTH_SHORT).show()
+				finish()
+			} else {
+				Toast.makeText(this@SearchActivity, R.string.tracker_import_pick_empty, Toast.LENGTH_LONG).show()
+				isPicking = false
+			}
 		}
 		return true
 	}

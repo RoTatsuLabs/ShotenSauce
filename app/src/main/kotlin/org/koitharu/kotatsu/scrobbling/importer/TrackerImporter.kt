@@ -192,8 +192,15 @@ class TrackerImporter @Inject constructor(
 	/**
 	 * Picks [manga], found by the user's own search, for the item [key]: it joins the candidates and is chosen
 	 * and ticked, so it moves to the matched list.
+	 *
+	 * The chapters are loaded first, since a title without any is of no use for the import.
+	 * @return `false` when the title could not be loaded or has no chapters, and nothing was picked
 	 */
-	suspend fun pickFound(key: String, manga: Manga) {
+	suspend fun pickFound(key: String, found: Manga): Boolean {
+		val manga = runCatchingCancellable { mangaRepositoryFactory.create(found.source).getDetails(found) }
+			.onFailure { it.printStackTraceDebug() }
+			.getOrNull()
+		if (manga == null || manga.chapters.isNullOrEmpty()) return false
 		store.load()
 		if (_session.value.items.isEmpty()) {
 			val saved = store.state.value.session
@@ -216,6 +223,14 @@ class TrackerImporter @Inject constructor(
 				item.copy(candidates = listOf(candidate) + item.candidates, chosen = 0, checked = true)
 			}
 		}
+		return true
+	}
+
+	/** Drops the item [key] from the results and keeps later scans from offering it again. */
+	suspend fun skip(key: String) {
+		store.update { it.copy(handled = it.handled + key) }
+		_session.update { s -> s.copy(items = s.items.filterNot { it.key == key }) }
+		saveNow()
 	}
 
 	fun pick(key: String, index: Int) = edit(key) {

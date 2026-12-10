@@ -1756,8 +1756,10 @@
         <item quantity="other">%1$d titles added to favourites</item>
     </plurals>
     <string name="tracker_import_search">Search in sources</string>
-    <string name="tracker_import_pick_hint">Tap a result to use it for the import</string>
+    <string name="tracker_import_pick_hint">Tap a result to use it for the import, long press to look at it first</string>
     <string name="tracker_import_picked">Picked %1$s for the import</string>
+    <string name="tracker_import_pick_empty">That title has no chapters or could not be loaded, so it was not picked</string>
+    <string name="tracker_import_skip">Skip this title</string>
     <string name="tracker_import_not_found">Not found in your sources</string>
     <string name="secret_lock_now">Lock now</string>
     <string name="secret_lock_now_summary">Leave the secret space and return to the main app</string>

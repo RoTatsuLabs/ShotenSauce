@@ -1648,8 +1648,10 @@
         <item quantity="other">%1$d judul ditambahkan ke favorit</item>
     </plurals>
     <string name="tracker_import_search">Cari di sumber</string>
-    <string name="tracker_import_pick_hint">Ketuk hasil untuk dipakai pada impor</string>
+    <string name="tracker_import_pick_hint">Ketuk hasil untuk dipakai pada impor, tekan lama untuk melihatnya dulu</string>
     <string name="tracker_import_picked">%1$s dipilih untuk impor</string>
+    <string name="tracker_import_pick_empty">Judul itu tidak punya chapter atau gagal dimuat, jadi tidak dipilih</string>
+    <string name="tracker_import_skip">Lewati judul ini</string>
     <string name="tracker_import_not_found">Tidak ditemukan di sumber Anda</string>
     <string name="secret_lock_now">Kunci sekarang</string>
     <string name="secret_lock_now_summary">Keluar dari ruang rahasia dan kembali ke aplikasi utama</string>
