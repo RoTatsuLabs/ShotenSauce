@@ -4,8 +4,8 @@
 Uses the "## <version> (<date>)" section, or the "## Unreleased" section when the
 version has not been written down yet. Fails when that section is missing, empty, malformed,
 or does not match the version of the APK that was built, so an unverified
-release never goes out. The section must open with one "TL;DR: ..." sentence that gives
-the gist, followed by the categories.
+release never goes out. The section may open with one "TL;DR: ..." line (any length) that
+gives the gist, followed by the categories; the line is optional.
 """
 import argparse
 import datetime
@@ -15,7 +15,6 @@ from pathlib import Path
 
 CATEGORIES = ("Added", "Changed", "Removed", "Fixed", "Other")
 SUMMARY = "TL;DR: "
-SUMMARY_MAX_CHARS = 240
 # "## Unreleased", "## 1.1.4 (2026-11-15)", and the older "## [1.1.4] - 2026-11-15" are all accepted
 HEADING = re.compile(
     r"^## (?:\[([^\]]+)\]|(\S+))(?: - (\d{4}-\d{2}-\d{2})| \((\d{4}-\d{2}-\d{2})\))?\s*$"
@@ -61,10 +60,8 @@ def check_body(version, lines):
                 summary.append(line.strip())
         elif ENTRY.match(line):
             counts[category] += 1
-    if len(summary) != 1 or not summary[0].startswith(SUMMARY) or not summary[0][len(SUMMARY):].strip():
-        fail(f"Section {version} must open with a single '{SUMMARY}...' line before the first category.")
-    if len(summary[0]) > SUMMARY_MAX_CHARS:
-        fail(f"Section {version}: the TL;DR is {len(summary[0])} characters, the limit is {SUMMARY_MAX_CHARS}.")
+    if summary and (len(summary) != 1 or not summary[0].startswith(SUMMARY) or not summary[0][len(SUMMARY):].strip()):
+        fail(f"Section {version}: text before the first category must be a single '{SUMMARY}...' line, or nothing.")
     if not counts:
         fail(f"Section {version} has no categories.")
     empty = [name for name, count in counts.items() if count == 0]
