@@ -10,6 +10,9 @@
 - "Search in sources" in the tracker import now picks the result you tap for that title instead of opening it; a long press opens it first, and a title without chapters is refused
 - The tracker import can skip a title for good with "Skip this title"
 
+### Fixed
+- The Static app icon is no longer larger in dark mode and now matches the size of the other icons
+
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.
