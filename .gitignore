@@ -43,6 +43,3 @@ CLAUDE.md
 
 /docs/superpowers/
 __pycache__/
-
-# Rust build output
-/app/src/main/rust/target
