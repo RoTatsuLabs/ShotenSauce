@@ -148,21 +148,18 @@ class PaddleOcr(
         val inputWidth = (((source.width * scale).roundToInt() + 31) / 32 * 32).coerceAtLeast(32)
         val inputHeight = (((source.height * scale).roundToInt() + 31) / 32 * 32).coerceAtLeast(32)
         val plane = inputWidth * inputHeight
+        val input = FloatArray(3 * plane)
         val pixels = IntArray(source.width * source.height)
         source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
-        val input = NativeVision.scaleToTensor(
-            pixels, source.width, source.height, inputWidth, inputHeight, MEAN, STD,
-        ) ?: FloatArray(3 * plane).also { target ->
-            for (y in 0 until inputHeight) {
-                val sourceY = (y * source.height / inputHeight).coerceIn(0, source.height - 1)
-                for (x in 0 until inputWidth) {
-                    val sourceX = (x * source.width / inputWidth).coerceIn(0, source.width - 1)
-                    val color = pixels[sourceY * source.width + sourceX]
-                    val index = y * inputWidth + x
-                    target[index] = ((Color.red(color) / 255f) - MEAN[0]) / STD[0]
-                    target[plane + index] = ((Color.green(color) / 255f) - MEAN[1]) / STD[1]
-                    target[2 * plane + index] = ((Color.blue(color) / 255f) - MEAN[2]) / STD[2]
-                }
+        for (y in 0 until inputHeight) {
+            val sourceY = (y * source.height / inputHeight).coerceIn(0, source.height - 1)
+            for (x in 0 until inputWidth) {
+                val sourceX = (x * source.width / inputWidth).coerceIn(0, source.width - 1)
+                val color = pixels[sourceY * source.width + sourceX]
+                val index = y * inputWidth + x
+                input[index] = ((Color.red(color) / 255f) - MEAN[0]) / STD[0]
+                input[plane + index] = ((Color.green(color) / 255f) - MEAN[1]) / STD[1]
+                input[2 * plane + index] = ((Color.blue(color) / 255f) - MEAN[2]) / STD[2]
             }
         }
         val output = OnnxTensor.createTensor(
@@ -176,29 +173,6 @@ class PaddleOcr(
                 values[0][0]
             }
         }
-        val boxes = ArrayList<Box>()
-        val scaleX = source.width.toFloat() / inputWidth
-        val scaleY = source.height.toFloat() / inputHeight
-        fun addBox(minX: Int, minY: Int, maxX: Int, maxY: Int) {
-            val width = maxX - minX + 1
-            val height = maxY - minY + 1
-            // Paddle's offset distance: area * ratio / perimeter. Sizing it from
-            // the long side padded wide lines into their neighbours.
-            val pad = width.toFloat() * height * UNCLIP / (2f * (width + height))
-            boxes += Box(
-                left = ((minX - pad) * scaleX).coerceIn(0f, source.width.toFloat()),
-                top = ((minY - pad) * scaleY).coerceIn(0f, source.height.toFloat()),
-                right = ((maxX + pad) * scaleX).coerceIn(0f, source.width.toFloat()),
-                bottom = ((maxY + pad) * scaleY).coerceIn(0f, source.height.toFloat()),
-            )
-        }
-        val flat = FloatArray(plane)
-        for (y in 0 until inputHeight) System.arraycopy(output[y], 0, flat, y * inputWidth, inputWidth)
-        val blobs = NativeVision.findBlobs(flat, inputWidth, inputHeight, THRESHOLD, MIN_CELLS, BOX_SCORE, MIN_SIDE)
-        if (blobs != null) {
-            for (i in blobs.indices step 4) addBox(blobs[i], blobs[i + 1], blobs[i + 2], blobs[i + 3])
-            return boxes.take(MAX_LINES)
-        }
         val mask = BooleanArray(plane)
         for (y in 0 until inputHeight) {
             val row = y * inputWidth
@@ -206,6 +180,7 @@ class PaddleOcr(
                 if (output[y][x] > THRESHOLD) mask[row + x] = true
             }
         }
+        val boxes = ArrayList<Box>()
         val visited = BooleanArray(plane)
         val queue = IntArray(plane)
         for (start in mask.indices) {
@@ -248,7 +223,17 @@ class PaddleOcr(
             val width = maxX - minX + 1
             val height = maxY - minY + 1
             if (min(width, height) < MIN_SIDE) continue
-            addBox(minX, minY, maxX, maxY)
+            // Paddle's offset distance: area * ratio / perimeter. Sizing it from
+            // the long side padded wide lines into their neighbours.
+            val pad = width.toFloat() * height * UNCLIP / (2f * (width + height))
+            val scaleX = source.width.toFloat() / inputWidth
+            val scaleY = source.height.toFloat() / inputHeight
+            boxes += Box(
+                left = ((minX - pad) * scaleX).coerceIn(0f, source.width.toFloat()),
+                top = ((minY - pad) * scaleY).coerceIn(0f, source.height.toFloat()),
+                right = ((maxX + pad) * scaleX).coerceIn(0f, source.width.toFloat()),
+                bottom = ((maxY + pad) * scaleY).coerceIn(0f, source.height.toFloat()),
+            )
         }
         return boxes.take(MAX_LINES)
     }
