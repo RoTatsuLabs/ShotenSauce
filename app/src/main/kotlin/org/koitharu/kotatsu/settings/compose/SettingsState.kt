@@ -25,14 +25,14 @@ import kotlin.math.roundToInt
 fun rememberBooleanPref(key: String, defaultValue: Boolean): MutableState<Boolean> =
 	rememberPrefValue(
 		key = key,
-		read = { prefs -> prefs.getBoolean(key, defaultValue) },
+		read = { prefs -> prefs.booleanOrDefault(key, defaultValue) },
 		write = { prefs, value -> prefs.edit { putBoolean(key, value) } },
 	)
 
 @Composable
 fun rememberIntPref(key: String, defaultValue: Int): MutableState<Int> = rememberPrefValue(
 	key = key,
-	read = { prefs -> prefs.getInt(key, defaultValue) },
+	read = { prefs -> prefs.intOrDefault(key, defaultValue) },
 	write = { prefs, value -> prefs.edit { putInt(key, value) } },
 )
 
@@ -62,7 +62,7 @@ fun rememberDetailsBackdropBlurPref(key: String, defaultValue: Int): MutableStat
 fun rememberStringPref(key: String, defaultValue: String): MutableState<String> =
 	rememberPrefValue(
 		key = key,
-		read = { prefs -> prefs.getString(key, defaultValue) ?: defaultValue },
+		read = { prefs -> prefs.stringOrDefault(key, defaultValue) },
 		write = { prefs, value -> prefs.edit { putString(key, value) } },
 	)
 
@@ -99,6 +99,40 @@ fun rememberReadingIndicatorPref(key: String): MutableState<String> =
 		},
 		write = { prefs, value -> prefs.edit { putString(key, value) } },
 	)
+
+/*
+ * A restored backup or an older build can leave a value of another type under a key, and the
+ * typed getters then throw ClassCastException while a screen is composing, so opening the screen
+ * crashes the app. These readers fall back to the stored value converted to the wanted type, or
+ * to the default, and the next write replaces the odd value with a proper one.
+ */
+
+private fun SharedPreferences.booleanOrDefault(key: String, default: Boolean): Boolean = try {
+	getBoolean(key, default)
+} catch (e: ClassCastException) {
+	when (val stored = all[key]) {
+		is Number -> stored.toInt() != 0
+		is String -> stored.equals("true", ignoreCase = true) || stored == "1"
+		else -> default
+	}
+}
+
+private fun SharedPreferences.intOrDefault(key: String, default: Int): Int = try {
+	getInt(key, default)
+} catch (e: ClassCastException) {
+	when (val stored = all[key]) {
+		is Number -> stored.toInt()
+		is Boolean -> if (stored) 1 else 0
+		is String -> stored.toIntOrNull() ?: default
+		else -> default
+	}
+}
+
+private fun SharedPreferences.stringOrDefault(key: String, default: String): String = try {
+	getString(key, default) ?: default
+} catch (e: ClassCastException) {
+	all[key]?.toString() ?: default
+}
 
 /**
  * Generic underlying primitive used by the typed helpers above. Hooks an
