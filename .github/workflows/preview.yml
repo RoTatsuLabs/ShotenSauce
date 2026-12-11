@@ -4,8 +4,9 @@ name: Preview Build
 # The preview build type is a copy of release (shrunk, no debug-only tooling) with its own applicationId
 # suffix, so it installs alongside the store build. It is signed with the release keystore, so previews
 # update over each other; without the signing secrets it falls back to the runner's throwaway debug key.
-# Only the arm64-v8a APK is built. It is published as a workflow artifact (zipped by GitHub), and its
-# file name and SHA-256 hash go to the run summary.
+# Only the arm64-v8a APK is built. It is kept as a workflow artifact for two days and published as the
+# "preview" pre-release, which each new preview replaces (tag and assets), so there is always one. Its
+# file name and SHA-256 hash go to the run summary and the release notes.
 on:
   workflow_dispatch:
 
@@ -26,6 +27,8 @@ jobs:
     if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    outputs:
+      artifact: ${{ steps.apk.outputs.base }}-arm64-v8a
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -111,3 +114,67 @@ jobs:
       - name: Remove signing keystore
         if: always()
         run: rm -f "$RUNNER_TEMP/release.keystore"
+
+  publish:
+    name: Publish pre-release
+    needs: preview
+    if: github.actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Write access creates the release. The build job above stays read-only.
+    permissions:
+      contents: write
+    # Two previews must not delete and create the release at the same time.
+    concurrency:
+      group: preview-publish
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: preview
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download the APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.preview.outputs.artifact }}
+          path: out
+
+      - name: Write the release notes
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(out/*.apk)
+          [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one APK, found ${#files[@]}"; exit 1; }
+          apk="${files[0]}"
+          {
+            echo "**Preview build of \`$GITHUB_REF_NAME\`** at \`$(git rev-parse --short HEAD)\`, no dev tooling."
+            echo "It installs as a separate app (\`$PACKAGE_ID\`, \"ShotenSauce Preview\") and is replaced by the next preview."
+            echo ""
+            echo "| File | Size | SHA-256 |"
+            echo "| --- | --- | --- |"
+            echo "| \`$(basename "$apk")\` | $(du -h "$apk" | cut -f1) | \`$(sha256sum "$apk" | awk '{print $1}')\` |"
+            unreleased="$(awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/./,$!d; s/^### /#### /')"
+            if [ -n "$unreleased" ]; then
+              echo ""
+              echo "### Not released yet"
+              echo ""
+              echo "$unreleased"
+            fi
+          } > notes.md
+
+      # A new preview replaces the old one: the release and its tag are deleted, then created again at
+      # this commit. It is a pre-release and never the latest release.
+      - name: Replace the pre-release
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "ShotenSauce Preview $(git rev-parse --short HEAD)" --notes-file notes.md \
+            --prerelease --latest=false out/*.apk
+          echo "Pre-release: $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
