@@ -7,6 +7,7 @@
 
 ### Fixed
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
+- Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
 
 
 ## 1.2.3 (2026-12-08)
