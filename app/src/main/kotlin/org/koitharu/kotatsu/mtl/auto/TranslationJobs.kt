@@ -260,6 +260,15 @@ object TranslationJobs {
         }
         val found = read.text.count { it.source.isNotBlank() }
         PipelineLog.line("translate job: ${read.label} has $found line(s) of text")
+        // A box with nothing readable in it is artwork or a mark, so it stays as drawn instead of
+        // being erased to a blank patch
+        val unread = read.text.count { it.source.isBlank() }
+        if (found > 0 && unread > 0) {
+            PipelineLog.line("translate job: $unread box(es) with nothing to read are left as drawn")
+            val cleaned = read.copy(text = read.text.filter { it.source.isNotBlank() })
+            projects.savePage(projectId, cleaned, Stage.OCR, read)
+            read = cleaned
+        }
         // Nothing to translate: say so, and skip the slow cleaning of a page that stays as it is
         if (found == 0) return Outcome(read, emptyList(), ok = true, empty = true)
         val skipped = ArrayList<Box>()

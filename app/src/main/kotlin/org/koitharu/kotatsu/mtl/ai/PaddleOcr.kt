@@ -93,7 +93,7 @@ class PaddleOcr(
     }
 
     override fun findLines(source: Bitmap): List<Box> =
-        runCatching { detectLines(source) }.getOrDefault(emptyList())
+        runCatching { pageLines(source) }.getOrDefault(emptyList())
 
     override suspend fun recognizePage(
         source: Bitmap,
@@ -101,7 +101,7 @@ class PaddleOcr(
         onProgress: (Float) -> Unit,
     ): List<OcrResult> = withContext(Threading.cpu) {
         if (boxes.isEmpty()) return@withContext emptyList()
-        val lines = runCatching { detectLines(source) }.getOrElse { error ->
+        val lines = runCatching { pageLines(source) }.getOrElse { error ->
             PipelineLog.line("$name: line detection failed (${error.message}); reading blocks whole")
             emptyList()
         }
@@ -112,7 +112,7 @@ class PaddleOcr(
             coroutineContext.ensureActive()
             val started = System.currentTimeMillis()
             val text = runCatching {
-                val inside = OcrLines.order(OcrLines.inside(box, lines))
+                val inside = refine(source, box, OcrLines.order(OcrLines.inside(box, lines)))
                 if (inside.isEmpty()) {
                     readLine(source, box, dict)
                 } else {
@@ -134,6 +134,77 @@ class PaddleOcr(
             onProgress((index + 1).toFloat() / boxes.size)
         }
         results
+    }
+
+    /**
+     * Lines on the whole page. The detector works at [DETECT_SIDE] on the longest side, so a tall
+     * page would shrink to a sliver and lose small lettering; it is read in near-square windows
+     * instead, and a line that two windows both saw is kept once.
+     */
+    private fun pageLines(source: Bitmap): List<Box> {
+        val tops = PageWindows.tops(source.width, source.height)
+        if (tops.size == 1) return detectLines(source)
+        val seen = ArrayList<Pair<Box, Int>>()
+        tops.forEachIndexed { index, top ->
+            val height = PageWindows.windowHeight(source.width, source.height, top)
+            val crop = Bitmap.createBitmap(source, 0, top, source.width, height)
+            try {
+                for (line in detectLines(crop)) {
+                    seen += Box(line.left, line.top + top, line.right, line.bottom + top) to index
+                }
+            } finally {
+                crop.recycle()
+            }
+        }
+        val kept = ArrayList<Pair<Box, Int>>(seen.size)
+        for (entry in seen.sortedByDescending { it.first.width * it.first.height }) {
+            val twin = kept.any { it.second != entry.second && shareInside(entry.first, it.first) >= 0.7f }
+            if (!twin) kept += entry
+        }
+        return kept.map { it.first }.sortedWith(compareBy({ it.top }, { it.left }))
+    }
+
+    /** How much of [small] lies inside [big]. */
+    private fun shareInside(small: Box, big: Box): Float {
+        val w = min(small.right, big.right) - max(small.left, big.left)
+        val h = min(small.bottom, big.bottom) - max(small.top, big.top)
+        val area = small.width * small.height
+        return if (w <= 0f || h <= 0f || area <= 0f) 0f else (w * h) / area
+    }
+
+    /**
+     * A block whose lines cover little of its box was probably only half found, so the lines the
+     * page-wide pass missed are never read. Looking again at the block alone, enlarged to the
+     * detector's size, finds small or low-contrast lines that the page pass walked past.
+     */
+    private fun refine(source: Bitmap, box: Box, found: List<Box>): List<Box> {
+        val covered = found.sumOf { (it.width * it.height).toDouble() }
+        val thin = if (found.isEmpty()) {
+            box.width >= REFINE_MIN_SIDE && box.height >= REFINE_MIN_SIDE
+        } else {
+            covered < box.width * box.height * REFINE_COVERAGE
+        }
+        if (!thin) return found
+        val padX = box.width * 0.1f
+        val padY = box.height * 0.1f
+        val area = Box(box.left - padX, box.top - padY, box.right + padX, box.bottom + padY)
+            .clampTo(source.width, source.height)
+        val width = area.width.toInt()
+        val height = area.height.toInt()
+        if (width < 16 || height < 16) return found
+        val crop = Bitmap.createBitmap(source, area.left.toInt(), area.top.toInt(), width, height)
+        val again = try {
+            detectLines(crop)
+        } finally {
+            crop.recycle()
+        }
+        val moved = again.map { Box(it.left + area.left, it.top + area.top, it.right + area.left, it.bottom + area.top) }
+        val inner = OcrLines.order(OcrLines.inside(box, moved))
+        if (inner.size <= found.size) return found
+        PipelineLog.line(
+            "$name: box ${box.left.toInt()},${box.top.toInt()} read again, ${inner.size} line(s) instead of ${found.size}",
+        )
+        return inner
     }
 
     /**
@@ -344,6 +415,10 @@ class PaddleOcr(
         const val MIN_CELLS = 8
         const val MIN_SIDE = 4
         const val MAX_LINES = 3000
+
+        /** A block is looked at again when its lines cover less than this share of its area. */
+        const val REFINE_COVERAGE = 0.35f
+        const val REFINE_MIN_SIDE = 40f
 
         /** The recogniser's height, and the width it accepts. */
         const val HEIGHT = 48

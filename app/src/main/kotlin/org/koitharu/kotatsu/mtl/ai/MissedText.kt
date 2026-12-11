@@ -75,10 +75,21 @@ object MissedText {
 
     /** Whether a read is worth translating: a stray mark or a single letter is art, not words. */
     fun isWords(text: String): Boolean {
-        val letters = text.count { it.isLetterOrDigit() }
-        if (letters >= 2) return true
+        val letters = text.filter { it.isLetterOrDigit() }
+        if (letters.length >= 2) return !looksLikeStrokes(text, letters)
         return text.any { it.isLetter() && it.code >= 0x2E80 }
     }
+
+    /**
+     * An exclamation mark that the reader took for letters comes back as "11", "1I" or "l!". Plain
+     * words made of the same strokes ("Il" in French) have no digit, bar or mark, and stay words.
+     */
+    private fun looksLikeStrokes(text: String, letters: String): Boolean {
+        if (!letters.all { it in STROKES }) return false
+        return letters.toSet().size == 1 || text.any { it == '1' || it == '|' || it == '!' }
+    }
+
+    private const val STROKES = "Il1|"
 
     private fun Box.inflate(amount: Float) = Box(left - amount, top - amount, right + amount, bottom + amount)
 
