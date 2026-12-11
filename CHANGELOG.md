@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
+
 ### Fixed
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 
