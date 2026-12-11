@@ -8,11 +8,10 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.selection.SelectionContainer
 import org.koitharu.kotatsu.settings.compose.detailsFontFamily
 import org.koitharu.kotatsu.settings.compose.withFamily
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,8 +52,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -91,9 +88,6 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.core.util.FileSize
-import android.os.Build
-import eu.kanade.tachiyomi.util.system.toast
-import org.koitharu.kotatsu.core.util.ext.copyToClipboard
 import org.koitharu.kotatsu.details.data.MangaDetails
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.core.ui.image.coverBlur
@@ -108,7 +102,6 @@ import java.util.Locale
 
 private const val DESCRIPTION_COLLAPSED_LINES = 5
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun DescriptionCard(
 	description: CharSequence?,
@@ -135,8 +128,6 @@ internal fun DescriptionCard(
 	}
 	val text = rich.text
 	val cardColor = MaterialTheme.colorScheme.surfaceContainer
-	val context = LocalContext.current
-	val haptic = LocalHapticFeedback.current
 	val fadeAlpha by animateFloatAsState(
 		targetValue = if (!expanded && hasOverflow) 1f else 0f,
 		animationSpec = tween(durationMillis = 220),
@@ -182,18 +173,10 @@ internal fun DescriptionCard(
 			modifier = Modifier
 				.fillMaxWidth()
 				.clip(RoundedCornerShape(12.dp))
-				.combinedClickable(
+				.clickable(
 					enabled = text.isNotEmpty(),
 					indication = LocalIndication.current,
 					interactionSource = remember { MutableInteractionSource() },
-					onLongClick = {
-						haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-						context.copyToClipboard(context.getString(R.string.description), text)
-						// Android 13+ shows its own clipboard confirmation, so don't stack a second one.
-						if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-							context.toast(context.getString(R.string.copied_to_clipboard))
-						}
-					},
 					onClick = {
 						expanded = !expanded
 						if (expanded) isSettledCollapsed = false
@@ -211,22 +194,25 @@ internal fun DescriptionCard(
 			) {
 				Layout(
 					content = {
-						Text(
-							text = if (text.isEmpty()) AnnotatedString(stringResource(R.string.no_description)) else rich,
-							style = MaterialTheme.typography.bodyMedium.withFamily(detailsFontFamily()),
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
-							maxLines = if (isSettledCollapsed) DESCRIPTION_COLLAPSED_LINES else Int.MAX_VALUE,
-							overflow = TextOverflow.Ellipsis,
-							modifier = Modifier.fillMaxWidth(),
-							onTextLayout = { layout ->
-								if (isSettledCollapsed) {
-									hasOverflow = layout.hasVisualOverflow
-								} else {
-									fullLayout = layout
-									hasOverflow = layout.lineCount > DESCRIPTION_COLLAPSED_LINES
-								}
-							},
-						)
+						// A long press selects text with the usual handles and Copy menu, instead of copying everything.
+						SelectionContainer {
+							Text(
+								text = if (text.isEmpty()) AnnotatedString(stringResource(R.string.no_description)) else rich,
+								style = MaterialTheme.typography.bodyMedium.withFamily(detailsFontFamily()),
+								color = MaterialTheme.colorScheme.onSurfaceVariant,
+								maxLines = if (isSettledCollapsed) DESCRIPTION_COLLAPSED_LINES else Int.MAX_VALUE,
+								overflow = TextOverflow.Ellipsis,
+								modifier = Modifier.fillMaxWidth(),
+								onTextLayout = { layout ->
+									if (isSettledCollapsed) {
+										hasOverflow = layout.hasVisualOverflow
+									} else {
+										fullLayout = layout
+										hasOverflow = layout.lineCount > DESCRIPTION_COLLAPSED_LINES
+									}
+								},
+							)
+						}
 					},
 				) { measurables, constraints ->
 					val placeable = measurables.single().measure(
