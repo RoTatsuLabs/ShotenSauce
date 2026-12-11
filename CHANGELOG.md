@@ -12,6 +12,7 @@
 
 ### Fixed
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
+- Translating a Webtoon or any other tall page now reads it in several parts, so more balloons are found instead of one or two, and text found by the line finder on a coloured background is erased too
 
 ## 1.2.3 (2026-12-08)
 

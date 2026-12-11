@@ -652,19 +652,26 @@ class Pipeline(
             }
         }
         // Text the detector walked past, found by the reader's own line finder
+        val detectedCount = texts.size
         val missed = try {
-            MissedText.find(source, ocr().findLines(source), texts.map { it.box })
+            MissedText.findBlocks(source, ocr().findLines(source), texts.map { it.box })
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             PipelineLog.line("missed text search failed: ${error.message}")
             emptyList()
         }
-        val recovered = missed.map { MissedText.layer(source, it) }
+        val recovered = missed.map { MissedText.layer(source, it.box) }
+        // What each recovered box was built from, kept for the mask when the ink test gives up
+        val recoveredLines = missed.indices.associate { recovered[it].id to missed[it].lines }
         if (recovered.isNotEmpty()) {
             PipelineLog.line("recovered ${recovered.size} text block(s) the detector missed")
             texts = linkBubbles(texts + recovered, regions)
         }
+        PipelineLog.line(
+            "text boxes on ${page.label}: $detectedCount from the detector, " +
+                "${recovered.size} recovered, ${texts.size} in total",
+        )
         val maskName = saveMask(projectId, page.id, result.mask)
         // Sampled ink can be grey or half-tone; the app defaults replace it for
         // new text unless the user turned them off. The global minimum is not
@@ -686,7 +693,7 @@ class Pipeline(
         return if (recovered.isEmpty()) {
             detected
         } else {
-            maskBoxes(projectId, detected, recovered.map { it.id }.toSet(), isCancelled)
+            maskBoxes(projectId, detected, recovered.map { it.id }.toSet(), isCancelled, lines = recoveredLines)
         }
     }
 
@@ -786,6 +793,7 @@ class Pipeline(
         page: Page,
         ids: Set<String>,
         isCancelled: () -> Boolean = { false },
+        lines: Map<String, List<Box>> = emptyMap(),
         onProgress: (Float, String) -> Unit = { _, _ -> },
     ): Page {
         if (isCancelled()) throw kotlinx.coroutines.CancellationException("Masking stopped")
@@ -820,7 +828,12 @@ class Pipeline(
             // "From the detector" keeps detection's instance planes, and only
             // the boxes detection made have one. A hand-drawn box has none, so
             // its own lettering is the mask that always exists.
-            TextMask.ink(source, targets.map { it.box }, targets.map { it.angle })
+            TextMask.ink(
+                source,
+                targets.map { it.box },
+                targets.map { it.angle },
+                targets.map { lines[it.id].orEmpty() },
+            )
         }
         if (isCancelled()) {
             boxMask?.recycle()

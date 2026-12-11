@@ -17,23 +17,36 @@ import kotlin.math.min
  */
 object MissedText {
 
+    /** A recovered box together with the lines it was built from. */
+    class Block(val box: Box, val lines: List<Box>)
+
     /** Lines outside every box in [known], grouped into new boxes. */
-    fun find(source: Bitmap, lines: List<Box>, known: List<Box>): List<Box> {
+    fun find(source: Bitmap, lines: List<Box>, known: List<Box>): List<Box> =
+        findBlocks(source, lines, known).map { it.box }
+
+    /** Like [find], but each box keeps the line boxes it grew from. */
+    fun findBlocks(source: Bitmap, lines: List<Box>, known: List<Box>): List<Block> {
         val loose = lines.filter { line ->
             line.width >= MIN_SIDE && line.height >= MIN_SIDE &&
                 known.none { box -> box.inflate(PAD).contains(line.centerX, line.centerY) }
         }
+        PipelineLog.line(
+            "missed text: ${lines.size} line(s) on the page, ${loose.size} outside every detected box",
+        )
         if (loose.isEmpty()) return emptyList()
-        val blocks = ArrayList(loose)
+        val boxes = ArrayList(loose)
+        val members = ArrayList<MutableList<Box>>(loose.map { mutableListOf(it) })
         var merged = true
         while (merged) {
             merged = false
-            loop@ for (a in blocks.indices) {
-                for (b in a + 1 until blocks.size) {
-                    val reach = min(min(blocks[a].width, blocks[a].height), min(blocks[b].width, blocks[b].height)) * REACH
-                    if (blocks[a].inflate(reach).intersects(blocks[b].inflate(reach))) {
-                        blocks[a] = blocks[a].union(blocks[b])
-                        blocks.removeAt(b)
+            loop@ for (a in boxes.indices) {
+                for (b in a + 1 until boxes.size) {
+                    val reach = min(min(boxes[a].width, boxes[a].height), min(boxes[b].width, boxes[b].height)) * REACH
+                    if (boxes[a].inflate(reach).intersects(boxes[b].inflate(reach))) {
+                        boxes[a] = boxes[a].union(boxes[b])
+                        members[a].addAll(members[b])
+                        boxes.removeAt(b)
+                        members.removeAt(b)
                         merged = true
                         break@loop
                     }
@@ -41,9 +54,15 @@ object MissedText {
             }
         }
         val page = source.width.toFloat() * source.height
-        return blocks
-            .filter { it.width * it.height < page * MAX_SHARE }
-            .map { it.inflate(PAD).clampTo(source.width, source.height) }
+        val kept = ArrayList<Block>(boxes.size)
+        for (index in boxes.indices) {
+            if (boxes[index].width * boxes[index].height >= page * MAX_SHARE) {
+                PipelineLog.line("missed text: dropped a block covering half the page or more")
+                continue
+            }
+            kept += Block(boxes[index].inflate(PAD).clampTo(source.width, source.height), members[index])
+        }
+        return kept
     }
 
     fun layer(source: Bitmap, box: Box) = TextLayer(
