@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.mtl.domain
 import org.koitharu.kotatsu.mtl.model.Box
 import org.koitharu.kotatsu.mtl.model.Page
 import org.koitharu.kotatsu.mtl.model.Pt
+import org.koitharu.kotatsu.mtl.model.Region
 import org.koitharu.kotatsu.mtl.model.RegionKind
 import org.koitharu.kotatsu.mtl.model.TextLayer
 import org.koitharu.kotatsu.mtl.model.TextRole
@@ -35,15 +36,27 @@ object Frames {
      * larger version of that one.
      */
     fun bubbleFrame(layer: TextLayer, page: Page): Box? {
-        val bubble = page.regions.firstOrNull { it.id == layer.bubbleId }
-            ?: page.regions
-                .filter { it.kind == RegionKind.BUBBLE && it.box.contains(layer.box.centerX, layer.box.centerY) }
-                .minByOrNull { it.box.width * it.box.height }
-            ?: return null
+        val bubble = balloonOf(layer, page) ?: return null
         val sharing = page.text.count { other ->
             other.bubbleId == bubble.id || bubble.box.contains(other.box.centerX, other.box.centerY)
         }
         if (sharing > 1) return null
+        return innerFrame(bubble)
+    }
+
+    /**
+     * The room inside the balloon that holds [layer], whether or not other boxes share it. This is
+     * the limit a minimum font size may grow a box to: text that cannot reach the minimum inside
+     * its balloon is drawn smaller instead of running out of it. Null for a layer in no balloon.
+     */
+    fun bubbleLimit(layer: TextLayer, page: Page): Box? = balloonOf(layer, page)?.let { innerFrame(it) }
+
+    private fun balloonOf(layer: TextLayer, page: Page) = page.regions.firstOrNull { it.id == layer.bubbleId }
+        ?: page.regions
+            .filter { it.kind == RegionKind.BUBBLE && it.box.contains(layer.box.centerX, layer.box.centerY) }
+            .minByOrNull { it.box.width * it.box.height }
+
+    private fun innerFrame(bubble: Region): Box {
         val inset = maxOf(4f, minOf(bubble.box.width, bubble.box.height) * 0.08f)
         val frame = bubble.box.inset(inset)
         // A round or oval balloon's bounding box has corners outside its

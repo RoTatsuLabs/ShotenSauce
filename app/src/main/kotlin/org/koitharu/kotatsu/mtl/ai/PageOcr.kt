@@ -35,5 +35,12 @@ interface PageOcr {
      */
     fun findLines(source: Bitmap): List<Box> = emptyList()
 
+    /**
+     * A second look for light lettering on a dark ground (white text in a red balloon), which a
+     * line finder trained on dark-on-light print often walks past. Searches inside [areas], or the
+     * whole page when [areas] is null.
+     */
+    fun findLinesInverted(source: Bitmap, areas: List<Box>?): List<Box> = emptyList()
+
     fun close()
 }

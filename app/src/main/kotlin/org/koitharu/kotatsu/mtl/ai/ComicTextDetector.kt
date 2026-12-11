@@ -73,9 +73,8 @@ class ComicTextDetector(
         onProgress(DetectPhase.LOADING, 1, 1)
         if (isCancelled()) throw CancellationException("Detection stopped")
 
-        val hits = run(graph, source)
+        val hits = runPage(graph, source, isCancelled, onProgress)
         if (isCancelled()) throw CancellationException("Detection stopped")
-        onProgress(DetectPhase.PASSES, 1, 1)
 
         val bubbles = hits.filter { it.label == BUBBLE }
         var texts = hits.filter { it.label != BUBBLE }
@@ -133,6 +132,53 @@ class ComicTextDetector(
     }
 
     private data class Hit(val label: Long, val box: Box, val score: Float)
+
+    /**
+     * Tall pages are read in near-square windows, because the model stretches
+     * its input into a square and would squash a long strip until small
+     * lettering vanishes. Boxes from every window are merged back onto the page.
+     */
+    private fun runPage(
+        graph: OrtSession,
+        source: Bitmap,
+        isCancelled: () -> Boolean,
+        onProgress: (DetectPhase, Int, Int) -> Unit,
+    ): List<Hit> {
+        val tops = PageWindows.tops(source.width, source.height)
+        if (tops.size == 1) {
+            return run(graph, source).also { onProgress(DetectPhase.PASSES, 1, 1) }
+        }
+        val found = ArrayList<PageWindows.Found>()
+        tops.forEachIndexed { index, top ->
+            if (isCancelled()) throw CancellationException("Detection stopped")
+            val height = PageWindows.windowHeight(source.width, source.height, top)
+            val crop = Bitmap.createBitmap(source, 0, top, source.width, height)
+            val hits = try {
+                run(graph, crop)
+            } finally {
+                if (crop !== source) crop.recycle()
+            }
+            for (hit in hits) {
+                found += PageWindows.place(
+                    group = if (hit.label == BUBBLE) 0 else 1,
+                    label = hit.label,
+                    local = hit.box,
+                    score = hit.score,
+                    window = index,
+                    top = top,
+                    windowHeight = height,
+                    windowCount = tops.size,
+                )
+            }
+            onProgress(DetectPhase.PASSES, index + 1, tops.size)
+        }
+        val merged = PageWindows.merge(found, IOU)
+        PipelineLog.line(
+            "comic detector: ${tops.size} window(s) on a ${source.width}x${source.height} page, " +
+                "${found.size} box(es) before merging, ${merged.size} after",
+        )
+        return merged.map { Hit(it.label, it.box, it.score) }
+    }
 
     private fun run(graph: OrtSession, source: Bitmap): List<Hit> {
         val env = environment ?: OrtEnvironment.getEnvironment().also { environment = it }
