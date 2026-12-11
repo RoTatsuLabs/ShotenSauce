@@ -654,7 +654,25 @@ class Pipeline(
         // Text the detector walked past, found by the reader's own line finder
         val detectedCount = texts.size
         val missed = try {
-            MissedText.findBlocks(source, ocr().findLines(source), texts.map { it.box })
+            val reader = ocr()
+            var lines = reader.findLines(source)
+            // Light lettering on a dark balloon is what the line finder most often walks past, so
+            // look again where the detector found a balloon without text, or found nothing at all
+            val emptyBubbles = regions.filter { it.kind == RegionKind.BUBBLE }.map { it.box }
+                .filter { bubble -> texts.none { bubble.contains(it.box.centerX, it.box.centerY) } }
+            val lightLines = when {
+                texts.isEmpty() -> reader.findLinesInverted(source, null)
+                emptyBubbles.isNotEmpty() -> reader.findLinesInverted(source, emptyBubbles)
+                else -> emptyList()
+            }
+            if (lightLines.isNotEmpty()) {
+                PipelineLog.line(
+                    "second look for light text: ${lightLines.size} line(s) " +
+                        "(${emptyBubbles.size} balloon(s) without text, ${lines.size} line(s) found before)",
+                )
+                lines = lines + lightLines
+            }
+            MissedText.findBlocks(source, lines, texts.map { it.box })
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {

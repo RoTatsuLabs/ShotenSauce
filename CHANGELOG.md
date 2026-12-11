@@ -15,6 +15,7 @@
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 - Translating a Webtoon or any other tall page now reads it in several parts, so more balloons are found instead of one or two, and text found by the line finder on a coloured background is erased too
 - Translating: a balloon with several lines is now read in full instead of only its first line, and boxes with nothing to read, such as a lone "!", stay as drawn instead of being erased or turned into text like "One."
+- Translating: white text on a dark balloon is now looked for a second time where the detector found a balloon without text or no text at all
 
 ## 1.2.3 (2026-12-08)
 
