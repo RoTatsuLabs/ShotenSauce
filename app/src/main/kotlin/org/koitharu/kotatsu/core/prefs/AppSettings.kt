@@ -209,10 +209,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isNavLabelsVisible: Boolean
 		get() = prefs.getBoolean(KEY_NAV_LABELS, true)
 
-	/** Also offer pre-release versions (beta, alpha, rc) when checking for app updates. */
-	val isUpdatePrereleases: Boolean
-		get() = prefs.getBoolean(KEY_UPDATE_PRERELEASES, false)
-
 	/** A chapter that fails to load is tried from another source that has the same favourited title. */
 	val isSourceFallback: Boolean
 		get() = prefs.getBoolean(KEY_SOURCE_FALLBACK, true)
@@ -2058,7 +2054,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_PINNED = "nav_pinned"
 		const val KEY_SOURCE_FALLBACK = "source_fallback"
-		const val KEY_UPDATE_PRERELEASES = "update_prereleases"
 		const val KEY_NAV_LEGACY = "nav_legacy"
 		const val KEY_BAR_BLUR = "bar_blur"
 		const val KEY_BLUR_SENSITIVE_COVERS = "blur_sensitive_covers"

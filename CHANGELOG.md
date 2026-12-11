@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Shoten Wrapped: a recap of your reading year in a few cards (time, chapters, top titles, genres, daily rhythm and your reader type) that you can share or save as an image. Pull the About page down to open it
 - A ShotenSauce Discord invite in About, next to the DropSauce one
 
 ### Changed
@@ -12,6 +13,9 @@
 - The description no longer shows a white ripple when you tap or select it
 - A long press on the description now selects text with the usual handles and Copy menu, instead of copying all of it
 
+### Removed
+- The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
+
 ### Fixed
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 - Translating a Webtoon or any other tall page now reads it in several parts, so more balloons are found instead of one or two, and text found by the line finder on a coloured background is erased too
@@ -19,6 +23,9 @@
 - Translating: white text on a dark balloon is now looked for a second time where the detector found a balloon without text or no text at all
 - Translated text no longer runs out of its balloon because of the minimum font size: the box stops at the balloon and the text is drawn smaller instead
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
+
+### Other
+- The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`
 
 ## 1.2.3 (2026-12-08)
 

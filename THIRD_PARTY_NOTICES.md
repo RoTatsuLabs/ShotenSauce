@@ -37,3 +37,7 @@ used only when the on-device provider is chosen; its language models download fr
 on first use.
 
 ONNX Runtime (Microsoft) is MIT licensed.
+
+The Discord Social SDK (Rich Presence) is a proprietary SDK under Discord's developer terms. It is not part of this
+repository: the build downloads it from a private location, and a local build needs the AAR from the Discord
+Developer Portal in `app/libs/discord_partner_sdk.aar`.
