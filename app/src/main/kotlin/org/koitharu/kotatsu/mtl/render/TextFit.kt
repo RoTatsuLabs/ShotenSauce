@@ -29,7 +29,9 @@ object TextFit {
      *
      * The frame grows about its centre and is not kept inside the page: a box
      * whose text needs the room may extend past the image rather than leave the
-     * text overflowing its own frame.
+     * text overflowing its own frame. With a [limit] it never grows past it (it
+     * is moved inside it instead), so text that cannot reach [target] there is
+     * drawn smaller than the target and stays in its balloon.
      */
     fun boxForSize(
         context: Context,
@@ -38,19 +40,26 @@ object TextFit {
         target: Float,
         fontStack: List<String>,
         defaults: TextDefaults,
+        limit: Box? = null,
     ): Box? {
         if (layer.translation.ifBlank { layer.source }.isBlank()) return null
         val base = PageRenderer.frameFor(layer, page)
-        val maxScale = 50f
+        // A frame already past the limit is never shrunk here, only left as it is
+        val maxScale = if (limit == null) {
+            50f
+        } else {
+            minOf(50f, maxOf(1f, minOf(limit.width / base.width, limit.height / base.height)))
+        }
         fun frameAt(scale: Float): Box {
             val width = (base.width * scale).coerceAtLeast(8f)
             val height = (base.height * scale).coerceAtLeast(8f)
-            return Box(
-                base.centerX - width / 2f,
-                base.centerY - height / 2f,
-                base.centerX + width / 2f,
-                base.centerY + height / 2f,
-            )
+            var left = base.centerX - width / 2f
+            var top = base.centerY - height / 2f
+            if (limit != null) {
+                if (width <= limit.width) left = left.coerceIn(limit.left, limit.right - width)
+                if (height <= limit.height) top = top.coerceIn(limit.top, limit.bottom - height)
+            }
+            return Box(left, top, left + width, top + height)
         }
         fun naturalFit(scale: Float): Float {
             val probe = layer.copy(
@@ -143,6 +152,7 @@ object TextFit {
                 maxOf(target, 10f),
                 fontStack,
                 defaults,
+                limit = Frames.bubbleLimit(layer, page),
             ) ?: return@map layer
             changed = true
             // The frame is what is raised, not the stored font size: the box
@@ -210,7 +220,7 @@ object TextFit {
             // frame than the percentage alone: grow it about the centre, past
             // the balloon if that is what the minimum costs.
             val box = if (target > natural + 0.05f) {
-                boxForSize(context, page, probe, target, fontStack, defaults) ?: frame
+                boxForSize(context, page, probe, target, fontStack, defaults, Frames.bubbleLimit(layer, page)) ?: frame
             } else {
                 frame
             }

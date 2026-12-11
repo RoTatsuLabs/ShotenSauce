@@ -16,6 +16,7 @@
 - Translating a Webtoon or any other tall page now reads it in several parts, so more balloons are found instead of one or two, and text found by the line finder on a coloured background is erased too
 - Translating: a balloon with several lines is now read in full instead of only its first line, and boxes with nothing to read, such as a lone "!", stay as drawn instead of being erased or turned into text like "One."
 - Translating: white text on a dark balloon is now looked for a second time where the detector found a balloon without text or no text at all
+- Translated text no longer runs out of its balloon because of the minimum font size: the box stops at the balloon and the text is drawn smaller instead
 
 ## 1.2.3 (2026-12-08)
 
