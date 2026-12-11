@@ -143,28 +143,15 @@ jobs:
           name: ${{ needs.preview.outputs.artifact }}
           path: out
 
+      # The notes are the Unreleased entries of CHANGELOG.md as they are, and nothing else.
       - name: Write the release notes
         run: |
           set -euo pipefail
           shopt -s nullglob
           files=(out/*.apk)
           [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one APK, found ${#files[@]}"; exit 1; }
-          apk="${files[0]}"
-          {
-            echo "**Preview build of \`$GITHUB_REF_NAME\`** at \`$(git rev-parse --short HEAD)\`, no dev tooling."
-            echo "It installs as a separate app (\`$PACKAGE_ID\`, \"ShotenSauce Preview\") and is replaced by the next preview."
-            echo ""
-            echo "| File | Size | SHA-256 |"
-            echo "| --- | --- | --- |"
-            echo "| \`$(basename "$apk")\` | $(du -h "$apk" | cut -f1) | \`$(sha256sum "$apk" | awk '{print $1}')\` |"
-            unreleased="$(awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/./,$!d; s/^### /#### /')"
-            if [ -n "$unreleased" ]; then
-              echo ""
-              echo "### Not released yet"
-              echo ""
-              echo "$unreleased"
-            fi
-          } > notes.md
+          awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/./,$!d' > notes.md
+          [ -s notes.md ] || echo "No unreleased changes." > notes.md
 
       # A new preview replaces the old one: the release and its tag are deleted, then created again at
       # this commit. It is a pre-release and never the latest release.
