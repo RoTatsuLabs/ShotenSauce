@@ -36,6 +36,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.favourites.domain.DuplicateCopy
 import org.koitharu.kotatsu.favourites.domain.DuplicateGroup
 import org.koitharu.kotatsu.list.domain.ReadingProgress
@@ -183,7 +184,8 @@ private fun CopyRow(
 				modifier = Modifier
 					.width(44.dp)
 					.aspectRatio(13f / 18f)
-					.clip(RoundedCornerShape(10.dp)),
+					.clip(RoundedCornerShape(10.dp))
+					.coverBlur(copy.manga),
 			)
 			Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
 				Row(verticalAlignment = Alignment.CenterVertically) {

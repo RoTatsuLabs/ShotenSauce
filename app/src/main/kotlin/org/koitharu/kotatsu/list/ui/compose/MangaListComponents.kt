@@ -105,6 +105,7 @@ import org.koitharu.kotatsu.core.prefs.ProgressIndicatorMode
 import org.koitharu.kotatsu.core.ui.compose.MovingContainerComposeHost
 import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.ui.image.FaviconDrawable
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.util.ext.coverCrossfade
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
@@ -447,7 +448,7 @@ fun MangaGridCard(
 				imageLoader = imageLoader,
 				contentDescription = item.title,
 				contentScale = ContentScale.Crop,
-				modifier = Modifier.fillMaxSize(),
+				modifier = Modifier.fillMaxSize().coverBlur(item.manga),
 			)
 
 			if (isTitleOverCover) {
@@ -820,7 +821,8 @@ fun MangaCompactCard(
 			modifier = Modifier
 				.size(coverSize)
 				.clip(RoundedCornerShape(12.dp))
-				.background(colors.surfaceContainerHighest),
+				.background(colors.surfaceContainerHighest)
+				.coverBlur(item.manga),
 		)
 
 		Column(
@@ -942,7 +944,7 @@ fun MangaDetailedCard(
 				imageLoader = imageLoader,
 				contentDescription = item.title,
 				contentScale = ContentScale.Crop,
-				modifier = Modifier.fillMaxSize(),
+				modifier = Modifier.fillMaxSize().coverBlur(item.manga),
 			)
 
 			if (item.progress != null && item.progress.isValid()) {

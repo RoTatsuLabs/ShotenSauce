@@ -60,6 +60,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
 import org.koitharu.kotatsu.favourites.ui.list.FavouritesListFragment.Companion.NO_ID
@@ -411,7 +412,8 @@ private fun FavouritesDragGhostOverlay(
 						contentScale = ContentScale.Crop,
 						modifier = Modifier
 							.fillMaxSize()
-							.clip(RoundedCornerShape(12.dp)),
+							.clip(RoundedCornerShape(12.dp))
+							.coverBlur(manga),
 					)
 				}
 			}

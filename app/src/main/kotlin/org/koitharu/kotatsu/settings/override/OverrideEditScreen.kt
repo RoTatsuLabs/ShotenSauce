@@ -51,6 +51,7 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
 import org.koitharu.kotatsu.core.model.titleResId
@@ -392,7 +393,8 @@ private fun Cover(
 		contentScale = ContentScale.Crop,
 		modifier = modifier
 			.clip(RoundedCornerShape(cornerRadius))
-			.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+			.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+			.coverBlur(manga),
 	)
 }
 
