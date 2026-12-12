@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FilterChip
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.core.nav.router
 import androidx.compose.ui.text.withStyle
@@ -781,7 +782,8 @@ private fun ReviewRow(
 			modifier = Modifier
 				.width(40.dp)
 				.height(56.dp)
-				.clip(RoundedCornerShape(6.dp)),
+				.clip(RoundedCornerShape(6.dp))
+				.coverBlur(shown),
 		)
 		Spacer(Modifier.width(12.dp))
 		Column(modifier = Modifier.weight(1f)) {

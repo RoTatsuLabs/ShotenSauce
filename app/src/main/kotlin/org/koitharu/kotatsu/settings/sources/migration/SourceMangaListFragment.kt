@@ -59,6 +59,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.ui.util.RoundedTopShape
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
@@ -313,7 +314,7 @@ private fun SourceMangaRow(
 					imageLoader = imageLoader,
 					contentDescription = null,
 					contentScale = ContentScale.Crop,
-					modifier = Modifier.fillMaxSize(),
+					modifier = Modifier.fillMaxSize().coverBlur(manga),
 				)
 			}
 		}

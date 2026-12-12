@@ -160,6 +160,7 @@ import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.parser.MangaLinkResolver
 import org.koitharu.kotatsu.core.ui.compose.RowActionButton
 import org.koitharu.kotatsu.core.ui.compose.topBarIconColor
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.coverCrossfade
@@ -1880,7 +1881,7 @@ private fun SuggestionMangaCard(
 			imageLoader = imageLoader,
 			contentDescription = manga.title,
 			contentScale = ContentScale.Crop,
-			modifier = Modifier.fillMaxSize(),
+			modifier = Modifier.fillMaxSize().coverBlur(manga),
 		)
 		Box(
 			modifier = Modifier
