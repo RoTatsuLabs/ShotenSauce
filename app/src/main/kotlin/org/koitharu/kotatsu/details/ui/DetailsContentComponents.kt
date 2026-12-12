@@ -4,7 +4,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
@@ -175,7 +174,7 @@ internal fun DescriptionCard(
 				.clip(RoundedCornerShape(12.dp))
 				.clickable(
 					enabled = text.isNotEmpty(),
-					indication = LocalIndication.current,
+					indication = null,
 					interactionSource = remember { MutableInteractionSource() },
 					onClick = {
 						expanded = !expanded
