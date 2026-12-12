@@ -1,14 +1,25 @@
 name: Preview Build
 
-# Builds a standalone "preview" APK on manual dispatch.
-# The preview build type is a copy of release (shrunk, no debug-only tooling) with its own applicationId
-# suffix, so it installs alongside the store build. It is signed with the release keystore, so previews
-# update over each other; without the signing secrets it falls back to the runner's throwaway debug key.
+# Builds an arm64-v8a APK on manual dispatch and publishes it as the "preview" pre-release.
+# The "variant" input picks what is built:
+#   preview  a copy of release (shrunk, no debug-only tooling) with its own applicationId suffix, so it
+#            installs alongside the store build. It is signed with the release keystore, so previews
+#            update over each other; without the signing secrets it falls back to the runner's debug key.
+#   release  the regular release build: the same app id and signing as a normal release, so it installs
+#            over the released app. It needs the signing secrets and never uses the debug key.
 # Only the arm64-v8a APK is built. It is kept as a workflow artifact for two days and published as the
 # "preview" pre-release, which each new preview replaces (tag and assets), so there is always one. Its
 # file name and SHA-256 hash go to the run summary and the release notes.
 on:
   workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Build to publish: "preview" is a separate app, "release" is the normal release build'
+        type: choice
+        options:
+          - preview
+          - release
+        default: preview
 
 permissions:
   contents: read
@@ -18,9 +29,6 @@ concurrency:
   group: preview-build-${{ github.ref }}
   cancel-in-progress: true
 
-env:
-  PACKAGE_ID: com.rotatsulabs.shotensauce.preview
-
 jobs:
   preview:
     name: Build preview APK
@@ -29,11 +37,32 @@ jobs:
     timeout-minutes: 45
     outputs:
       artifact: ${{ steps.apk.outputs.base }}-arm64-v8a
+      variant: ${{ steps.pick.outputs.variant }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Pick the build
+        id: pick
+        env:
+          VARIANT: ${{ inputs.variant }}
+        run: |
+          set -euo pipefail
+          case "$VARIANT" in
+            release)
+              variant=release; task=assembleGithubRelease; package=com.rotatsulabs.shotensauce ;;
+            *)
+              variant=preview; task=assembleGithubPreview; package=com.rotatsulabs.shotensauce.preview ;;
+          esac
+          {
+            echo "VARIANT=$variant"
+            echo "GRADLE_TASK=$task"
+            echo "APK_DIR=$variant"
+            echo "PACKAGE_ID=$package"
+          } >> "$GITHUB_ENV"
+          echo "variant=$variant" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 25
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
@@ -49,7 +78,8 @@ jobs:
 
       - name: Prepare signing
         env:
-          OPTIONAL: '1'
+          # The preview build may fall back to the debug key. The release build must be signed for real.
+          OPTIONAL: ${{ inputs.variant == 'release' && '0' || '1' }}
           KEYSTORE_B64: ${{ secrets.KEYSTORE_BASE64 }}
           SIGNING_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
@@ -73,29 +103,33 @@ jobs:
             )
           fi
           chmod +x gradlew
-          ./gradlew :app:assembleGithubPreview -PabiOnly=arm64-v8a --no-daemon --stacktrace "${args[@]}"
+          ./gradlew ":app:$GRADLE_TASK" -PabiOnly=arm64-v8a --no-daemon --stacktrace "${args[@]}"
 
       - name: Check and name the APK
         id: apk
         env:
-          ALLOW_DEBUG_KEY: ${{ env.SIGNING_KEYSTORE == '' && '1' || '0' }}
+          ALLOW_DEBUG_KEY: ${{ env.SIGNING_KEYSTORE == '' && inputs.variant != 'release' && '1' || '0' }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(app/build/outputs/apk/github/preview/*-arm64-v8a-*.apk)
+          files=(app/build/outputs/apk/github/"$APK_DIR"/*-arm64-v8a-*.apk)
           [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one arm64-v8a APK, found ${#files[@]}"; exit 1; }
 
           APK="${files[0]}" EXPECTED_ABIS=arm64-v8a bash .github/scripts/check-apk.sh
 
           short_sha="$(git rev-parse --short HEAD)"
           safe_ref="$(echo "$GITHUB_REF_NAME" | tr '/ ' '__')"
-          base="ShotenSauce-preview-${safe_ref}-${short_sha}"
+          base="ShotenSauce-${VARIANT}-${safe_ref}-${short_sha}"
           mkdir -p out
           dest="out/${base}-arm64-v8a.apk"
           cp "${files[0]}" "$dest"
           {
-            echo "**Preview build of \`$GITHUB_REF_NAME\`**, no dev tooling. It installs as a separate app"
-            echo "(\`$PACKAGE_ID\`, \"ShotenSauce Preview\")."
+            if [ "$VARIANT" = release ]; then
+              echo "**Release build of \`$GITHUB_REF_NAME\`**, signed like a normal release (\`$PACKAGE_ID\`). It installs over the released app."
+            else
+              echo "**Preview build of \`$GITHUB_REF_NAME\`**, no dev tooling. It installs as a separate app"
+              echo "(\`$PACKAGE_ID\`, \"ShotenSauce Preview\")."
+            fi
             echo ""
             echo "| File | Size | SHA-256 |"
             echo "| --- | --- | --- |"
@@ -131,6 +165,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: preview
+      VARIANT: ${{ needs.preview.outputs.variant }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -161,7 +196,9 @@ jobs:
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
             gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           fi
+          title="ShotenSauce Preview"
+          [ "$VARIANT" != release ] || title="ShotenSauce Pre-release"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "ShotenSauce Preview $(git rev-parse --short HEAD)" --notes-file notes.md \
+            --title "$title $(git rev-parse --short HEAD)" --notes-file notes.md \
             --prerelease --latest=false out/*.apk
           echo "Pre-release: $(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
