@@ -6,6 +6,7 @@
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
 
 ### Fixed
+- "Blur sensitive covers" now also blurs covers in the library, history, explore, search, updates feed, downloads picker, duplicates and the other lists that still showed them sharp
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
 

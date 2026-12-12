@@ -81,6 +81,7 @@ import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.ui.compose.MovingContainerComposeHost
 import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.ui.compose.rememberCoordinatorBarScrollConnection
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
 import org.koitharu.kotatsu.core.ui.util.RoundedTopShape
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
@@ -711,7 +712,8 @@ private fun PinnedCoverStack(
 					.size(28.dp)
 					.clip(CircleShape)
 					.border(2.dp, ringColor, CircleShape)
-					.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+					.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+					.coverBlur(item.manga),
 			)
 		}
 	}

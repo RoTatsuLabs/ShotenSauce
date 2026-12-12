@@ -153,6 +153,7 @@ import org.koitharu.kotatsu.core.ui.compose.RowActionButton
 import org.koitharu.kotatsu.core.ui.compose.rememberCoordinatorBarScrollConnection
 import org.koitharu.kotatsu.core.ui.compose.topBarIconColor
 import org.koitharu.kotatsu.core.ui.image.FaviconDrawable
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.ui.util.RoundedTopShape
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
@@ -773,7 +774,7 @@ internal fun MangaCarousel(
 				imageLoader = imageLoader,
 				contentDescription = entry.title,
 				contentScale = ContentScale.Crop,
-				modifier = Modifier.fillMaxSize(),
+				modifier = Modifier.fillMaxSize().coverBlur(entry.manga),
 			)
 			Text(
 				text = entry.title,

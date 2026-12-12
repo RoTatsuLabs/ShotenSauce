@@ -123,6 +123,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.compose.MovingContainerComposeHost
 import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.ui.compose.rememberCoordinatorBarScrollConnection
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
 import org.koitharu.kotatsu.core.ui.util.RoundedTopShape
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
@@ -1165,7 +1166,8 @@ private fun FeedCover(
 		contentScale = ContentScale.Crop,
 		modifier = modifier
 			.size(52.dp)
-			.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+			.background(MaterialTheme.colorScheme.surfaceContainerHighest)
+			.coverBlur(item.manga),
 	)
 }
 
