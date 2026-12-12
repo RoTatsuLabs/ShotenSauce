@@ -182,16 +182,25 @@ jobs:
       # pre-releases and never the latest release.
       - name: Publish the pre-releases
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'echo "::error::Publishing stopped at: $BASH_COMMAND"' ERR
           short_sha="$(git rev-parse --short HEAD)"
           publish() {
-            local channel="$1" title="$2" apk="$3" tag="$1.$GITHUB_RUN_NUMBER"
-            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
-              gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
-            fi
+            local channel="$1" title="$2" apk="$3" tag="$1.$GITHUB_RUN_NUMBER" id stale
+            # A failed earlier attempt can leave a draft with this tag.
+            for stale in $(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$tag\") | .id"); do
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$stale"
+            done
+            # Like the release workflow, create a draft first and publish it once its asset is attached.
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
               --title "$title $GITHUB_RUN_NUMBER ($short_sha)" --notes-file notes.md \
-              --prerelease --latest=false "$apk"
+              --draft --prerelease "$apk"
+            id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+              --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id" | head -1)"
+            [ -n "$id" ] || { echo "::error::The draft release for $tag was not found."; exit 1; }
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=false > /dev/null
+            # Remove the older ones of this channel, and the old fixed "preview" and "prerelease" tags.
             gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
               | { grep -E "^${channel}(\.[0-9]+)?$" || true; } | { grep -vxF "$tag" || true; } \
               | while read -r old; do
