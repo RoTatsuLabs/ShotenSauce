@@ -67,6 +67,11 @@ android {
 		buildConfigField 'String', 'TELEGRAM_BOT_TOKEN', "\"${telegramBotToken}\""
 		buildConfigField 'String', 'TELEGRAM_BOT_USERNAME', '"ShotenSauceBot"'
 		manifestPlaceholders = [discordAppId: discordAppId]
+		// The preview workflow passes -PpreviewVersionName=preview.<run number> (or prerelease.<run number>),
+		// so a test build can tell when a newer one is published. See AppUpdateRepository.
+		if (project.hasProperty('previewVersionName')) {
+			versionName = project.property('previewVersionName').toString()
+		}
 	}
 	externalNativeBuild {
 		cmake {

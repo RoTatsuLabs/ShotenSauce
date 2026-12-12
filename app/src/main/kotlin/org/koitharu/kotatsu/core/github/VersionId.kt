@@ -43,6 +43,16 @@ data class VersionId(
 val VersionId.isStable: Boolean
 	get() = variantType.isEmpty()
 
+private val UPDATE_CHANNELS = listOf("preview", "prerelease")
+
+/**
+ * The kind of test build a version name belongs to: "preview" for "preview.213", "prerelease" for
+ * "prerelease.213", and null for a regular release. The number after the dot is the CI run number, so
+ * [VersionId] orders builds of the same kind by it.
+ */
+fun updateChannelOf(versionName: String): String? =
+	UPDATE_CHANNELS.firstOrNull { versionName == it || versionName.startsWith("$it.") }
+
 fun VersionId(versionName: String): VersionId {
 	if (versionName.contains("nightly", ignoreCase = true) ||
 		versionName.contains("daily", ignoreCase = true) ||

@@ -32,13 +32,17 @@ jobs:
           - variant: release
             task: assembleGithubRelease
             package: com.rotatsulabs.shotensauce
+            channel: prerelease
           - variant: preview
             task: assembleGithubPreview
             package: com.rotatsulabs.shotensauce.preview
+            channel: preview
     env:
       VARIANT: ${{ matrix.variant }}
       GRADLE_TASK: ${{ matrix.task }}
       PACKAGE_ID: ${{ matrix.package }}
+      # The app is named "<channel>.<run number>", so a test build can find a newer one in About.
+      VERSION_NAME: ${{ matrix.channel }}.${{ github.run_number }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -84,7 +88,8 @@ jobs:
             )
           fi
           chmod +x gradlew
-          ./gradlew ":app:$GRADLE_TASK" -PabiOnly=arm64-v8a --no-daemon --stacktrace "${args[@]}"
+          ./gradlew ":app:$GRADLE_TASK" -PabiOnly=arm64-v8a -PpreviewVersionName="$VERSION_NAME" \
+            --no-daemon --stacktrace "${args[@]}"
 
       - name: Check and name the APK
         id: apk
@@ -96,7 +101,8 @@ jobs:
           files=(app/build/outputs/apk/github/"$VARIANT"/*-arm64-v8a-*.apk)
           [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one arm64-v8a APK, found ${#files[@]}"; exit 1; }
 
-          APK="${files[0]}" EXPECTED_ABIS=arm64-v8a bash .github/scripts/check-apk.sh
+          APK="${files[0]}" EXPECTED_ABIS=arm64-v8a EXPECTED_VERSION_NAME="$VERSION_NAME" \
+            bash .github/scripts/check-apk.sh
 
           short_sha="$(git rev-parse --short HEAD)"
           safe_ref="$(echo "$GITHUB_REF_NAME" | tr '/ ' '__')"
@@ -170,20 +176,28 @@ jobs:
           awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/./,$!d' > notes.md
           [ -s notes.md ] || echo "No unreleased changes." > notes.md
 
-      # A new run replaces both pre-releases: each release and its tag are deleted, then created again at
-      # this commit. They are pre-releases and never the latest release.
-      - name: Replace the pre-releases
+      # Each pre-release is tagged "<channel>.<run number>", which is also the version name of its APK.
+      # The new release is created first, then the older ones of the same channel (and the old fixed
+      # "preview" and "prerelease" tags) are deleted, so there is always one of each. They are
+      # pre-releases and never the latest release.
+      - name: Publish the pre-releases
         run: |
           set -euo pipefail
           short_sha="$(git rev-parse --short HEAD)"
           publish() {
-            local tag="$1" title="$2" apk="$3"
+            local channel="$1" title="$2" apk="$3" tag="$1.$GITHUB_RUN_NUMBER"
             if gh release view "$tag" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
               gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
             fi
             gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --title "$title $short_sha" --notes-file notes.md --prerelease --latest=false "$apk"
-            echo "$title: $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
+              --title "$title $GITHUB_RUN_NUMBER ($short_sha)" --notes-file notes.md \
+              --prerelease --latest=false "$apk"
+            gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '.[].tagName' \
+              | { grep -E "^${channel}(\.[0-9]+)?$" || true; } | { grep -vxF "$tag" || true; } \
+              | while read -r old; do
+                  gh release delete "$old" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+                done
+            echo "$title $GITHUB_RUN_NUMBER: $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
           }
           publish prerelease "ShotenSauce Pre-release" out/ShotenSauce-release-*.apk
           publish preview "ShotenSauce Preview" out/ShotenSauce-preview-*.apk

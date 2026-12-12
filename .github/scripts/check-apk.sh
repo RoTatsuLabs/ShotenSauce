@@ -18,6 +18,9 @@ found_pkg="$(sed -n "s/.* name='\([^']*\)'.*/\1/p" <<< "$header")"
 found_code="$(sed -n "s/.*versionCode='\([^']*\)'.*/\1/p" <<< "$header")"
 found_name="$(sed -n "s/.*versionName='\([^']*\)'.*/\1/p" <<< "$header")"
 [ "$found_pkg" = "$PACKAGE_ID" ] || fail "Package ID is $found_pkg, expected $PACKAGE_ID."
+if [ -n "${EXPECTED_VERSION_NAME:-}" ] && [ "$found_name" != "$EXPECTED_VERSION_NAME" ]; then
+  fail "Version name is $found_name, expected $EXPECTED_VERSION_NAME."
+fi
 
 manifest="$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$APK")"
 if grep -q 'android:testOnly' <<< "$manifest"; then

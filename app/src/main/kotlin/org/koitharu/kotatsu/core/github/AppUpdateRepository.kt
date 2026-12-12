@@ -42,6 +42,10 @@ class AppUpdateRepository @Inject constructor(
 	}
 	private val currentVersionName = BuildConfig.VERSION_NAME
 
+	// A preview build is named "preview.<run number>" and a normal-package pre-release "prerelease.<run number>".
+	// Each one only looks at releases of its own kind, and a release build only at the regular ones.
+	private val channel = updateChannelOf(currentVersionName)
+
 	val isUpdateAvailable: Boolean
 		get() = availableUpdate.value != null
 
@@ -64,7 +68,7 @@ class AppUpdateRepository @Inject constructor(
 				apkUrl = asset.getString("browser_download_url"),
 				description = json.getString("body"),
 			)
-		}
+		}.filter { updateChannelOf(it.name) == channel }
 	}
 
 	suspend fun fetchUpdate(): AppVersion? = withContext(Dispatchers.Default) {

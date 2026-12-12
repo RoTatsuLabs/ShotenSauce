@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Preview and pre-release builds are named "preview.<number>" and "prerelease.<number>", and About offers the next build of the same kind as an update
 - A ShotenSauce Discord invite in About, next to the DropSauce one
 
 ### Changed
