@@ -22,6 +22,9 @@
 - Translated text no longer runs out of its balloon because of the minimum font size: the box stops at the balloon and the text is drawn smaller instead
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
 
+### Other
+- The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`
+
 ## 1.2.3 (2026-12-08)
 
 TL;DR: Translate manga on the phone from the reader, a secret space that backs itself up, a Privacy & Security category, redesigned search, novel bookmarks and notes, and faster tracker import.

@@ -14,6 +14,14 @@ plugins {
 // Discord application used for Rich Presence (Discord Developer Portal > General Information).
 def discordAppId = '1563199688310521938'
 
+// The Discord Social SDK is proprietary and not in the repository (see the dependencies block). Stop early with a
+// clear message instead of failing later on unresolved Discord classes.
+if (!file('libs/discord_partner_sdk.aar').exists()) {
+	throw new GradleException('app/libs/discord_partner_sdk.aar is missing. The Discord Social SDK is not part of the ' +
+		'repository: CI downloads it with .github/scripts/fetch-discord-sdk.sh, and a local build needs the AAR from ' +
+		'the Discord Developer Portal.')
+}
+
 // Built-in Telegram bot used for backups. Never commit the token: pass it as the TELEGRAM_BOT_TOKEN
 // environment variable, a -PTELEGRAM_BOT_TOKEN Gradle property or a local.properties entry.
 def telegramBotToken = System.getenv('TELEGRAM_BOT_TOKEN') ?: project.findProperty('TELEGRAM_BOT_TOKEN')
@@ -342,8 +350,9 @@ dependencies {
 	implementation libs.ssiv
 	implementation libs.disk.lru.cache
 	implementation libs.markwon
-	// Discord Social SDK (Rich Presence). Download it from the Discord Developer Portal and put the
-	// AAR in app/libs/ as discord_partner_sdk.aar.
+	// Discord Social SDK (Rich Presence). It is proprietary, so it is not in the repository (git ignores it).
+	// CI downloads it from a private repository; for a local build, get it from the Discord Developer Portal
+	// and put the AAR in app/libs/ as discord_partner_sdk.aar.
 	implementation files('libs/discord_partner_sdk.aar')
 
 	implementation libs.acra.dialog

@@ -126,6 +126,12 @@ Yes. Restore a Kotatsu or Mihon backup from the Backup screen.
 
 </details>
 
+## Building from source
+
+The Discord Social SDK is proprietary and is not in this repository. Download the Android AAR from the Discord
+Developer Portal and save it as `app/libs/discord_partner_sdk.aar` (git ignores it), then build as usual. The Gradle
+build stops with a message when the file is missing.
+
 ## Project structure
 
 ```plaintext

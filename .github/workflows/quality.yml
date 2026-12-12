@@ -36,6 +36,13 @@ jobs:
       - name: Fetch native sources
         run: bash .github/scripts/setup-native.sh
 
+      - name: Fetch the Discord SDK
+        env:
+          GH_TOKEN: ${{ secrets.PORTAL_TOKEN }}
+          SDK_REPO: RoTatsuLabs/RoTatsuLabs-Portal
+          SDK_PATH: projects/shotensauce/private/discord_partner_sdk.aar
+        run: bash .github/scripts/fetch-discord-sdk.sh
+
       # arm64 only: the native code is the slow part and the other ABIs add nothing to this check.
       - name: Unit tests and compile
         run: |
