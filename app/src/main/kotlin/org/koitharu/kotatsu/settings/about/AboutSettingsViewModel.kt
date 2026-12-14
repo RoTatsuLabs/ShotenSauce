@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.CancellationException
+import org.koitharu.kotatsu.wrapped.data.WrappedRepository
 import org.koitharu.kotatsu.core.github.AppUpdateRepository
 import org.koitharu.kotatsu.core.github.AppVersion
 import org.koitharu.kotatsu.core.logs.AppLogger
@@ -23,7 +26,20 @@ class AboutSettingsViewModel @Inject constructor(
 	private val appUpdateRepository: AppUpdateRepository,
 	private val settings: AppSettings,
 	private val appLogger: AppLogger,
+	private val wrappedRepository: WrappedRepository,
 ) : BaseViewModel() {
+
+	/** The year of the Wrapped recap, or null while there is nothing to recap. */
+	val wrappedYear: StateFlow<Int?> = flow {
+		val year = try {
+			wrappedRepository.getAvailableYear()
+		} catch (e: CancellationException) {
+			throw e
+		} catch (_: Exception) {
+			null
+		}
+		emit(year)
+	}.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
 	val isUpdateSupported = flow {
 		emit(appUpdateRepository.isUpdateSupported())

@@ -27,4 +27,17 @@
     <plurals name="minutes">
         <item quantity="other">%1$d menit</item>
     </plurals>
+
+	<plurals name="wrapped_time_hours">
+		<item quantity="other">jam</item>
+	</plurals>
+	<plurals name="wrapped_time_minutes">
+		<item quantity="other">menit</item>
+	</plurals>
+	<plurals name="wrapped_pages_unit">
+		<item quantity="other">halaman</item>
+	</plurals>
+	<plurals name="wrapped_chapters_unit">
+		<item quantity="other">chapter</item>
+	</plurals>
 </resources>

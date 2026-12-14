@@ -80,4 +80,21 @@
 		<item quantity="one">%d per row</item>
 		<item quantity="other">%d per row</item>
 	</plurals>
+
+	<plurals name="wrapped_time_hours">
+		<item quantity="one">hour</item>
+		<item quantity="other">hours</item>
+	</plurals>
+	<plurals name="wrapped_time_minutes">
+		<item quantity="one">minute</item>
+		<item quantity="other">minutes</item>
+	</plurals>
+	<plurals name="wrapped_pages_unit">
+		<item quantity="one">page</item>
+		<item quantity="other">pages</item>
+	</plurals>
+	<plurals name="wrapped_chapters_unit">
+		<item quantity="one">chapter</item>
+		<item quantity="other">chapters</item>
+	</plurals>
 </resources>

@@ -6,6 +6,7 @@ import androidx.room.Embedded
 import androidx.room.MapColumn
 import androidx.room.Query
 import androidx.room.RawQuery
+import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.isActive
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
+import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 
 @Dao
 abstract class StatsDao {
@@ -45,6 +47,15 @@ abstract class StatsDao {
 			"FROM stats JOIN manga ON manga.manga_id = stats.manga_id GROUP BY manga.source",
 	)
 	abstract suspend fun getChapterStatsBySource(): List<SourceChapterStat>
+
+	/** Start of the most recent reading session, or null when nothing was ever read. */
+	@Query("SELECT MAX(started_at) FROM stats WHERE (SELECT deleted_at FROM history WHERE history.manga_id = stats.manga_id) = 0")
+	abstract suspend fun getLatestSessionStart(): Long?
+
+	/** Titles with their tags, for the genre breakdown and the covers of the year recap. */
+	@Transaction
+	@Query("SELECT * FROM manga WHERE manga_id IN (:ids)")
+	abstract suspend fun findWithTags(ids: Collection<Long>): List<MangaWithTags>
 
 	@Query("DELETE FROM stats")
 	abstract suspend fun clear()
