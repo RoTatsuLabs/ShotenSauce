@@ -2026,6 +2026,8 @@
     <string name="wrapped_title" translatable="false">Shoten Wrapped</string>
     <string name="wrapped_label" translatable="false">Wrapped %1$d</string>
     <string name="wrapped_pull_title">Your year in chapters</string>
+    <string name="wrapped_banner_title">Your %1$d Reading Wrapped</string>
+    <string name="wrapped_banner_body">Hours, top titles, streaks and your reader type</string>
     <string name="wrapped_pull_more">Keep pulling to fill the ring</string>
     <string name="wrapped_pull_release">Release to open</string>
     <string name="wrapped_previous">Previous card</string>

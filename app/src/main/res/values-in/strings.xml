@@ -1940,6 +1940,8 @@
     <string name="updates_already_checking">Sedang memeriksa chapter baru</string>
 
     <string name="wrapped_pull_title">Tahunmu dalam chapter</string>
+    <string name="wrapped_banner_title">Wrapped bacaanmu %1$d</string>
+    <string name="wrapped_banner_body">Jam baca, judul teratas, streak, dan tipe pembacamu</string>
     <string name="wrapped_pull_more">Terus tarik sampai cincin penuh</string>
     <string name="wrapped_pull_release">Lepas untuk membuka</string>
     <string name="wrapped_previous">Kartu sebelumnya</string>
