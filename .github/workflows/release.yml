@@ -123,7 +123,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleGithubRelease --no-daemon --stacktrace \
+          ./gradlew assembleGithubRelease --no-daemon --stacktrace --warning-mode all \
             -PRELEASE_STORE_FILE="$SIGNING_KEYSTORE" \
             -PRELEASE_STORE_PASSWORD="$STORE_PASSWORD" \
             -PRELEASE_KEY_ALIAS="$KEY_ALIAS" \
