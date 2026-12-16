@@ -41,14 +41,12 @@ import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
-import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerTitleLanguage
 import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.reader.ui.eyeReminderDuration
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
-import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsItem
@@ -56,8 +54,6 @@ import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberIntPref
-import org.koitharu.kotatsu.settings.compose.rememberStringPref
-import org.koitharu.kotatsu.scrobbling.common.domain.TrackerPriority
 import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import javax.inject.Inject
 
@@ -83,18 +79,8 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 		setContent {
 			DropSauceTheme {
 				val summaries by scrobblerSummaryFlow.collectAsState()
-				// Re-counted whenever the summaries change, which they do after signing in or out
-				val tracked = remember(summaries) { ScrobblerService.values().filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
 				ServicesScreen(
 					scrobblerSummaries = summaries,
-					tracked = tracked,
-					onOpenPriority = {
-						(activity as? SettingsActivity)?.openFragment(
-							TrackerPrioritySettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
 					onOpenTracking = {
 						(activity as? SettingsActivity)?.openFragment(
 							TrackingSettingsFragment::class.java,
@@ -193,8 +179,6 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 @Composable
 private fun ServicesScreen(
 	scrobblerSummaries: Map<ScrobblerService, String?>,
-	tracked: Set<ScrobblerService>,
-	onOpenPriority: () -> Unit,
 	onOpenTracking: () -> Unit,
 	onOpenSuggestions: () -> Unit,
 	onOpenStatistics: () -> Unit,
@@ -205,14 +189,7 @@ private fun ServicesScreen(
 	var relatedManga by rememberBooleanPref(AppSettings.KEY_RELATED_MANGA, true)
 	var statsEnabled by rememberBooleanPref(AppSettings.KEY_STATS_ENABLED, true)
 	var readingTime by rememberBooleanPref(AppSettings.KEY_READING_TIME, true)
-	var syncProgress by rememberBooleanPref(AppSettings.KEY_SCROBBLING_PROGRESS_SYNC, true)
-	var syncTrackers by rememberBooleanPref(AppSettings.KEY_TRACKER_SYNC, false)
-	val priorityValue by rememberStringPref(AppSettings.KEY_TRACKER_PRIORITY, TrackerPriority.DEFAULT_STRING)
-	val priority = TrackerPriority.parse(priorityValue)
-	var trackerTitleLanguage by rememberStringPref(
-		AppSettings.KEY_TRACKER_TITLE_LANGUAGE,
-		TrackerTitleLanguage.ENGLISH.name,
-	)
+	var syncTrackingProgress by rememberBooleanPref(AppSettings.KEY_SCROBBLING_PROGRESS_SYNC, true)
 
 	var eyeReminder by rememberBooleanPref(AppSettings.KEY_EYE_REMINDER, false)
 	var eyeReminderInterval by rememberIntPref(
@@ -326,38 +303,19 @@ private fun ServicesScreen(
 		item {
 			Column {
 				SettingsGroup(title = stringResource(R.string.tracking)) {
-					item { pos ->
+					item {
 						SwitchSettingsItem(
 							title = stringResource(R.string.sync_progress_from_tracking),
 							subtitle = stringResource(R.string.sync_progress_from_tracking_summary),
-							checked = syncProgress,
-							onCheckedChange = { syncProgress = it },
-							icon = R.drawable.ic_cloud_sync,
-							shape = pos.shape,
+							checked = syncTrackingProgress,
+							onCheckedChange = { syncTrackingProgress = it },
+							icon = R.drawable.ic_sync_alt,
+							main = true,
 						)
 					}
-					// Nothing to reconcile with fewer than two trackers signed in
-					if (tracked.size >= 2) item { pos ->
-						SwitchSettingsItem(
-							title = stringResource(R.string.sync_between_trackers),
-							subtitle = stringResource(R.string.sync_between_trackers_summary),
-							checked = syncTrackers,
-							onCheckedChange = { syncTrackers = it },
-							icon = R.drawable.ic_compare_arrows,
-							shape = pos.shape,
-						)
-					}
-					if (tracked.size >= 2 && syncTrackers) {
-						item { pos ->
-							ActionSettingsItem(
-								title = stringResource(R.string.tracker_priority),
-								subtitle = priority.filter { it in tracked }.joinToString(" > ") { resources.getString(it.titleResId) },
-								icon = R.drawable.ic_sort,
-								shape = pos.shape,
-								onClick = onOpenPriority,
-							)
-						}
-					}
+				}
+				Spacer(Modifier.height(8.dp).fillMaxWidth())
+				SettingsGroup {
 					item { pos ->
 						NavigationSettingsItem(
 							title = stringResource(R.string.tracking_options),
@@ -365,18 +323,6 @@ private fun ServicesScreen(
 							icon = R.drawable.ic_tracker_settings,
 							shape = pos.shape,
 							onClick = onOpenTracking,
-						)
-					}
-					item { pos ->
-						val languages = TrackerTitleLanguage.entries
-						ListSettingsItem(
-							title = stringResource(R.string.tracker_title_language),
-							entries = languages.map { stringResource(it.titleResId) },
-							entryValues = languages.map { it.name },
-							selectedValue = trackerTitleLanguage,
-							onValueChange = { trackerTitleLanguage = it },
-							icon = R.drawable.ic_tracker_language,
-							shape = pos.shape,
 						)
 					}
 				}

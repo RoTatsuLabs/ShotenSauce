@@ -444,6 +444,7 @@
     <string name="reading_time_left">About %1$s left</string>
     <string name="reading_time_total">About %1$s to read</string>
     <string name="tracking_section_progress">Progress</string>
+    <string name="tracking_section_sync">Sync</string>
     <string name="tracking_section_actions">Actions</string>
     <string name="auto_pause_stale_after_summary">Marks titles you have not read for %1$d days as On hold on your trackers</string>
     <string name="empty_favourite_categories">No favorite categories</string>

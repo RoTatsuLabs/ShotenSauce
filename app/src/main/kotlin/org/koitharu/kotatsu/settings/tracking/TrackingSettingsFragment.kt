@@ -41,7 +41,14 @@ import org.koitharu.kotatsu.scrobbling.autotrack.AutoTrackStore
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoTrackWorker
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoTracker
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackFragment
+import org.koitharu.kotatsu.scrobbling.common.domain.TrackerPriority
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
+import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerTitleLanguage
+import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
+import org.koitharu.kotatsu.settings.TrackerPrioritySettingsFragment
 import org.koitharu.kotatsu.settings.SettingsActivity
+import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
+import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
@@ -53,6 +60,7 @@ import org.koitharu.kotatsu.settings.compose.SettingsSwitch
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberIntPref
+import org.koitharu.kotatsu.settings.compose.rememberStringPref
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -70,6 +78,9 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 	@Inject
 	lateinit var database: MangaDatabase
 
+	@Inject
+	lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
+
 	private val autoTrackStatus = MutableStateFlow<String?>(null)
 	private val reviewCount = MutableStateFlow(0)
 	private val autoTrackProgress = MutableStateFlow<AutoTrackWorker.Progress?>(null)
@@ -85,7 +96,10 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 				val status by autoTrackStatus.collectAsState()
 				val reviewTotal by reviewCount.collectAsState()
 				val progress by autoTrackProgress.collectAsState()
+				// Opened fresh each time, so it already reflects the trackers signed in on the Services screen
+				val tracked = remember { ScrobblerService.entries.filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
 				TrackingScreen(
+					tracked = tracked,
 					autoTrackStatus = status,
 					autoTrackProgress = progress,
 					reviewCount = reviewTotal,
@@ -101,6 +115,13 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 					onOpenImport = {
 						(activity as? SettingsActivity)?.openFragment(
 							TrackerImportSettingsFragment::class.java,
+							null,
+							isFromRoot = false,
+						)
+					},
+					onOpenPriority = {
+						(activity as? SettingsActivity)?.openFragment(
+							TrackerPrioritySettingsFragment::class.java,
 							null,
 							isFromRoot = false,
 						)
@@ -183,6 +204,7 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 
 @Composable
 private fun TrackingScreen(
+	tracked: Set<ScrobblerService>,
 	autoTrackStatus: String?,
 	autoTrackProgress: AutoTrackWorker.Progress?,
 	reviewCount: Int,
@@ -190,6 +212,7 @@ private fun TrackingScreen(
 	onOpenBulkTrack: () -> Unit,
 	onCancelTrack: () -> Unit,
 	onOpenImport: () -> Unit,
+	onOpenPriority: () -> Unit,
 	onOpenSmartCategories: () -> Unit,
 	onOpenSmartStatus: () -> Unit,
 	onOpenReview: () -> Unit,
@@ -197,6 +220,13 @@ private fun TrackingScreen(
 	var autoTrack by rememberBooleanPref(AppSettings.KEY_AUTO_TRACK_FAVOURITES, false)
 	var autoPause by rememberBooleanPref(AppSettings.KEY_AUTO_PAUSE_STALE, false)
 	var autoPauseDays by rememberIntPref(AppSettings.KEY_AUTO_PAUSE_DAYS, AppSettings.AUTO_PAUSE_DEFAULT_DAYS)
+	var syncTrackers by rememberBooleanPref(AppSettings.KEY_TRACKER_SYNC, false)
+	val priorityValue by rememberStringPref(AppSettings.KEY_TRACKER_PRIORITY, TrackerPriority.DEFAULT_STRING)
+	val priority = TrackerPriority.parse(priorityValue)
+	var trackerTitleLanguage by rememberStringPref(
+		AppSettings.KEY_TRACKER_TITLE_LANGUAGE,
+		TrackerTitleLanguage.ENGLISH.name,
+	)
 	val dialogContext = LocalContext.current
 	var showPauseDialog by remember { mutableStateOf(false) }
 	val pauseDayOptions = remember { listOf(30, 60, 90, 180) }
@@ -268,6 +298,51 @@ private fun TrackingScreen(
 				}
 			}
 		}
+		// Nothing to reconcile with fewer than two trackers signed in
+		if (tracked.size >= 2) item {
+			SettingsGroup(title = stringResource(R.string.tracking_section_sync)) {
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.sync_between_trackers),
+						subtitle = stringResource(R.string.sync_between_trackers_summary),
+						checked = syncTrackers,
+						onCheckedChange = { syncTrackers = it },
+						icon = R.drawable.ic_compare_arrows,
+						shape = pos.shape,
+					)
+				}
+				if (syncTrackers) {
+					item { pos ->
+						ActionSettingsItem(
+							title = stringResource(R.string.tracker_priority),
+							subtitle = priority.filter { it in tracked }
+								.joinToString(" > ") { dialogContext.getString(it.titleResId) },
+							icon = R.drawable.ic_sort,
+							shape = pos.shape,
+							onClick = onOpenPriority,
+						)
+					}
+				}
+			}
+		}
+		if (tracked.size >= 2) item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		item {
+			SettingsGroup {
+				item { pos ->
+					val languages = TrackerTitleLanguage.entries
+					ListSettingsItem(
+						title = stringResource(R.string.tracker_title_language),
+						entries = languages.map { stringResource(it.titleResId) },
+						entryValues = languages.map { it.name },
+						selectedValue = trackerTitleLanguage,
+						onValueChange = { trackerTitleLanguage = it },
+						icon = R.drawable.ic_tracker_language,
+						shape = pos.shape,
+					)
+				}
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
 			SettingsGroup(title = stringResource(R.string.tracking_section_actions)) {
 				item { pos ->

@@ -336,14 +336,14 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_EYE_REMINDER, R.string.eye_reminder, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, ctx.getString(R.string.tracking)) { crumbs ->
-				addItem(AppSettings.KEY_TRACKER_SYNC, R.string.sync_between_trackers, R.string.sync_between_trackers_summary, crumbs, ServicesSettingsFragment::class.java)
+				addItem(AppSettings.KEY_TRACKER_SYNC, R.string.sync_between_trackers, R.string.sync_between_trackers_summary, crumbs + ctx.getString(R.string.tracking_options), TrackingSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SCROBBLING_PROGRESS_SYNC, R.string.sync_progress_from_tracking, R.string.sync_progress_from_tracking_summary, crumbs, ServicesSettingsFragment::class.java)
 				addItem("smart_reading_status", R.string.smart_reading_status, R.string.smart_reading_status_summary, crumbs + ctx.getString(R.string.tracking_options), SmartStatusSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SMART_COMPLETION, R.string.smart_status_complete, R.string.smart_status_complete_summary, crumbs + ctx.getString(R.string.smart_reading_status), SmartStatusSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SMART_ASK, R.string.smart_status_ask, R.string.smart_status_ask_summary, crumbs + ctx.getString(R.string.smart_reading_status), SmartStatusSettingsFragment::class.java)
 				addItem("bulk_track", R.string.bulk_track, R.string.bulk_track_summary, crumbs + ctx.getString(R.string.tracking_options), TrackingSettingsFragment::class.java)
 				addItem("tracker_import", R.string.tracker_import, R.string.tracker_import_summary, crumbs + ctx.getString(R.string.tracking_options), TrackerImportSettingsFragment::class.java)
-				addItem(AppSettings.KEY_TRACKER_TITLE_LANGUAGE, R.string.tracker_title_language, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java, keywordText = listOf("english", "romaji", "romanized", "native", "korean", "japanese"))
+				addItem(AppSettings.KEY_TRACKER_TITLE_LANGUAGE, R.string.tracker_title_language, breadcrumbs = crumbs + ctx.getString(R.string.tracking_options), fragmentClass = TrackingSettingsFragment::class.java, keywordText = listOf("english", "romaji", "romanized", "native", "korean", "japanese"))
 				addItem("anilist", R.string.anilist, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("kitsu", R.string.kitsu, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("mal", R.string.mal, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
