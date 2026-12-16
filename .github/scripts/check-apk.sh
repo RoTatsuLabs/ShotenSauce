@@ -33,7 +33,7 @@ if [ "$EXPECTED_ABIS" != any ]; then
   [ "$found_abis" = "$wanted" ] || fail "ABIs in $APK are '${found_abis:-none}', expected '$wanted'."
 fi
 
-certs="$("$tools/apksigner" -J--enable-native-access=ALL-UNNAMED verify --print-certs "$APK")" || fail "The signature check failed for $APK."
+certs="$(JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED "$tools/apksigner" verify --print-certs "$APK")" || fail "The signature check failed for $APK."
 if [ "${ALLOW_DEBUG_KEY:-0}" != 1 ] && grep -q 'CN=Android Debug' <<< "$certs"; then
   fail "$APK is signed with the Android debug key."
 fi
