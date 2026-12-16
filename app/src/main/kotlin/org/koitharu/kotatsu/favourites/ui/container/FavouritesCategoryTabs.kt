@@ -57,6 +57,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
@@ -83,6 +84,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.AppFont
 import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
@@ -159,6 +161,10 @@ fun FavouritesCategoryTabStrip(
 	val density = LocalDensity.current
 	val windowSize = LocalWindowInfo.current.containerSize
 	val view = LocalView.current
+	val context = LocalContext.current
+	val usesCustomFont = remember(context) {
+		AppFont.isActive(context) || AppFont.roleId(context, AppFont.Role.TITLE) != null
+	}
 	val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
 	val haptic = rememberHapticEffect()
 	val scrollState = rememberScrollState()
@@ -415,7 +421,7 @@ fun FavouritesCategoryTabStrip(
 						animationSpec = TabWeightSpec,
 						label = "tabWeight",
 					)
-					val animatedFamily = if (weightProgress > 0.01f && weightProgress < 0.99f) {
+					val animatedFamily = if (!usesCustomFont && weightProgress > 0.01f && weightProgress < 0.99f) {
 						TabWeightFontFamilies[
 							(weightProgress * TabWeightFontFamilies.lastIndex).roundToInt()
 								.coerceIn(0, TabWeightFontFamilies.lastIndex),
@@ -425,6 +431,8 @@ fun FavouritesCategoryTabStrip(
 					}
 					val animatedWeight = when {
 						animatedFamily != null -> FontWeight.Normal
+						// A user font keeps its own family while the weight eases, so it never flashes the default face.
+						usesCustomFont -> FontWeight((500 + 200 * weightProgress).roundToInt())
 						weightProgress >= 0.99f -> FontWeight.Bold
 						else -> FontWeight.Medium
 					}
