@@ -3,12 +3,22 @@ package org.koitharu.kotatsu.settings.discord
 import android.content.Intent
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -19,12 +29,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.core.view.MenuProvider
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAuth
@@ -49,6 +63,8 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 	@Inject
 	lateinit var auth: DiscordAuth
 
+	private val isInfoVisible = MutableStateFlow(false)
+
 	override fun onCreateView(
 		inflater: LayoutInflater,
 		container: ViewGroup?,
@@ -63,13 +79,36 @@ class DiscordSettingsFragment : BaseComposeSettingsFragment(R.string.discord) {
 					userNameInitially = auth.userName.orEmpty(),
 					onSignIn = ::openSignIn,
 					onSignOut = auth::signOut,
+					isInfoVisible = isInfoVisible,
 				)
 			}
 		}
 	}
 
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		addToolbarMenuProvider(object : MenuProvider {
+			override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+				menu.add(Menu.NONE, MENU_INFO, Menu.NONE, R.string.discord_placeholders).apply {
+					setIcon(R.drawable.ic_info)
+					setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+				}
+			}
+
+			override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+				if (menuItem.itemId != MENU_INFO) return false
+				isInfoVisible.value = !isInfoVisible.value
+				return true
+			}
+		})
+	}
+
 	private fun openSignIn() {
 		startActivity(Intent(requireContext(), DiscordLoginActivity::class.java))
+	}
+
+	private companion object {
+		const val MENU_INFO = 0x44495243
 	}
 }
 
@@ -80,7 +119,9 @@ private fun DiscordScreen(
 	userNameInitially: String,
 	onSignIn: () -> Unit,
 	onSignOut: () -> Unit,
+	isInfoVisible: MutableStateFlow<Boolean>,
 ) {
+	val info by isInfoVisible.collectAsState()
 	var rpcEnabled by rememberBooleanPref(AppSettings.KEY_DISCORD_RPC, false)
 	var skipNsfw by rememberBooleanPref(AppSettings.KEY_DISCORD_RPC_SKIP_NSFW, false)
 	var readingPresence by rememberBooleanPref(AppSettings.KEY_DISCORD_RPC_READING_PRESENCE, false)
@@ -111,6 +152,9 @@ private fun DiscordScreen(
 	val button2LabelHint = stringResource(R.string.discord_button_read_chapter)
 
 	SettingsScaffold {
+		item {
+			AnimatedVisibility(visible = info) { PlaceholderInfo() }
+		}
 		item {
 			SettingsGroup {
 				item { pos ->
@@ -232,6 +276,55 @@ private fun DiscordScreen(
 				TextButton(onClick = { showSignOutDialog = false }) { Text(stringResource(android.R.string.cancel)) }
 			},
 		)
+	}
+}
+
+private val placeholderInfo = listOf(
+	DiscordPlaceholders.COMIC_URL to R.string.discord_ph_comic_url,
+	DiscordPlaceholders.CHAPTER_URL to R.string.discord_ph_chapter_url,
+	DiscordPlaceholders.COMIC_TITLE to R.string.discord_ph_comic_title,
+	DiscordPlaceholders.CURRENT_CHAPTER to R.string.discord_ph_current_chapter,
+	DiscordPlaceholders.TOTAL_CHAPTERS to R.string.discord_ph_total_chapters,
+	DiscordPlaceholders.CHAPTER_TITLE to R.string.discord_ph_chapter_title,
+	DiscordPlaceholders.SOURCE_NAME to R.string.discord_ph_source_name,
+	DiscordPlaceholders.AUTHOR to R.string.discord_ph_author,
+	DiscordPlaceholders.CURRENT_PAGE to R.string.discord_ph_current_page,
+	DiscordPlaceholders.TOTAL_PAGES to R.string.discord_ph_total_pages,
+	DiscordPlaceholders.PROGRESS to R.string.discord_ph_progress,
+)
+
+@Composable
+private fun PlaceholderInfo() {
+	Surface(
+		shape = MaterialTheme.shapes.extraLarge,
+		color = MaterialTheme.colorScheme.surfaceContainer,
+		modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+	) {
+		Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+			Text(
+				text = stringResource(R.string.discord_placeholders_info),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+			)
+			Spacer(Modifier.height(12.dp))
+			placeholderInfo.forEach { (key, description) ->
+				Row(modifier = Modifier.padding(vertical = 4.dp)) {
+					Text(
+						text = "{$key}",
+						style = MaterialTheme.typography.bodyMedium,
+						fontFamily = FontFamily.Monospace,
+						fontWeight = FontWeight.Medium,
+						color = MaterialTheme.colorScheme.primary,
+						modifier = Modifier.width(132.dp),
+					)
+					Text(
+						text = stringResource(description),
+						style = MaterialTheme.typography.bodyMedium,
+						color = MaterialTheme.colorScheme.onSurface,
+					)
+				}
+			}
+		}
 	}
 }
 

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- An info button on the Discord settings that lists every placeholder you can use in the button labels and links
 - Shoten Wrapped: a recap of your reading year in a few cards (time, chapters, top titles, genres, daily rhythm and your reader type) that you can share or save as an image. Pull the About page down to open it
 - A ShotenSauce Discord invite in About, next to the DropSauce one
 - Hold speech bubbles to zoom or try Guided reading from the reader menu
