@@ -197,10 +197,10 @@ jobs:
           done
           gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/$tag" > /dev/null 2>&1 || true
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "ShotenSauce Preview $GITHUB_RUN_NUMBER ($short_sha)" --notes-file notes.md \
+            --title "ShotenSauce Preview ($short_sha)" --notes-file notes.md \
             --draft --prerelease out/ShotenSauce-release-*.apk out/ShotenSauce-preview-*.apk
           id="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
             --jq ".[] | select(.tag_name == \"$tag\" and .draft) | .id" | sed -n 1p)"
           [ -n "$id" ] || { echo "::error::The draft release for $tag was not found."; exit 1; }
           gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false -f make_latest=false > /dev/null
-          echo "ShotenSauce Preview $GITHUB_RUN_NUMBER: $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
+          echo "ShotenSauce Preview ($short_sha): $(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
