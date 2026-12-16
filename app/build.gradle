@@ -206,7 +206,10 @@ android {
 			'VectorRaster',
 			// Material's text appearance and collapsing toolbar internals are read on purpose.
 			'RestrictedApi',
-			'UsableSpace'
+			'UsableSpace',
+			// The newer lint guesses threads across call chains, and flags the WebView callbacks and reader
+			// state updates that are called correctly on the main thread.
+			'ThreadConstraint'
 	}
 	// F-Droid rejects APKs carrying this block (dependency list encrypted for Google Play).
 	dependenciesInfo {
