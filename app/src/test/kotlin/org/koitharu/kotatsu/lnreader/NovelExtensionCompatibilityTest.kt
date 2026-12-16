@@ -62,12 +62,14 @@ class NovelExtensionCompatibilityTest {
 	fun `lnreader fetch and cloudflare webview share one user agent`() {
 		val jsHost = File("src/main/kotlin/org/koitharu/kotatsu/lnreader/js/JsHost.kt").readText()
 		val images = File("src/main/kotlin/org/koitharu/kotatsu/core/image/MangaSourceHeaderInterceptor.kt").readText()
+		val executor = File("src/main/kotlin/org/koitharu/kotatsu/core/network/webview/WebViewExecutor.kt").readText()
 
-		assertTrue(jsHost.contains("webViewExecutor.defaultUserAgent ?: UserAgents.FIREFOX_MOBILE"))
-		assertTrue(jsHost.contains("replace(Regex(\"; Android .*?\\\\)\"), \"; Android 10; K)\")"))
+		assertTrue(jsHost.contains("webViewExecutor.browserUserAgent"))
 		assertTrue(jsHost.contains("builder.header(CommonHeaders.USER_AGENT, userAgent)"))
 		assertTrue(images.contains("set(CommonHeaders.USER_AGENT, lnUserAgent)"))
-		assertTrue(images.contains("webViewExecutor.get().defaultUserAgent ?: UserAgents.FIREFOX_MOBILE"))
+		assertTrue(images.contains("webViewExecutor.get().browserUserAgent"))
+		// The shared agent hides the device model, so one string serves both the fetch and the WebView.
+		assertTrue(executor.contains(".replace(ANDROID_VERSION_REGEX, \"; Android 10; K)\")"))
 	}
 
 	@Test
