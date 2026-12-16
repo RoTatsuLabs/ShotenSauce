@@ -328,7 +328,7 @@ internal fun ScrobblingSection(
 	accent: Color,
 	onCardClick: (Int) -> Unit,
 ) {
-	Spacer(Modifier.height(8.dp))
+	SectionHeader(title = stringResource(R.string.tracking), accent = accent)
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -468,7 +468,7 @@ internal fun RelatedSection(
 	onMore: () -> Unit,
 	onItemClick: (Manga) -> Unit,
 ) {
-	SectionHeader(title = stringResource(R.string.related_manga), action = stringResource(R.string.show_all), accent = accent, onAction = onMore)
+	SectionHeader(title = stringResource(R.string.related_manga), accent = accent, action = stringResource(R.string.show_all), onAction = onMore)
 	// Explore's suggestions carousel itself, at Explore's exact edges: its column is padded 8dp and the
 	// carousel another 8dp inside it. Tile sizes come from the carousel's width, so these must match.
 	BoxWithConstraints(Modifier.fillMaxWidth()) {

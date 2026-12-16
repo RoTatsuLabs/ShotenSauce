@@ -62,7 +62,7 @@ internal fun SectionCard(
 }
 
 @Composable
-internal fun SectionHeader(title: String, action: String, accent: Color, onAction: () -> Unit) {
+internal fun SectionHeader(title: String, accent: Color, action: String? = null, onAction: (() -> Unit)? = null) {
 	Spacer(Modifier.height(8.dp))
 	Row(
 		modifier = Modifier
@@ -77,18 +77,20 @@ internal fun SectionHeader(title: String, action: String, accent: Color, onActio
 			color = MaterialTheme.colorScheme.onSurface,
 			modifier = Modifier.weight(1f),
 		)
-		Surface(
-			shape = RoundedCornerShape(50),
-			color = accent.copy(alpha = 0.14f),
-			onClick = onAction,
-		) {
-			Text(
-				text = action,
-				style = MaterialTheme.typography.labelMedium,
-				fontWeight = FontWeight.Medium,
-				color = accent,
-				modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-			)
+		if (action != null && onAction != null) {
+			Surface(
+				shape = RoundedCornerShape(50),
+				color = accent.copy(alpha = 0.14f),
+				onClick = onAction,
+			) {
+				Text(
+					text = action,
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.Medium,
+					color = accent,
+					modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+				)
+			}
 		}
 	}
 	Spacer(Modifier.height(12.dp))

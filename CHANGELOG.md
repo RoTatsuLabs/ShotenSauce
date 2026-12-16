@@ -9,6 +9,7 @@
 - Tap-to-jump button on the novel TTS pill to change reading position
 
 ### Changed
+- The trackers on the details page are grouped under a Tracking heading
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, and titles that could not be linked are offered again on the next scan
 - "Search in sources" in the tracker import now picks the result you tap for that title instead of opening it; a long press opens it first, and a title without chapters is refused
 - The tracker import can skip a title for good with "Skip this title"
