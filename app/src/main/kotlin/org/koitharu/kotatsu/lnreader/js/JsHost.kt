@@ -33,7 +33,6 @@ import org.koitharu.kotatsu.core.network.RateLimitInterceptor
 import org.koitharu.kotatsu.core.network.webview.WebViewExecutor
 import org.koitharu.kotatsu.lnreader.LnPluginManager
 import org.koitharu.kotatsu.parsers.model.MangaSource
-import org.koitharu.kotatsu.parsers.network.UserAgents
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -65,9 +64,7 @@ class JsHost @Inject constructor(
 	private val seq = AtomicLong()
 	private val pending = ConcurrentHashMap<Long, CompletableDeferred<String>>()
 	private val userAgent: String by lazy {
-		(webViewExecutor.defaultUserAgent ?: UserAgents.FIREFOX_MOBILE)
-			.replace(Regex("; Android .*?\\)"), "; Android 10; K)")
-			.replace(Regex("Version/.* Chrome/"), "Chrome/")
+		webViewExecutor.browserUserAgent
 	}
 
 	// A browser `fetch` resolves on 429 and lets the plugin decide; Kotatsu's app-wide limiter

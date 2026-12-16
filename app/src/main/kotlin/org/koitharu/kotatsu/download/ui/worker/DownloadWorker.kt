@@ -49,6 +49,7 @@ import okio.buffer
 import okio.sink
 import okio.use
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.image.BitmapDecoderCompat
 import org.koitharu.kotatsu.core.model.ids
 import org.koitharu.kotatsu.core.model.isLocal
@@ -477,7 +478,7 @@ class DownloadWorker @AssistedInject constructor(
 				}
 				// A dead or forbidden link will not come back by waiting, so skip the retries for it
 				val isFatalHttp = e is HttpStatusException && e.statusCode in FATAL_HTTP_CODES
-				if (isFatalHttp || countDown <= 0 || retryDelay < 0 || retryDelay > MAX_RETRY_DELAY) {
+				if (isFatalHttp || e is CloudFlareProtectedException || countDown <= 0 || retryDelay < 0 || retryDelay > MAX_RETRY_DELAY) {
 					if (e !is IOException) {
 						throw e // not a network error, so waiting won't fix it: fails just this chapter
 					}
@@ -577,7 +578,11 @@ class DownloadWorker @AssistedInject constructor(
 			// Comick). Both return null for non-extension sources, falling back to a direct request.
 			val response = (if (page != null) repo.getImageStream(url, page) else repo.getCoverStream(url))
 				?: run {
-					val imageHeaders = page?.let { repo.getImageRequestHeaders(url, it) }
+					val imageHeaders = if (page != null) {
+						repo.getImageRequestHeaders(url, page)
+					} else {
+						repo.getCoverRequestHeaders(url)
+					}
 					val request = PageLoader.createPageRequest(url, source, imageHeaders)
 					imageProxyInterceptor.interceptPageRequest(request, okHttp)
 				}

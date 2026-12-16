@@ -103,6 +103,7 @@ class DownloadsCallbacks(
 	val onPause: (DownloadItemModel) -> Unit,
 	val onResume: (DownloadItemModel) -> Unit,
 	val onRetry: (DownloadItemModel) -> Unit,
+	val onSolveCaptcha: (DownloadItemModel) -> Unit,
 	val onCancel: (DownloadItemModel) -> Unit,
 	val onSkip: (DownloadItemModel) -> Unit,
 	val onSkipAll: (DownloadItemModel) -> Unit,
@@ -583,10 +584,18 @@ private fun DownloadRow(
 						overflow = TextOverflow.Ellipsis,
 					)
 				}
-				if (item.isPaused && hasError) {
+				if (hasError && (item.isPaused || item.isCaptchaError)) {
 					Row {
-						TextButton(onClick = { callbacks.onSkip(item) }) { Text(stringResource(R.string.skip)) }
-						TextButton(onClick = { callbacks.onSkipAll(item) }) { Text(stringResource(R.string.skip_all)) }
+						// A captcha has to be solved in a browser before the download can go on
+						if (item.isCaptchaError) {
+							TextButton(onClick = { callbacks.onSolveCaptcha(item) }) {
+								Text(stringResource(R.string.captcha_solve))
+							}
+						}
+						if (item.isPaused) {
+							TextButton(onClick = { callbacks.onSkip(item) }) { Text(stringResource(R.string.skip)) }
+							TextButton(onClick = { callbacks.onSkipAll(item) }) { Text(stringResource(R.string.skip_all)) }
+						}
 					}
 				}
 			}

@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.download.ui.list
 
+import android.content.Context
+import android.content.Intent
 import android.os.Bundle
 import android.text.format.Formatter
 import android.view.Menu
@@ -14,6 +16,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.net.toUri
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePaddingRelative
 import androidx.lifecycle.Lifecycle
@@ -24,6 +28,12 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
+import okhttp3.Headers
+import org.koitharu.kotatsu.browser.cloudflare.CloudFlareActivity
+import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
+import org.koitharu.kotatsu.core.model.MangaSource
+import org.koitharu.kotatsu.core.nav.AppRouter
+import org.koitharu.kotatsu.core.network.CommonHeaders
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
@@ -34,6 +44,7 @@ import org.koitharu.kotatsu.core.util.ext.start
 import org.koitharu.kotatsu.databinding.ActivityDownloadsBinding
 import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
+import java.util.UUID
 import javax.inject.Inject
 
 /**
@@ -54,6 +65,9 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>() {
 	private val selection = mutableStateOf(emptySet<Long>())
 	private val bottomInset = mutableIntStateOf(0)
 	private var actionMode: ActionMode? = null
+	private val cloudflareLauncher = registerForActivityResult(CloudFlareActivity.Contract()) { resolved ->
+		viewModel.onCaptchaResolved(resolved)
+	}
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -67,6 +81,11 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>() {
 			onPause = { scheduler.pause(it.id) },
 			onResume = { scheduler.resume(it.id) },
 			onRetry = { viewModel.retry(it.id) },
+			onSolveCaptcha = { item ->
+				val url = item.captchaUrl
+				val source = item.manga?.source
+				if (url != null && source != null) launchCaptchaSolver(item.id, url, source, item.captchaUserAgent)
+			},
 			onCancel = { viewModel.cancel(it.id) },
 			onSkip = { scheduler.skip(it.id) },
 			onSkipAll = { scheduler.skipAll(it.id) },
@@ -115,6 +134,15 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>() {
 				}
 			}
 		}
+		if (savedInstanceState == null) {
+			handleSolveCaptchaIntent(intent)
+		}
+	}
+
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		setIntent(intent)
+		handleSolveCaptchaIntent(intent)
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
@@ -195,6 +223,33 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>() {
 		}
 	}
 
+	private fun handleSolveCaptchaIntent(intent: Intent?) {
+		if (intent?.action != ACTION_SOLVE_CAPTCHA) return
+		val workIdStr = intent.getStringExtra(EXTRA_WORK_ID) ?: return
+		val workId = runCatching { UUID.fromString(workIdStr) }.getOrNull() ?: return
+		val url = intent.getStringExtra(EXTRA_CAPTCHA_URL)?.takeIf { it.isNotBlank() } ?: return
+		val sourceName = intent.getStringExtra(AppRouter.KEY_SOURCE)?.takeIf { it.isNotBlank() } ?: return
+		val userAgent = intent.getStringExtra(AppRouter.KEY_USER_AGENT)
+		intent.action = null
+		NotificationManagerCompat.from(this).cancel(workIdStr, workId.hashCode())
+		launchCaptchaSolver(workId, url, MangaSource(sourceName), userAgent)
+	}
+
+	private fun launchCaptchaSolver(
+		workId: UUID,
+		url: String,
+		source: org.koitharu.kotatsu.parsers.model.MangaSource,
+		userAgent: String?,
+	) {
+		val headers = Headers.Builder().apply {
+			userAgent?.takeIf { it.isNotBlank() }?.let { ua ->
+				addUnsafeNonAscii(CommonHeaders.USER_AGENT, ua)
+			}
+		}.build()
+		viewModel.setPendingCaptchaWork(workId)
+		cloudflareLauncher.launch(CloudFlareProtectedException(url = url, source = source, headers = headers))
+	}
+
 	private fun confirmDeleteStored(entry: StorageEntry) {
 		showConfirmDialog(
 			context = this,
@@ -204,5 +259,27 @@ class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>() {
 			confirmLabel = getString(R.string.delete),
 			destructive = true,
 		) { viewModel.deleteStored(entry.manga) }
+	}
+
+	companion object {
+
+		private const val ACTION_SOLVE_CAPTCHA = "org.koitharu.kotatsu.action.SOLVE_DOWNLOAD_CAPTCHA"
+		private const val EXTRA_WORK_ID = "work_id"
+		private const val EXTRA_CAPTCHA_URL = "captcha_url"
+
+		fun createSolveCaptchaIntent(
+			context: Context,
+			workId: UUID,
+			error: CloudFlareProtectedException,
+		): Intent = Intent(context, DownloadsActivity::class.java).apply {
+			action = ACTION_SOLVE_CAPTCHA
+			data = "dropsauce://downloads/solve/$workId".toUri()
+			putExtra(EXTRA_WORK_ID, workId.toString())
+			putExtra(EXTRA_CAPTCHA_URL, error.url)
+			putExtra(AppRouter.KEY_SOURCE, error.source.name)
+			error.headers[CommonHeaders.USER_AGENT]?.let {
+				putExtra(AppRouter.KEY_USER_AGENT, it)
+			}
+		}
 	}
 }

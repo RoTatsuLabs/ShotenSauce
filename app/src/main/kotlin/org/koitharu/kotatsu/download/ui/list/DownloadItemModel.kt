@@ -28,6 +28,8 @@ data class DownloadItemModel(
 	val isPaused: Boolean,
 	val manga: Manga?,
 	val error: String?,
+	val captchaUrl: String? = null,
+	val captchaUserAgent: String? = null,
 	val max: Int,
 	val progress: Int,
 	val eta: Long,
@@ -64,6 +66,9 @@ data class DownloadItemModel(
 
 	val canRetry: Boolean
 		get() = workState == WorkInfo.State.FAILED
+
+	val isCaptchaError: Boolean
+		get() = !captchaUrl.isNullOrEmpty()
 
 	fun getEtaString(): CharSequence? = if (hasEta) {
 		DateUtils.getRelativeTimeSpanString(

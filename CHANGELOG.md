@@ -5,6 +5,8 @@
 ### Added
 - Shoten Wrapped: a recap of your reading year in a few cards (time, chapters, top titles, genres, daily rhythm and your reader type) that you can share or save as an image. Pull the About page down to open it
 - A ShotenSauce Discord invite in About, next to the DropSauce one
+- Hold speech bubbles to zoom or try Guided reading from the reader menu
+- Tap-to-jump button on the novel TTS pill to change reading position
 
 ### Changed
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, and titles that could not be linked are offered again on the next scan
@@ -12,6 +14,9 @@
 - The tracker import can skip a title for good with "Skip this title"
 - The description no longer shows a white ripple when you tap or select it
 - A long press on the description now selects text with the usual handles and Copy menu, instead of copying all of it
+- Global search lists failed extensions at the end once searching finishes
+- Scrollbars only move when dragged instead of jumping on edge taps
+- Eye health reminders include quick rest tips at the bottom
 
 ### Removed
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
@@ -24,6 +29,12 @@
 - Translating: white text on a dark balloon is now looked for a second time where the detector found a balloon without text or no text at all
 - Translated text no longer runs out of its balloon because of the minimum font size: the box stops at the balloon and the text is drawn smaller instead
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
+- Novel reader crashing when dragging the text selection handles
+- Buggy extensions crashing the whole app, like during global search
+- Downloads failing on captchas even after solving them, with no way to solve from there
+- RTL layout glitches across Manage Extensions, toolbars and lists
+- Swiping entries in Feed accidentally triggering pull-to-refresh
+- Other small bug fixes
 
 ### Other
 - The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`

@@ -2,7 +2,9 @@ package org.koitharu.kotatsu.reader.ui
 
 import android.app.assist.AssistContent
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
@@ -114,6 +116,7 @@ import org.koitharu.kotatsu.reader.ui.tts.ReaderTtsService
 import org.koitharu.kotatsu.reader.ui.pager.PdfPageLayer
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
+import org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom
 import org.koitharu.kotatsu.reader.ui.tapgrid.TapGridDispatcher
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -165,10 +168,14 @@ class ReaderActivity :
     lateinit var httpClient: OkHttpClient
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
+    private var bubbleZoom: SpeechBubbleZoom? = null
+    private var guide: SpeechBubbleZoom.Guide? = null
+    private var bubbleJob: Job? = null
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
     private var dockedToolbarHeight = 0
     private var isPanelOffsetAnimating = false
+    private var isTtsPillPickMode = false
     // Set when a long-press action consumed the gesture; the remainder of the touch stream is
     // delivered to the content as ACTION_CANCEL so the pager doesn't scroll under the opened sheet.
     private var isTouchCancelled = false
@@ -208,7 +215,14 @@ class ReaderActivity :
         viewModel.isBookmarkAdded.observe(this) { viewBinding.actionsView.isBookmarkAdded = it }
         viewModel.isHighlightPicking.observe(this) {
             viewBinding.actionsView.isHighlightPicking = it
-            if (it) viewBinding.toastView.show(R.string.tap_sentence_to_highlight) else viewBinding.toastView.hide()
+            if (it) {
+                if (isTtsPillPickMode) setTtsPillPickMode(false)
+                viewBinding.toastView.show(R.string.tap_sentence_to_highlight)
+            } else if (isTtsPillPickMode) {
+                viewBinding.toastView.show(R.string.tts_tap_hint)
+            } else {
+                viewBinding.toastView.hide()
+            }
         }
         scrollTimer.isActive.observe(this) {
             updateScrollTimerButton()
@@ -216,10 +230,19 @@ class ReaderActivity :
         }
         viewBinding.timerControl.onVisibilityChangeListener = this
         viewBinding.timerControl.attach(scrollTimer, this)
+        settings.observeAsFlow(AppSettings.KEY_GUIDED_READING) { isGuidedReadingEnabled }.observe(this) {
+            syncGuidedReading(resetMode = true)
+        }
         viewBinding.ttsControl.onVisibilityChangeListener = this
         viewBinding.ttsControl.attach(tts, this)
         // position also flips on stop() while paused, which isPlaying alone misses
-        tts.position.observe(this) { updateScrollTimerButton() }
+        tts.position.observe(this) {
+            if (!tts.isAttached && isTtsPillPickMode) {
+                setTtsPillPickMode(false)
+            } else {
+                updateScrollTimerButton()
+            }
+        }
         tts.isPlaying.observe(this) {
             updateScrollTimerButton()
             viewBinding.buttonTtsPlay?.run {
@@ -368,6 +391,8 @@ class ReaderActivity :
                         isTtsPausedByEyeReminder = tts.isPlaying.value
                         scrollTimer.setActive(false)
                         tts.pause()
+                        touchHelper.cancelHold()
+                        dismissBubble(animate = false)
                         viewModel.isEyeReminderVisible.value = true
                     }
                 } finally {
@@ -404,6 +429,9 @@ class ReaderActivity :
     }
 
     override fun onPause() {
+        touchHelper.cancelHold()
+        guide?.overview()
+        dismissBubble(animate = false)
         super.onPause()
         viewModel.onPause()
     }
@@ -414,6 +442,8 @@ class ReaderActivity :
     }
 
     override fun onDestroy() {
+        guide?.close()
+        guide = null
         // Backgrounding the reader keeps speaking; leaving it does not. A rotation is neither.
         if (isFinishing) {
             tts.stop()
@@ -437,8 +467,12 @@ class ReaderActivity :
         // Set the offset before the panel's own slide captures its end value, so it slides in at
         // the right height instead of appearing at the bottom edge and jumping up afterwards.
         updateTimerPanelOffset(animate = false)
+        if (viewBinding.ttsControl.isVisible && isTtsPillPickMode) {
+            isTtsPillPickMode = false
+            if (!viewModel.isHighlightPicking.value) viewBinding.toastView.hide()
+        }
         updateScrollTimerButton()
-        (readerManager.currentReader as? EpubReaderFragment)?.setTtsPickMode(viewBinding.ttsControl.isVisible)
+        syncTtsPickMode()
     }
 
     override fun onZoomIn() {
@@ -451,16 +485,35 @@ class ReaderActivity :
 
     override fun onClick(v: View) {
         when (v.id) {
-            // One floating button for both: whichever of the two is running owns it.
-            R.id.button_timer_fab -> if (isTtsFab()) {
-                onTextToSpeechClick()
-            } else {
-                onScrollTimerClick(isLongClick = false)
+            // One floating button for both: in active TTS mode it toggles tap-to-pick position.
+            R.id.button_timer_fab -> when {
+                tts.isAttached -> setTtsPillPickMode(!isTtsPillPickMode)
+                isTtsFab() -> onTextToSpeechClick()
+                else -> onScrollTimerClick(isLongClick = false)
             }
             R.id.button_tts_play -> tts.toggle()
             R.id.button_tts_previous -> tts.skip(-1)
             R.id.button_tts_next -> tts.skip(1)
         }
+    }
+
+    private fun setTtsPillPickMode(enabled: Boolean) {
+        val active = enabled && tts.isAttached && !viewBinding.ttsControl.isVisible
+        if (isTtsPillPickMode == active) return
+        isTtsPillPickMode = active
+        if (active) {
+            if (viewModel.isHighlightPicking.value) viewModel.isHighlightPicking.value = false
+            viewBinding.toastView.show(R.string.tts_tap_hint)
+        } else if (!viewModel.isHighlightPicking.value) {
+            viewBinding.toastView.hide()
+        }
+        updateScrollTimerButton()
+        syncTtsPickMode()
+    }
+
+    private fun syncTtsPickMode() {
+        val active = viewBinding.ttsControl.isVisible || (tts.isAttached && isTtsPillPickMode)
+        (readerManager.currentReader as? EpubReaderFragment)?.setTtsPickMode(active)
     }
 
     /** [isWhole] is null when the current page isn't a split wide page. */
@@ -483,6 +536,7 @@ class ReaderActivity :
         if (readerManager.currentMode != mode) {
             readerManager.replace(mode)
         }
+        syncGuidedReading(resetMode = true)
         invalidateOptionsMenu()
         if (viewBinding.appbarTop.isVisible) {
             lifecycle.postDelayed(TimeUnit.SECONDS.toMillis(1), hideUiRunnable)
@@ -491,6 +545,39 @@ class ReaderActivity :
             if (readerManager.isEpub) settings.isEpubRtl else mode == ReaderMode.REVERSED,
         )
         viewBinding.timerControl.onReaderModeChanged(mode)
+    }
+
+    /**
+     * Keeps Guided Reading strictly driven by the persisted app-wide toggle.
+     * On EPUB/PDF pages it simply stays dormant without flipping the user's setting off.
+     */
+    private fun syncGuidedReading(resetMode: Boolean = false) {
+        val mode = readerMode
+        val isPdf = viewModel.getCurrentPage()?.url?.toUri()?.isPdfUri() == true
+        val active = settings.isGuidedReadingEnabled && !readerManager.isEpub && mode != null && mode != ReaderMode.WEBTOON && !isPdf
+        if (active) {
+            val current = guide
+            if (current == null) {
+                dismissBubble(false)
+                guide = zoomController().Guide(
+                    viewBinding.guidedReading,
+                    lifecycleScope,
+                    { settings.speechBubbleSize },
+                    ::switchPageBy,
+                    onStep = {
+                        scrollTimer.setActive(false)
+                        viewBinding.timerControl.hide()
+                    },
+                ).apply { reset(viewModel.uiState.value?.chapter?.id, mode, viewModel.getMangaOrNull()?.tags) }
+                updateTimerPanelOffset(animate = false)
+            } else if (resetMode) {
+                current.reset(viewModel.uiState.value?.chapter?.id, mode, viewModel.getMangaOrNull()?.tags)
+            }
+        } else {
+            guide?.close()
+            guide = null
+        }
+        updateScrollTimerButton()
     }
 
     private fun onLoadingStateChanged(value: Pair<Boolean, Boolean>) {
@@ -505,10 +592,40 @@ class ReaderActivity :
             viewBinding.toastView.show(R.string.loading_)
         } else if (viewModel.isHighlightPicking.value) {
             viewBinding.toastView.show(R.string.tap_sentence_to_highlight)
+        } else if (isTtsPillPickMode) {
+            viewBinding.toastView.show(R.string.tts_tap_hint)
         } else {
             viewBinding.toastView.hide()
         }
         invalidateOptionsMenu()
+    }
+
+    private fun zoomController() = bubbleZoom ?: SpeechBubbleZoom(viewBinding.root, viewBinding.container).also {
+        onBackPressedDispatcher.addCallback(this, it)
+        bubbleZoom = it
+    }
+
+    override fun onBubbleHold(rawX: Float, rawY: Float, showAt: Long): Boolean {
+        if (readerMode == null || readerManager.isEpub || !isReaderResumed() || !settings.isSpeechBubbleZoomEnabled) return false
+        if (pdfLayerAt(rawX, rawY) != null || viewModel.getCurrentPage()?.url?.toUri()?.isPdfUri() == true) return false
+        val zoom = zoomController()
+        bubbleJob = lifecycleScope.launch {
+            if (zoom.show(rawX, rawY, showAt, settings.speechBubbleSize)) {
+                viewBinding.root.hapticFeedback(HapticEffect.LONG_PRESS)
+            }
+        }
+        // A miss must not fall through to a tap zone or its long-press action.
+        return true
+    }
+
+    override fun onBubbleCancel() {
+        dismissBubble()
+    }
+
+    private fun dismissBubble(animate: Boolean = true) {
+        bubbleJob?.cancel()
+        bubbleJob = null
+        bubbleZoom?.dismiss(animate)
     }
 
     override fun onGridTouch(area: TapGridArea, horizontalFraction: Float): Boolean {
@@ -532,6 +649,7 @@ class ReaderActivity :
     }
 
     override fun onGridLongTouch(area: TapGridArea): Boolean {
+        if (settings.isSpeechBubbleZoomEnabled) return false
         val handled = !readerManager.isEpub && isReaderResumed() && controlDelegate.onGridLongTouch(area)
         // The finger is still down when the long-press action fires (e.g. the config sheet opens),
         // and the ongoing gesture keeps feeding the pager underneath — any drift after the
@@ -543,6 +661,9 @@ class ReaderActivity :
     }
 
     override fun onProcessTouch(rawX: Int, rawY: Int): Boolean {
+        if (viewBinding.guidedReading.root.hasGlobalPoint(rawX, rawY)) return false
+        // Guided Reading keeps its place on this page: the next arrow continues after the last stop.
+        dismissBubble()
         // the gesture insets are window-relative, raw coordinates are screen-relative (split-screen)
         val location = IntArray(2)
         viewBinding.root.getLocationOnScreen(location)
@@ -570,11 +691,12 @@ class ReaderActivity :
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (viewModel.isEyeReminderVisible.value) return super.dispatchTouchEvent(ev)
         if (dispatchPdfHandleDrag(ev)) return true
-        touchHelper.dispatchTouchEvent(ev)
+        val held = touchHelper.dispatchTouchEvent(ev, bubbleZoom?.isEnabled == true)
         if (!viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
             scrollTimer.onTouchEvent(ev)
         }
-        if (isTouchCancelled) {
+        if (held && ev.actionMasked == MotionEvent.ACTION_MOVE) return true
+        if (held || isTouchCancelled) {
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
                 isTouchCancelled = false
             }
@@ -617,7 +739,11 @@ class ReaderActivity :
             return true
         }
         if (!isReaderResumed()) return false
+        val wasPillPicking = isTtsPillPickMode
         if ((readerManager.currentReader as? EpubReaderFragment)?.onContentTap(rawX, rawY) == true) {
+            if (wasPillPicking) {
+                setTtsPillPickMode(false)
+            }
             return true
         }
         return pdfLayerAt(rawX, rawY)?.onTap(rawX, rawY) == true
@@ -914,6 +1040,11 @@ class ReaderActivity :
         gestureInsets = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
         val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
         val tappableInsets = insets.getInsets(WindowInsetsCompat.Type.tappableElement())
+        val screenPadding = resources.getDimensionPixelSize(R.dimen.screen_padding)
+        viewBinding.guidedReading.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            bottomMargin = tappableInsets.bottom + screenPadding
+            marginEnd = systemBars.right + screenPadding
+        }
         viewBinding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = systemBars.top
             rightMargin = systemBars.right
@@ -1013,6 +1144,7 @@ class ReaderActivity :
     }
 
     override fun onScrollTimerClick(isLongClick: Boolean) {
+        guide?.overview()
         viewBinding.ttsControl.hide()
         if (isLongClick) {
             scrollTimer.setActive(!scrollTimer.isActive.value)
@@ -1143,6 +1275,9 @@ class ReaderActivity :
 
     private fun onUiStateChanged(pair: Pair<ReaderUiState?, ReaderUiState?>) {
         val (previous: ReaderUiState?, uiState: ReaderUiState?) = pair
+        if (previous?.currentPage != uiState?.currentPage || previous?.chapter?.id != uiState?.chapter?.id) {
+            syncGuidedReading(resetMode = true)
+        }
         title = uiState?.mangaName ?: getString(R.string.loading_)
         viewBinding.infoBar.update(uiState)
         if (uiState == null) {
@@ -1197,6 +1332,7 @@ class ReaderActivity :
             viewBinding.timerControl,
             viewBinding.ttsControl,
             viewBinding.groupTimerFab,
+            viewBinding.guidedReading.root,
             viewBinding.spreadControl.root,
         )
         // Hiding the system bars makes insets settle over several frames, and every one of those
@@ -1238,7 +1374,33 @@ class ReaderActivity :
             && settings.isReaderAutoscrollFabVisible
             && !viewBinding.timerControl.isVisible
             && !viewBinding.ttsControl.isVisible
-        viewBinding.buttonTimerFab?.setIconResource(if (isTts) R.drawable.ic_voice_over else R.drawable.ic_timelapse)
+            && (guide == null || isTts)
+        viewBinding.buttonTimerFab?.run {
+            when {
+                tts.isAttached -> {
+                    setIconResource(R.drawable.ic_tts_pick)
+                    setContentDescriptionAndTooltip(R.string.tts_pick_position)
+                }
+                isTts -> {
+                    setIconResource(R.drawable.ic_voice_over)
+                    setContentDescriptionAndTooltip(R.string.text_to_speech)
+                }
+                else -> {
+                    setIconResource(R.drawable.ic_timelapse)
+                    setContentDescriptionAndTooltip(R.string.automatic_scroll)
+                }
+            }
+            val pickActive = tts.isAttached && isTtsPillPickMode
+            isActivated = pickActive
+            backgroundTintList = ColorStateList.valueOf(
+                if (pickActive) getThemeColor(materialR.attr.colorSecondaryContainer) else Color.TRANSPARENT,
+            )
+            iconTint = ColorStateList.valueOf(
+                getThemeColor(
+                    if (pickActive) materialR.attr.colorOnSecondaryContainer else materialR.attr.colorOnSurfaceVariant,
+                ),
+            )
+        }
         // Expands into a pill with the playback buttons while speech is loaded.
         listOfNotNull(viewBinding.buttonTtsPrevious, viewBinding.buttonTtsPlay, viewBinding.buttonTtsNext)
             .forEach { it.isVisible = tts.isAttached }
