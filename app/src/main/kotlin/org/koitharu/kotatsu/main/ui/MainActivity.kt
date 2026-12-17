@@ -14,7 +14,6 @@ import androidx.activity.viewModels
 import androidx.appcompat.view.ActionMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -56,9 +55,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.browser.AdListUpdateService
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
+import org.koitharu.kotatsu.core.github.VersionId
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.NavItem
@@ -141,11 +142,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val currentTabTitle = mutableStateOf("")
 	private val hasAppUpdate = mutableStateOf(false)
 	private val showUpdatePrompt = mutableStateOf(false)
+	private val showWhatsNew = mutableStateOf(false)
 	private var latestSearchPillBounds = Rect()
 	private val openSearchAnchorBounds = mutableStateOf(Rect())
 	private val isSearchOverlayActive = mutableStateOf(false)
 	private val searchScopeTab = mutableStateOf<NavItem?>(null)
-	private val settingsCenterX = mutableFloatStateOf(0f)
 
 	override val appBar: AppBarLayout
 		get() = viewBinding.appbar
@@ -230,10 +231,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewModel.hasExtensionUpdates.observe(this) { hasUpdates ->
 			navigationDelegate.setCounter(NavItem.EXPLORE, if (hasUpdates) -1 else 0)
 		}
+		showWhatsNew.value = settings.lastSeenVersion.let {
+			it == null || VersionId(BuildConfig.VERSION_NAME) > VersionId(it)
+		}
 		viewModel.appUpdate.observe(this) { update ->
 			// The dot stays for as long as the update does; only the bubble honours the dismissal.
 			hasAppUpdate.value = update != null
-			showUpdatePrompt.value = update != null && update.name != settings.dismissedUpdateVersion
+			showUpdatePrompt.value = update != null && viewModel.shouldPromptUpdate(update)
 		}
 		viewModel.isBottomNavPinned.observe(this, ::setNavbarPinned)
 		viewBinding.bottomNav?.addOnLayoutChangeListener(this)
@@ -321,11 +325,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 						showMainOverflowMenu(viewBinding.layoutSearch, bounds.takeUnless { it.isEmpty })
 					},
 					onSearchPillBoundsChanged = { bounds -> latestSearchPillBounds = bounds },
-					onSettingsCenterXChanged = { centerX ->
-						if (kotlin.math.abs(settingsCenterX.floatValue - centerX) > 0.5f) {
-							settingsCenterX.floatValue = centerX
-						}
-					},
 				)
 			}
 		}
@@ -345,8 +344,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			DropSauceTheme {
 				MainTopBanners(
 					showUpdatePrompt = showUpdatePrompt.value,
+					showWhatsNew = showWhatsNew.value,
 					showIncognitoBanner = isIncognito,
-					settingsCenterXInWindow = settingsCenterX.floatValue,
 					startInset = startDp,
 					endInset = endDp,
 					onUpdateClick = { router.openAppUpdate(autoDownload = true) },
@@ -354,6 +353,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 						viewModel.appUpdate.value?.let { settings.dismissedUpdateVersion = it.name }
 						showUpdatePrompt.value = false
 					},
+					onWhatsNewClick = {
+						val since = settings.lastSeenVersion.orEmpty()
+						dismissWhatsNew()
+						router.openWhatsNew(since)
+					},
+					onWhatsNewDismissClick = ::dismissWhatsNew,
 					onDisableIncognitoClick = { viewModel.setIncognitoMode(false) },
 				)
 			}
@@ -380,6 +385,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 			else -> false
 		}
+	}
+
+	private fun dismissWhatsNew() {
+		settings.lastSeenVersion = BuildConfig.VERSION_NAME
+		showWhatsNew.value = false
 	}
 
 	private fun setupSearchOverlayCompose() {

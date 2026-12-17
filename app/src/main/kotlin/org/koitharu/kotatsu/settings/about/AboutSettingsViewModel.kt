@@ -41,9 +41,7 @@ class AboutSettingsViewModel @Inject constructor(
 		emit(year)
 	}.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-	val isUpdateSupported = flow {
-		emit(appUpdateRepository.isUpdateSupported())
-	}.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+	val isUpdateSupported = appUpdateRepository.isUpdateSupported()
 
 	val onUpdateAvailable = MutableEventFlow<AppVersion?>()
 	val onExportLog = MutableEventFlow<String>()

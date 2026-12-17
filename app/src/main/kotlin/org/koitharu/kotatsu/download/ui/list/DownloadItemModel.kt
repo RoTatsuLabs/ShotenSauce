@@ -185,10 +185,6 @@ data class DownloadItemModel(
 		null
 	}
 
-	override fun compareTo(other: DownloadItemModel): Int {
-		return timestamp compareTo other.timestamp
-	}
-
 	override fun areItemsTheSame(other: ListModel): Boolean {
 		return other is DownloadItemModel && other.id == id
 	}

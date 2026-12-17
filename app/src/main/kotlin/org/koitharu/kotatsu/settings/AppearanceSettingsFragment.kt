@@ -1,11 +1,8 @@
 package org.koitharu.kotatsu.settings
 
-import android.content.Intent
 import android.content.SharedPreferences
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings as SystemSettings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -195,7 +192,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 					tagsProvider = tagsCompletionProvider,
 					dynamicShortcutsAvailable = appShortcutManager.isDynamicShortcutsAvailable(),
 					onThemeChoiceSelected = ::onThemeChoiceSelected,
-					onOpenLocaleSettings = ::openSystemLocaleSettings,
 					onOpenDetailsAppearance = {
 						(activity as? SettingsActivity)?.openFragment(
 							PreviewSettingsFragment::class.java,
@@ -234,17 +230,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 			pendingProtectState = null
 		}
 		super.onDestroyView()
-	}
-
-
-	private fun openSystemLocaleSettings() {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			val intent = Intent(
-				SystemSettings.ACTION_APP_LOCALE_SETTINGS,
-				Uri.fromParts("package", requireContext().packageName, null),
-			)
-			startActivity(intent)
-		}
 	}
 
 	private fun isAuthenticationSupported(): Boolean {
@@ -308,7 +293,6 @@ private fun AppearanceScreen(
 	tagsProvider: TagsAutoCompleteProvider,
 	dynamicShortcutsAvailable: Boolean,
 	onThemeChoiceSelected: (ThemeModeChoice) -> Unit,
-	onOpenLocaleSettings: () -> Unit,
 	onOpenDetailsAppearance: () -> Unit,
 	onOpenFonts: () -> Unit,
 	onOpenNavConfig: () -> Unit,

@@ -6,10 +6,18 @@
 - An info button on the Discord settings that lists every placeholder you can use in the button labels and links
 - Shoten Wrapped: a recap of your reading year in a few cards (time, chapters, top titles, genres, daily rhythm and your reader type) that you can share or save as an image. Pull the About page down to open it, or tap the card on Explore through December
 - A ShotenSauce Discord invite in About, next to the DropSauce one
+- Silent auto-update for the app, only on Wi-Fi and when you are not using it (Settings > About, GitHub version only)
+- Extensions update themselves too (GitHub version only)
+- A What's new page after every update
+- A Random button in Favourites that picks from all your extensions (3-dot menu)
 - Hold speech bubbles to zoom or try Guided reading from the reader menu
 - Tap-to-jump button on the novel TTS pill to change reading position
 
 ### Changed
+- Full translations for all 22 languages
+- Downloaded files keep spaces, symbols and non-English letters in their names
+- Select all works inside extensions, and the selection bar has more buttons
+- Reversing the chapters now also reverses the Pages tab
 - The tracker sync, tracker priority and title language settings moved from Services into Tracking options
 - The trackers on the details page are grouped under a Tracking heading
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, and titles that could not be linked are offered again on the next scan
@@ -38,6 +46,8 @@
 - Downloads failing on captchas even after solving them, with no way to solve from there
 - RTL layout glitches across Manage Extensions, toolbars and lists
 - Swiping entries in Feed accidentally triggering pull-to-refresh
+- One failed title or chapter no longer stops a whole bulk download
+- The TTS pill is no longer missing in landscape and on tablets
 - Other small bug fixes
 
 ### Other

@@ -68,7 +68,6 @@ import org.koitharu.kotatsu.core.model.isNsfw
 class MihonBackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: MangaDatabase,
-    private val settings: AppSettings,
     private val mihonExtensionManager: MihonExtensionManager,
     private val mihonExtensionLoader: MihonExtensionLoader,
     private val extensionStoreRegistry: ExtensionStoreRegistry,
@@ -574,7 +573,7 @@ class MihonBackupManager @Inject constructor(
         preferences.forEach { sourcePreferences ->
             val sourceId = parseSourceIdFromPreferenceKey(sourcePreferences.sourceKey)
                 ?: return@forEach
-            val sourceName = resolveStoredSourceName(sourceId, emptyList())
+            val sourceName = resolveStoredSourceName(sourceId)
             val prefs = context.getSharedPreferences(SourceSettings.getStorageName(sourceName), Context.MODE_PRIVATE)
             prefs.edit {
                 sourcePreferences.prefs.forEach { pref ->
@@ -612,7 +611,7 @@ class MihonBackupManager @Inject constructor(
         )
     }
 
-    private fun resolveStoredSourceName(sourceId: Long, backupSources: List<MihonBackupSource>): String {
+    private fun resolveStoredSourceName(sourceId: Long): String {
         val source = mihonExtensionManager.getMihonMangaSourceById(sourceId)
         if (source != null) {
             return source.name

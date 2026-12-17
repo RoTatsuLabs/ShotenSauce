@@ -919,9 +919,6 @@ private fun ExtensionsSection(
 	val kinds = remember(isNovelFirst, isSingleKind) {
 		listOf(isNovelFirst, !isNovelFirst).take(if (isSingleKind) 1 else 2)
 	}
-	val counts = remember(sources, kinds) {
-		kinds.map { isNovel -> sources[isNovel].count { it is MangaSourceItem } }
-	}
 	val pagerState = rememberPagerState { kinds.size }
 	// Back to the first tab only when the tab setup changes, not when the screen is recreated (rotation)
 	val kindsSetup = (if (isNovelFirst) 1 else 0) + (if (isSingleKind) 2 else 0)
@@ -935,7 +932,6 @@ private fun ExtensionsSection(
 	val isSelecting = selectedIds.isNotEmpty()
 	ExtensionsToolbar(
 		kinds = kinds,
-		counts = counts,
 		pagerState = pagerState,
 		layout = layout,
 		isWide = isWide,
@@ -995,7 +991,6 @@ private fun ExtensionsSection(
 @Composable
 private fun ExtensionsToolbar(
 	kinds: List<Boolean>,
-	counts: List<Int>,
 	pagerState: PagerState,
 	layout: ExtensionLayout,
 	isWide: Boolean,
@@ -1007,7 +1002,6 @@ private fun ExtensionsToolbar(
 	val switcher = @Composable {
 		PagerSwitcherPill(
 			titles = kinds.map { stringResource(if (it) R.string.store_kind_novel else R.string.store_kind_manga) },
-			counts = counts,
 			pagerState = pagerState,
 			enabled = enabled,
 			onLongClick = actions::onKindLongClick,
@@ -1044,7 +1038,6 @@ private fun ExtensionsToolbar(
 				if (!isMultiKind) {
 					SingleKindBadge(
 						isNovel = kinds.firstOrNull() == true,
-						count = counts.firstOrNull() ?: 0,
 						enabled = enabled,
 						onClick = actions::onKindLongClick,
 					)
@@ -1073,7 +1066,6 @@ private fun ExtensionsToolbar(
 @Composable
 private fun SingleKindBadge(
 	isNovel: Boolean,
-	count: Int,
 	enabled: Boolean,
 	onClick: () -> Unit,
 ) {
@@ -1094,7 +1086,7 @@ private fun SingleKindBadge(
 		horizontalArrangement = Arrangement.spacedBy(5.dp),
 	) {
 		Text(
-			text = if (count > 0) "$title · $count" else title,
+			text = title,
 			style = MaterialTheme.typography.labelSmall,
 			fontWeight = FontWeight.SemiBold,
 			color = colors.onSurfaceVariant,
@@ -1114,8 +1106,8 @@ private fun SingleKindBadge(
 @Composable
 internal fun PagerSwitcherPill(
 	titles: List<String>,
-	counts: List<Int>,
 	pagerState: PagerState,
+	counts: List<Int> = emptyList(),
 	enabled: Boolean = true,
 	onLongClick: (() -> Unit)? = null,
 ) {

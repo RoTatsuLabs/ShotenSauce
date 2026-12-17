@@ -247,13 +247,12 @@ class MangaListMapper @Inject constructor(
 
 	private suspend fun toCompactListModel(
 		manga: Manga,
-		@Options options: Int,
 		override: MangaOverride?,
 	) = MangaCompactListModel(
 		manga = manga,
 		override = override,
 		subtitle = manga.authors.joinToString(", "),
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id),
 	)
 
 	private suspend fun toDetailedListModel(
@@ -265,7 +264,7 @@ class MangaListMapper @Inject constructor(
 		subtitle = manga.altTitles.firstOrNull(),
 		manga = manga,
 		override = override,
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id),
 		progress = getProgress(manga.id, options),
 		isFavorite = isFavorite(manga.id, options),
 		isSaved = isSaved(manga.id, options),
@@ -282,7 +281,7 @@ class MangaListMapper @Inject constructor(
 	) = MangaGridModel(
 		manga = manga,
 		override = override,
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id),
 		progress = getProgress(manga.id, options),
 		isFavorite = isFavorite(manga.id, options),
 		isSaved = isSaved(manga.id, options),
@@ -330,7 +329,7 @@ class MangaListMapper @Inject constructor(
 		return sameTitles.find(manga.id, manga.title, manga.altTitles)?.let { MangaSource(it.sourceName) }
 	}
 
-	private suspend fun getCounter(mangaId: Long, @Options options: Int): Int {
+	private suspend fun getCounter(mangaId: Long): Int {
 		return if (settings.isTrackerEnabled) {
 			trackingRepository.getNewChaptersCount(mangaId)
 		} else {

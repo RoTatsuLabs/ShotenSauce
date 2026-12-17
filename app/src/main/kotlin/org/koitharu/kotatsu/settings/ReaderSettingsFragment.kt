@@ -34,11 +34,10 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ReaderAnimation
 import org.koitharu.kotatsu.core.prefs.ReaderBackground
 import org.koitharu.kotatsu.core.prefs.ReaderMode
-import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
-import javax.inject.Inject
 import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.reader.ReaderBarSettingsFragment
 import org.koitharu.kotatsu.settings.compose.CategoryPalette
+import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
@@ -60,9 +59,6 @@ import org.koitharu.kotatsu.settings.compose.rememberStringSetPref
 
 @AndroidEntryPoint
 class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_settings) {
-
-	@Inject
-	lateinit var activityRecreationHandle: ActivityRecreationHandle
 
 	override fun onCreateView(
 		inflater: LayoutInflater,
@@ -104,7 +100,6 @@ private fun ReaderScreen(
 	onOpenCategories: () -> Unit,
 ) {
 	val ctx = LocalContext.current
-	val colors = CategoryPalette.forKey("reader")
 
 	// Enum-backed entry/value arrays
 	val readerModeEntries = remember { ctx.resources.getStringArray(R.array.reader_modes).toList() }
@@ -135,7 +130,7 @@ private fun ReaderScreen(
 	var doubleTapFill by rememberBooleanPref(AppSettings.KEY_READER_DOUBLE_TAP_FILL, false)
 	var bubbleZoom by rememberBooleanPref(AppSettings.KEY_SPEECH_BUBBLE_ZOOM, true)
 	var bubbleSize by rememberIntPref(AppSettings.KEY_SPEECH_BUBBLE_SIZE, 1)
-	var guidedReading by rememberBooleanPref(AppSettings.KEY_GUIDED_READING, false)
+	val guidedReading by rememberBooleanPref(AppSettings.KEY_GUIDED_READING, false)
 	var webtoonZoom by rememberBooleanPref(AppSettings.KEY_WEBTOON_ZOOM, true)
 	var webtoonZoomOutDisabled by rememberBooleanPref(AppSettings.KEY_WEBTOON_ZOOM_OUT_DISABLED, false)
 	var webtoonZoomOut by rememberIntPref(AppSettings.KEY_WEBTOON_ZOOM_OUT, 0)
@@ -344,16 +339,6 @@ private fun ReaderScreen(
 						checked = bubbleZoom,
 						onCheckedChange = { bubbleZoom = it },
 						icon = R.drawable.ic_speech_bubble,
-						shape = pos.shape,
-					)
-				}
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.guided_reading),
-						subtitle = stringResource(R.string.guided_hint),
-						checked = guidedReading,
-						onCheckedChange = { guidedReading = it },
-						icon = R.drawable.ic_guided_reading,
 						shape = pos.shape,
 					)
 				}

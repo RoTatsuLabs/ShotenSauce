@@ -50,11 +50,6 @@ class ReaderMenuProvider(
 				true
 			}
 
-			R.id.action_info -> {
-				// TODO
-				true
-			}
-
 			else -> false
 		}
 	}
