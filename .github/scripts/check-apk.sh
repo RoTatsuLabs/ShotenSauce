@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Validates one APK: package id, not test-only, not debuggable, the ABIs it carries and its signature.
 # EXPECTED_ABIS is a comma separated list, or "any". ALLOW_DEBUG_KEY=1 accepts the Android debug key.
+# ALLOW_DEBUGGABLE=1 accepts a debuggable APK (the preview build).
 set -euo pipefail
 
 : "${APK:?}" "${PACKAGE_ID:?}" "${EXPECTED_ABIS:?}"
@@ -23,7 +24,7 @@ manifest="$("$tools/aapt2" dump xmltree --file AndroidManifest.xml "$APK")"
 if grep -q 'android:testOnly' <<< "$manifest"; then
   fail "$APK is marked test-only and cannot be installed."
 fi
-if grep 'android:debuggable' <<< "$manifest" | grep -qE 'true|0xffffffff'; then
+if [ "${ALLOW_DEBUGGABLE:-0}" != 1 ] && grep 'android:debuggable' <<< "$manifest" | grep -qE 'true|0xffffffff'; then
   fail "$APK is debuggable."
 fi
 
@@ -33,7 +34,7 @@ if [ "$EXPECTED_ABIS" != any ]; then
   [ "$found_abis" = "$wanted" ] || fail "ABIs in $APK are '${found_abis:-none}', expected '$wanted'."
 fi
 
-certs="$("$tools/apksigner" verify --print-certs "$APK")" || fail "The signature check failed for $APK."
+certs="$(JAVA_TOOL_OPTIONS=--enable-native-access=ALL-UNNAMED "$tools/apksigner" verify --print-certs "$APK")" || fail "The signature check failed for $APK."
 if [ "${ALLOW_DEBUG_KEY:-0}" != 1 ] && grep -q 'CN=Android Debug' <<< "$certs"; then
   fail "$APK is signed with the Android debug key."
 fi

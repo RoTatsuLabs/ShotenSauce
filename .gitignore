@@ -43,3 +43,6 @@ CLAUDE.md
 
 /docs/superpowers/
 __pycache__/
+
+# The Discord Social SDK is proprietary: CI downloads it, a local build copies it here.
+/app/libs/*.aar

@@ -53,6 +53,8 @@ class AppUpdateRepository @Inject constructor(
 			.url(releasesUrl)
 		val jsonArray = okHttpProvider.get().newCall(request.build()).await().parseJsonArray()
 		return jsonArray.mapJSONNotNull { json ->
+			// Pre-releases, such as the preview builds, are installed by hand and never offered as an update
+			if (json.optBoolean("prerelease") || json.optBoolean("draft")) return@mapJSONNotNull null
 			val asset = json.optJSONArray("assets")?.find { jo ->
 				jo.optString("content_type") == CONTENT_TYPE_APK
 			} ?: return@mapJSONNotNull null
@@ -75,9 +77,7 @@ class AppUpdateRepository @Inject constructor(
 			val currentVersion = VersionId(currentVersionName)
 			val available = getAvailableVersions().asArrayList()
 			available.sortBy { it.versionId }
-			if (currentVersion.isStable && !settings.isUpdatePrereleases) {
-				available.retainAll { it.versionId.isStable }
-			}
+			available.retainAll { it.versionId.isStable }
 			available.maxByOrNull { it.versionId }
 				?.takeIf { it.versionId > currentVersion }
 		}.onFailure {

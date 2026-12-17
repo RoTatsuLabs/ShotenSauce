@@ -2,22 +2,14 @@ cmake_minimum_required(VERSION 3.22)
 project(slopsauce_native C CXX)
 
 # --- Discord Social SDK bridge ---
-# The Discord Social SDK ships as an AAR (app/libs/discord_partner_sdk.aar) with a prefab
-# package, which supplies discordpp.h and the shared library.
+# The Discord Social SDK ships as an AAR (app/libs/discord_partner_sdk.aar, not stored in the repository)
+# with a prefab package, which supplies discordpp.h and the shared library.
 find_package(discord_partner_sdk REQUIRED CONFIG)
 
 add_library(
         slopsauce_discord
         SHARED
         discord_bridge.cpp
-)
-
-# Fallback for a toolchain that does not expose the prefab headers: copy them from the AAR
-# (prefab/modules/discord_partner_sdk/include) into ./include.
-target_include_directories(
-        slopsauce_discord
-        PRIVATE
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
 )
 
 target_link_libraries(

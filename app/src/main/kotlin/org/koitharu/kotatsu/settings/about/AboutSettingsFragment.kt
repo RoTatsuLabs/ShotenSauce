@@ -97,7 +97,6 @@ import org.koitharu.kotatsu.settings.compose.asHero
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
-import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import androidx.compose.runtime.setValue
 import org.koitharu.kotatsu.settings.developer.DeveloperToolsFragment
@@ -232,17 +231,6 @@ private fun AboutScreen(
 						shape = pos.shape,
 						enabled = checkUpdatesEnabled,
 						onClick = onCheckUpdates,
-					)
-				}
-				item { pos ->
-					var prereleases by rememberBooleanPref(AppSettings.KEY_UPDATE_PRERELEASES, false)
-					SwitchSettingsItem(
-						title = stringResource(R.string.update_prereleases),
-						subtitle = stringResource(R.string.update_prereleases_summary),
-						checked = prereleases,
-						onCheckedChange = { prereleases = it },
-						icon = R.drawable.ic_app_update,
-						shape = pos.shape,
 					)
 				}
 				item { pos ->
