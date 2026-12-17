@@ -95,7 +95,7 @@ jobs:
           fi
           chmod +x gradlew
           ./gradlew ":app:$GRADLE_TASK" -PabiOnly=arm64-v8a \
-            --no-daemon --stacktrace --warning-mode all "${args[@]}"
+            --no-daemon --stacktrace "${args[@]}"
 
       - name: Check and name the APK
         id: apk

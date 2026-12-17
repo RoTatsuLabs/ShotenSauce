@@ -47,13 +47,13 @@ jobs:
       - name: Unit tests and compile
         run: |
           chmod +x gradlew
-          ./gradlew testGithubDebugUnitTest assembleGithubDebug -PabiOnly=arm64-v8a --stacktrace --warning-mode all
+          ./gradlew testGithubDebugUnitTest assembleGithubDebug -PabiOnly=arm64-v8a --stacktrace
 
       # Lint is strict (warnings count as errors) and the inherited code has findings, so it reports
       # without failing the run. The HTML report is in the uploaded artifact.
       - name: Lint
         continue-on-error: true
-        run: ./gradlew lintGithubDebug -PabiOnly=arm64-v8a --warning-mode all
+        run: ./gradlew lintGithubDebug -PabiOnly=arm64-v8a
 
       - name: Upload reports
         if: always()
