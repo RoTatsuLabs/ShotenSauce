@@ -311,7 +311,7 @@ class MihonBackupManager @Inject constructor(
 
         val pending = backup.backupManga.map { item ->
             onProgress?.invoke(Progress(doneSteps++, totalSteps))
-            val sourceName = resolveStoredSourceName(item.source, backup.backupSources)
+            val sourceName = resolveStoredSourceName(item.source)
             // Use the same identities as the live Mihon adapter. Otherwise the first network
             // refresh replaces every restored chapter ID, losing the reading branch/checkpoint.
             val mangaId = mihonMangaId(sourceName, item.url)

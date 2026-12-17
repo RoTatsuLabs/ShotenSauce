@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.core.nav.AppRouter
@@ -69,7 +70,7 @@ class FavouritesListViewModel @Inject constructor(
 	)
 
 	/** True while the tracker is checking titles for new chapters. */
-	val isUpdating: StateFlow<Boolean> = trackScheduler.observeIsRunning()
+	val isUpdating: StateFlow<Boolean> = trackScheduler.observeWorkState().map { it.isRunning }
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, false)
 
 	/** Pulling the list down checks every title of this category for new chapters. */

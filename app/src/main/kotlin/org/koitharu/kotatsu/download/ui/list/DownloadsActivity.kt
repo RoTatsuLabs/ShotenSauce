@@ -55,6 +55,9 @@ import javax.inject.Inject
 class DownloadsActivity : BaseActivity<ActivityDownloadsBinding>() {
 
 	@Inject
+	lateinit var coil: ImageLoader
+
+	@Inject
 	lateinit var scheduler: DownloadWorker.Scheduler
 
 	private val viewModel by viewModels<DownloadsViewModel>()

@@ -104,7 +104,6 @@ import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.PullReveal
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
-import org.koitharu.kotatsu.core.prefs.AppSettings
 import androidx.compose.runtime.setValue
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.developer.DeveloperToolsFragment

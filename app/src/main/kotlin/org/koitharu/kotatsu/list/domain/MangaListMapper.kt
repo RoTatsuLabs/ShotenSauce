@@ -300,7 +300,7 @@ class MangaListMapper @Inject constructor(
 		override: MangaOverride?,
 		sameTitles: FavouriteTitleIndex.Snapshot,
 	): MangaListModel = when (mode) {
-		ListMode.LIST -> toCompactListModel(manga, options, override)
+		ListMode.LIST -> toCompactListModel(manga, override)
 		ListMode.DETAILED_LIST -> toDetailedListModel(manga, options, override, sameTitles)
 		ListMode.GRID -> toGridModel(manga, options, override, false, sameTitles)
 		ListMode.COVER_ONLY -> toGridModel(manga, options, override, true, sameTitles)
