@@ -39,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -61,6 +62,7 @@ import coil3.ImageLoader
 import coil3.request.ImageRequest
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import com.google.android.material.appbar.AppBarLayout
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
@@ -82,7 +84,6 @@ import org.koitharu.kotatsu.scrobbling.importer.ImportItem
 import org.koitharu.kotatsu.scrobbling.importer.ImportPhase
 import org.koitharu.kotatsu.scrobbling.importer.ImportSession
 import org.koitharu.kotatsu.scrobbling.importer.TrackerImporter
-import org.koitharu.kotatsu.search.domain.SearchKind
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
@@ -123,7 +124,7 @@ class TrackerImportSettingsFragment : BaseComposeSettingsFragment(R.string.track
 					favourites = favourites,
 					imageLoader = imageLoader,
 					isInfoVisible = isInfoVisible,
-					onSearch = { AppRouter.from(requireView())?.openSearch(it.title, SearchKind.SIMPLE) },
+					onSearch = { AppRouter.from(requireView())?.openSearchToPick(it.title, it.key) },
 				)
 			}
 		}
@@ -348,15 +349,21 @@ private fun ResultsPage(
 	val needsYou = session.items.filterNot { it.checked && it.chosen != null }
 	val pagerState = rememberPagerState { 2 }
 	var selected by remember { mutableStateOf<ImportItem?>(null) }
+	val scope = rememberCoroutineScope()
 	selected?.let { item ->
 		val entries = item.candidates.map { "${it.title} · ${it.source}" } +
-			context.getString(R.string.tracker_import_search)
+			context.getString(R.string.tracker_import_search) +
+			context.getString(R.string.tracker_import_skip)
 		ChoiceDialog(
 			title = item.title,
 			entries = entries,
 			selectedIndex = item.chosen ?: -1,
 			onSelect = { index ->
-				if (index < item.candidates.size) importer.pick(item.key, index) else onSearch(item)
+				when {
+					index < item.candidates.size -> importer.pick(item.key, index)
+					index == item.candidates.size -> onSearch(item)
+					else -> scope.launch { importer.skip(item.key) }
+				}
 			},
 			onDismiss = { selected = null },
 		)

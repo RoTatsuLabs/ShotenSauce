@@ -3,9 +3,12 @@
 ## Unreleased
 
 ### Changed
+- Tracker sync, tracker priority and title language moved from Services into Tracking options, and the trackers on the details page are grouped under a Tracking heading
+- Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
 
 ### Fixed
+- Tracking a title on AniList no longer adds a "null" note to it, and notes an earlier version already filled with "null" are cleared the next time the title syncs
 - Favourites tabs no longer flash the default font for a moment when you switch tabs with a custom app font
 - "Blur sensitive covers" now also blurs covers in the library, history, explore, search, updates feed, downloads picker, duplicates and the other lists that still showed them sharp
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons

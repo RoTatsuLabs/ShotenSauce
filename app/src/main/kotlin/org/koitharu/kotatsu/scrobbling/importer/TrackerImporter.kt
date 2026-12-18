@@ -27,13 +27,16 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.db.entity.toEntities
 import org.koitharu.kotatsu.core.db.entity.toEntity
+import org.koitharu.kotatsu.core.model.getPreferredBranch
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isNovelSource
+import org.koitharu.kotatsu.core.model.isNsfw
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.secret.SecretSpace
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
+import org.koitharu.kotatsu.history.data.HistoryRepository
 import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
@@ -48,6 +51,8 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.search.domain.SearchKind
 import org.koitharu.kotatsu.search.domain.SearchV2Helper
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
+import org.koitharu.kotatsu.core.parser.MangaRepository
+import org.koitharu.kotatsu.scrobbling.common.domain.findRemoteProgressIndex
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -67,6 +72,8 @@ class TrackerImporter @Inject constructor(
 	private val searchFactory: SearchV2Helper.Factory,
 	private val linkScrobbler: LinkScrobblerUseCase,
 	private val mangaDataRepository: MangaDataRepository,
+	private val mangaRepositoryFactory: MangaRepository.Factory,
+	private val historyRepository: HistoryRepository,
 	private val limiter: TrackerRateLimiter,
 	private val workManager: WorkManager,
 	val store: TrackerImportStore,
@@ -154,12 +161,13 @@ class TrackerImporter @Inject constructor(
 			for (item in todo) {
 				currentCoroutineContext().ensureActive()
 				val candidate = item.candidates[item.chosen ?: continue]
-				val ok = runCatchingCancellable { addItem(item, candidate, categories) }
+				val linked = runCatchingCancellable { addItem(item, candidate, categories) }
 					.onFailure { it.printStackTraceDebug() }
-					.isSuccess
-				if (ok) {
+					.getOrNull()
+				if (linked != null) {
 					added++
-					store.update { it.copy(handled = it.handled + item.key) }
+					// A title that could not be linked stays out of "handled", so the next scan offers it again
+					if (linked) store.update { it.copy(handled = it.handled + item.key) }
 					_session.update { s -> s.copy(items = s.items.filterNot { it.key == item.key }) }
 				}
 				_session.update { it.copy(done = it.done + 1) }
@@ -179,6 +187,50 @@ class TrackerImporter @Inject constructor(
 
 	fun toggleAll(checked: Boolean) = _session.update { s ->
 		s.copy(items = s.items.map { if (it.chosen != null) it.copy(checked = checked) else it })
+	}
+
+	/**
+	 * Picks [manga], found by the user's own search, for the item [key]: it joins the candidates and is chosen
+	 * and ticked, so it moves to the matched list.
+	 *
+	 * The chapters are loaded first, since a title without any is of no use for the import.
+	 * @return `false` when the title could not be loaded or has no chapters, and nothing was picked
+	 */
+	suspend fun pickFound(key: String, found: Manga): Boolean {
+		val manga = runCatchingCancellable { mangaRepositoryFactory.create(found.source).getDetails(found) }
+			.onFailure { it.printStackTraceDebug() }
+			.getOrNull()
+		if (manga == null || manga.chapters.isNullOrEmpty()) return false
+		store.load()
+		if (_session.value.items.isEmpty()) {
+			val saved = store.state.value.session
+			if (saved.items.isNotEmpty()) {
+				_session.value = saved.copy(phase = if (saved.phase == ImportPhase.DONE) ImportPhase.DONE else ImportPhase.READY)
+			}
+		}
+		// Kept in the database like the scan results, so the add finds it without searching again
+		db.withTransaction {
+			val tags = manga.tags.toEntities()
+			db.getTagsDao().upsert(tags)
+			db.getMangaDao().upsert(manga.toEntity(), tags)
+		}
+		val candidate = ImportCandidate(manga.id, manga.title, manga.source.getTitle(context), manga.coverUrl)
+		edit(key) { item ->
+			val existing = item.candidates.indexOfFirst { it.mangaId == candidate.mangaId }
+			if (existing >= 0) {
+				item.copy(chosen = existing, checked = true)
+			} else {
+				item.copy(candidates = listOf(candidate) + item.candidates, chosen = 0, checked = true)
+			}
+		}
+		return true
+	}
+
+	/** Drops the item [key] from the results and keeps later scans from offering it again. */
+	suspend fun skip(key: String) {
+		store.update { it.copy(handled = it.handled + key) }
+		_session.update { s -> s.copy(items = s.items.filterNot { it.key == key }) }
+		saveNow()
 	}
 
 	fun pick(key: String, index: Int) = edit(key) {
@@ -250,12 +302,13 @@ class TrackerImporter @Inject constructor(
 		checked = chosen != null,
 	)
 
-	private suspend fun addItem(item: ImportItem, candidate: ImportCandidate, categories: MutableMap<String, Long>) {
+	/** @return whether the title is now tracked on the service it came from. */
+	private suspend fun addItem(item: ImportItem, candidate: ImportCandidate, categories: MutableMap<String, Long>): Boolean {
 		val scrobbler = scrobblers.first { it.scrobblerService.id == item.service }
 		val manga = checkNotNull(mangaDataRepository.findMangaById(candidate.mangaId, withChapters = false))
 		val status = ScrobblingStatus.entries.firstOrNull { it.name == item.status } ?: ScrobblingStatus.PLANNED
 		val entry = ImportEntry(item.service, item.remoteId, status, ImportType.entries.first { it.name == item.type })
-		addEntry(scrobbler, entry, manga, categories, item.remoteId)
+		return addEntry(scrobbler, entry, manga, categories, item.remoteId, item.chapter)
 	}
 
 	private suspend fun search(entry: ScrobblerManga): List<Manga> {
@@ -285,7 +338,8 @@ class TrackerImporter @Inject constructor(
 		manga: Manga,
 		categories: MutableMap<String, Long>,
 		remoteId: Long,
-	) {
+		remoteChapter: Int,
+	): Boolean {
 		val categoryId = categoryFor(entry, categories)
 		favourites.addToCategory(categoryId, listOf(manga))
 		val service = scrobbler.scrobblerService
@@ -294,8 +348,26 @@ class TrackerImporter @Inject constructor(
 			block()
 		}
 		// The title is already a favourite here, so a tracker hiccup only leaves it unlinked
-		runCatchingCancellable { linkScrobbler(scrobbler, manga, remoteId, call, isBulk = true) }
+		val linked = runCatchingCancellable { linkScrobbler(scrobbler, manga, remoteId, call, isBulk = true) }
 			.onFailure { it.printStackTraceDebug() }
+			.isSuccess
+		if (linked) {
+			runCatchingCancellable { pullProgress(service, manga, remoteChapter) }
+				.onFailure { it.printStackTraceDebug() }
+		}
+		return linked
+	}
+
+	/** Moves the reading history to the chapter the tracker has, so the app starts where the list stands. */
+	private suspend fun pullProgress(service: ScrobblerService, manga: Manga, fallbackChapter: Int) {
+		if (!settings.isScrobblingProgressSyncEnabled || settings.isIncognitoModeEnabled(manga.isNsfw())) return
+		val remoteChapter = db.getScrobblingDao().find(service.id, manga.id)?.chapter?.takeIf { it > 0 } ?: fallbackChapter
+		if (remoteChapter <= 0) return
+		val details = mangaRepositoryFactory.create(manga.source).getDetails(manga)
+		val branch = details.getPreferredBranch(historyRepository.getOne(details))
+		val chapters = details.getChapters(branch).orEmpty()
+		val index = findRemoteProgressIndex(chapters, remoteChapter)
+		if (index >= 0) historyRepository.advanceFromTracking(details, chapters, index)
 	}
 
 	private suspend fun categoryFor(entry: ImportEntry, cache: MutableMap<String, Long>): Long {

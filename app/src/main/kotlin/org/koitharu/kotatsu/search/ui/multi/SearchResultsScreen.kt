@@ -122,6 +122,10 @@ interface SearchResultsActions {
 	fun onRetry()
 	fun onSourceMoreClick(section: SearchResultsListModel)
 	fun onMangaClick(item: MangaListModel)
+
+	/** @return `true` when the long press was handled and must not start a selection. */
+	fun onMangaLongClick(item: MangaListModel): Boolean = false
+
 	fun onReadClick(manga: Manga)
 	fun onShareSelected(ids: Set<Long>)
 	fun onFavouriteSelected(ids: Set<Long>)
@@ -310,6 +314,7 @@ fun SearchResultsScreen(
 
 					override fun onItemLongClick(item: MangaListModel) {
 						haptic(HapticEffect.LONG_PRESS)
+						if (!isSelecting && actions.onMangaLongClick(item)) return
 						selectedIds = if (item.id in selectedIds) selectedIds - item.id else selectedIds + item.id
 					}
 
