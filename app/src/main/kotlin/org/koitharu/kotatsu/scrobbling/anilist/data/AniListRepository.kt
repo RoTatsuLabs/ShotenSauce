@@ -439,7 +439,9 @@ class AniListRepository @Inject constructor(
 			targetId = json.getLong("mediaId"),
 			status = json.getString("status"),
 			chapter = json.getInt("progress"),
-			comment = json.getString("notes"),
+			// An empty note comes back as JSON null, which getString turns into the text "null". The
+			// same text may already sit on the site from an earlier version, so it counts as no note.
+			comment = json.getStringOrNull("notes")?.takeUnless { it == "null" },
 			rating = scoreFormat.normalize(json.getDouble("score").toFloat()),
 		)
 		db.getScrobblingDao().upsert(entity)
