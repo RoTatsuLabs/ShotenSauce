@@ -77,6 +77,11 @@
     public protected *;
 }
 
+# Injekt reads the type from the generic superclass of every TypeReference subclass. R8 may merge or
+# strip those small classes, which fails with "TypeReference constructed without actual type information".
+-keep,allowobfuscation,allowshrinking class uy.kohesive.injekt.api.TypeReference
+-keep,allowobfuscation,allowshrinking class * extends uy.kohesive.injekt.api.TypeReference
+
 # RxJava (used by legacy extension API)
 -keep class rx.** { *; }
 -keep interface rx.** { *; }

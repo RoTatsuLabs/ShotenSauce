@@ -8,6 +8,7 @@
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
 
 ### Fixed
+- Extensions no longer fail to load on some builds with a "TypeReference" error
 - Tracking a title on AniList no longer adds a "null" note to it, and notes an earlier version already filled with "null" are cleared the next time the title syncs
 - Favourites tabs no longer flash the default font for a moment when you switch tabs with a custom app font
 - "Blur sensitive covers" now also blurs covers in the library, history, explore, search, updates feed, downloads picker, duplicates and the other lists that still showed them sharp
