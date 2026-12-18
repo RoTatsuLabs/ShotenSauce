@@ -134,6 +134,12 @@ data class TextLayer(
      * or resize pins [box] as the frame so the drag is what the user sees.
      */
     val autoFrame: Boolean = true,
+    /**
+     * The balloon's 100 % frame, saved when a bubble fit sized this box. The visible
+     * [box] may be trimmed or moved afterwards; a later fit scales this frame to the
+     * current percentage, so the base is never lost. Null until a fit ran.
+     */
+    val bubbleBox: Box? = null,
 ) {
     /**
      * What the canvas draws: the translation only. An untranslated layer stays

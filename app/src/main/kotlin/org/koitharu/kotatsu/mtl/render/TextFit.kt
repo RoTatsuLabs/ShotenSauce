@@ -207,7 +207,9 @@ object TextFit {
             if (layer.role != TextRole.DIALOGUE) return@map layer
             if (!layer.typography.autoFit) return@map layer
             if (layer.translation.ifBlank { layer.source }.isBlank()) return@map layer
-            val bubble = Frames.bubbleFrame(layer, page) ?: return@map layer
+            // The saved 100 % frame wins: the visible box may have been trimmed or
+            // moved since the last fit, and the percentage is always of the balloon.
+            val bubble = layer.bubbleBox ?: Frames.bubbleFrame(layer, page) ?: return@map layer
             val frame = scaleAboutCentre(bubble, scale)
             val probe = layer.copy(
                 box = frame,
@@ -226,6 +228,7 @@ object TextFit {
             }
             val updated = layer.copy(
                 box = box,
+                bubbleBox = bubble,
                 autoFrame = false,
                 typography = layer.typography.copy(
                     autoFit = true,
@@ -266,8 +269,8 @@ object TextFit {
      * set vertically is left alone, so [page] is returned unchanged when there
      * is nothing to cut. A fixed-size layer
      * (an imported koharu block with `fit = none`) keeps its size and only
-     * loses the frame. A box the auto-fit pass set to a percentage of its
-     * balloon is also left whole: cropping it would undo the percentage.
+     * loses the frame. A box sized to its balloon trims too; its hidden
+     * `bubbleBox` is kept for a later fit.
      */
     fun tighten(
         context: Context,
@@ -280,10 +283,9 @@ object TextFit {
         var changed = false
         val layers = page.text.map { layer ->
             if (layer.id !in ids) return@map layer
-            // A box fitted to its balloon keeps the percentage the user chose.
-            // Cropping it back to the glyphs would undo the fit, and the box
-            // would no longer be the "80 % of the bubble" the setting names.
-            if (layer.typography.bubbleApplied) return@map layer
+            // A box fitted to its balloon trims to its text like any other box:
+            // its hidden `bubbleBox` keeps the 100 % frame, so a later fit can
+            // restore the percentage from the balloon.
             val box = PageRenderer.tightFrame(context, page, layer, fontStack, defaults)
                 ?: return@map layer
             val current = PageRenderer.frameFor(layer, page)
