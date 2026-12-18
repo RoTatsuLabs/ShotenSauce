@@ -14,6 +14,7 @@
 - Tap-to-jump button on the novel TTS pill to change reading position
 
 ### Changed
+- Translated text no longer shrinks to fit a long word: the word is split with a hyphen and the text stays bigger
 - Full translations for all 22 languages
 - Downloaded files keep spaces, symbols and non-English letters in their names
 - Select all works inside extensions, and the selection bar has more buttons
