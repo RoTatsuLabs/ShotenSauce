@@ -10,6 +10,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import kotlinx.coroutines.CancellationException
 import org.koitharu.kotatsu.mtl.domain.singleContainerIndices
+import org.koitharu.kotatsu.mtl.domain.DEFAULT_UNION_COVERAGE
 import org.koitharu.kotatsu.mtl.domain.unionBoxIndices
 import org.koitharu.kotatsu.mtl.model.Box
 import org.koitharu.kotatsu.mtl.model.ModelLibrary
@@ -55,6 +56,7 @@ class AnimeTextDetector(
      */
     private val dropCombinedBoxes: Boolean,
     private val threads: Int,
+    private val combinedBoxCoverage: Float = DEFAULT_UNION_COVERAGE,
 ) : PageDetector {
 
     override val name: String = "AnimeText YOLO12"
@@ -174,7 +176,7 @@ class AnimeTextDetector(
      */
     private fun dropDuplicates(hits: List<Hit>): List<Hit> {
         val boxes = hits.map { it.box }
-        val unions = unionBoxIndices(boxes)
+        val unions = unionBoxIndices(boxes, combinedBoxCoverage)
         val containers = singleContainerIndices(boxes, unions)
         val dropped = unions + containers
         if (dropped.isEmpty()) return hits

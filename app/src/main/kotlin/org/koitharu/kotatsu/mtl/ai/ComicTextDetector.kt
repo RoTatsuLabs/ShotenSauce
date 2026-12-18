@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import kotlinx.coroutines.CancellationException
 import org.koitharu.kotatsu.mtl.domain.singleContainerIndices
+import org.koitharu.kotatsu.mtl.domain.DEFAULT_UNION_COVERAGE
 import org.koitharu.kotatsu.mtl.domain.unionBoxIndices
 import org.koitharu.kotatsu.mtl.model.Box
 import org.koitharu.kotatsu.mtl.model.ModelLibrary
@@ -39,6 +40,7 @@ class ComicTextDetector(
     private val scoreThreshold: Float,
     private val dropCombinedBoxes: Boolean,
     private val threads: Int,
+    private val combinedBoxCoverage: Float = DEFAULT_UNION_COVERAGE,
 ) : PageDetector {
 
     override val name: String = "Comic text and bubble detector"
@@ -80,7 +82,7 @@ class ComicTextDetector(
         var texts = hits.filter { it.label != BUBBLE }
         if (dropCombinedBoxes && texts.size > 1) {
             val boxes = texts.map { it.box }
-            val unions = unionBoxIndices(boxes)
+            val unions = unionBoxIndices(boxes, combinedBoxCoverage)
             val dropped = unions + singleContainerIndices(boxes, unions)
             if (dropped.isNotEmpty()) {
                 PipelineLog.line("comic detector: dropped ${dropped.size} duplicate text box(es)")

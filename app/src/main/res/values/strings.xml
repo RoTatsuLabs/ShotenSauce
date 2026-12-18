@@ -1989,6 +1989,8 @@
     <string name="translate_threads">Processing power</string>
     <string name="translate_combined_boxes">Remove combined text boxes</string>
     <string name="translate_combined_boxes_summary">When one box covers two neighbouring lines, keep the two lines instead</string>
+    <string name="translate_combined_coverage">Coverage needed</string>
+    <string name="translate_combined_coverage_summary">How much of a combined box the smaller boxes must fill before it is removed. Lower removes more borderline boxes. Applies to the next detection</string>
     <string name="translate_auto_fit">Fit text to speech bubbles</string>
     <string name="translate_auto_fit_summary">Uses the bubbles the detector finds to place the translated text</string>
     <string name="translate_provider_group">Provider</string>

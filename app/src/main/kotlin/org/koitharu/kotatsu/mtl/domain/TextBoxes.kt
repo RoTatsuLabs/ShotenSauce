@@ -2,6 +2,10 @@ package org.koitharu.kotatsu.mtl.domain
 
 import org.koitharu.kotatsu.mtl.model.Box
 
+const val DEFAULT_UNION_COVERAGE = 0.75f
+const val MIN_UNION_COVERAGE = 0.50f
+const val MAX_UNION_COVERAGE = 0.95f
+
 /**
  * Indices of text boxes that are essentially the union of two or more smaller
  * boxes.
@@ -11,10 +15,12 @@ import org.koitharu.kotatsu.mtl.model.Box
  * are the real lines, so the page gets three boxes where it should have two. A
  * box is treated as that union when at least two smaller boxes sit almost
  * entirely inside it and, together, fill it: a big box that merely contains two
- * small ones in its corners is not the same thing and is kept.
+ * small ones in its corners is not the same thing and is kept. [minCoverage] is
+ * how much of the big box the smaller ones must fill together.
  */
-fun unionBoxIndices(boxes: List<Box>): Set<Int> {
+fun unionBoxIndices(boxes: List<Box>, minCoverage: Float = DEFAULT_UNION_COVERAGE): Set<Int> {
     if (boxes.size < 3) return emptySet()
+    val coverage = minCoverage.coerceIn(MIN_UNION_COVERAGE, MAX_UNION_COVERAGE)
     val dropped = HashSet<Int>()
     for ((index, box) in boxes.withIndex()) {
         val area = box.width * box.height
@@ -33,7 +39,7 @@ fun unionBoxIndices(boxes: List<Box>): Set<Int> {
             union = union?.union(boxes[other]) ?: boxes[other]
         }
         val unionArea = union!!.width * union.height
-        if (unionArea >= area * 0.75f) dropped += index
+        if (unionArea >= area * coverage) dropped += index
     }
     return dropped
 }

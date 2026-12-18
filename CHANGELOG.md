@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- A Coverage needed slider under Remove combined text boxes: lower values remove more borderline combined boxes on the next detection
 - An info button on the Discord settings that lists every placeholder you can use in the button labels and links
 - Shoten Wrapped: a recap of your reading year in a few cards (time, chapters, top titles, genres, daily rhythm and your reader type) that you can share or save as an image. Pull the About page down to open it, or tap the card on Explore through December
 - A ShotenSauce Discord invite in About, next to the DropSauce one

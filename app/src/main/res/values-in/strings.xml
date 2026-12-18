@@ -1931,6 +1931,8 @@
     <string name="translate_threads">Tenaga pemrosesan</string>
     <string name="translate_combined_boxes">Hapus kotak teks gabungan</string>
     <string name="translate_combined_boxes_summary">Kalau satu kotak mencakup dua baris bersebelahan, pakai dua baris itu</string>
+    <string name="translate_combined_coverage">Cakupan minimum</string>
+    <string name="translate_combined_coverage_summary">Seberapa banyak kotak gabungan harus terisi kotak-kotak kecil sebelum dihapus. Makin rendah, makin banyak kotak yang dihapus. Berlaku di deteksi berikutnya</string>
     <string name="translate_auto_fit">Sesuaikan teks dengan balon</string>
     <string name="translate_auto_fit_summary">Memakai balon yang ditemukan detektor untuk menempatkan teks terjemahan</string>
     <string name="translate_provider_group">Penyedia</string>
