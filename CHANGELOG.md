@@ -36,7 +36,7 @@
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
 
 ### Fixed
-- Tracking a title on AniList no longer adds a "null" note to it
+- Tracking a title on AniList no longer adds a "null" note to it, and notes an earlier version already filled with "null" are cleared the next time the title syncs
 - The app no longer crashes when a home screen widget updates while you are in the secret space
 - Favourites tabs no longer flash the default font for a moment when you switch tabs with a custom app font
 - "Blur sensitive covers" now also blurs covers in the library, history, explore, search, updates feed, downloads picker, duplicates and the other lists that still showed them sharp

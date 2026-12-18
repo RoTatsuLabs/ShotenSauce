@@ -325,7 +325,16 @@ class AniListRepository @Inject constructor(
 				}
 			""",
 		)
-		return saveRate(response.getJSONObject("data").getJSONObject("MediaList"), entity.mangaId)
+		val json = response.getJSONObject("data").getJSONObject("MediaList")
+		// An earlier version saved an empty note as the text "null". Clear it on the site once, quietly.
+		if (json.getStringOrNull("notes") == "null") clearBrokenNote(entity.id)
+		return saveRate(json, entity.mangaId)
+	}
+
+	private suspend fun clearBrokenNote(rateId: Int) {
+		runCatchingCancellable {
+			doRequest(REQUEST_MUTATION, "SaveMediaListEntry(id: $rateId, notes: \"\") { id }")
+		}.onFailure { it.printStackTraceDebug() }
 	}
 
 	override suspend fun updateRate(rateId: Int, mangaId: Long, chapter: Int) {
@@ -356,7 +365,11 @@ class AniListRepository @Inject constructor(
 	) {
 		val scoreRaw = (rating * 100f).roundToInt()
 		val statusString = status?.let { ", status: $it" }.orEmpty()
-		val notesString = comment?.let { ", notes: ${JSONObject.quote(it)}" }.orEmpty()
+		// The text "null" is what an earlier version saved for an empty note; it is cleared, not kept.
+		val notesString = comment?.let { note ->
+			val text = if (note == "null") "" else note
+			", notes: ${JSONObject.quote(text)}"
+		}.orEmpty()
 		val startedAtString = if (setStartDate) {
 			val today = LocalDate.now()
 			", startedAt: { year: ${today.year}, month: ${today.monthValue}, day: ${today.dayOfMonth} }"

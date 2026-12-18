@@ -320,7 +320,7 @@ abstract class Scrobbler(
 			supportedStatuses = statuses.keys,
 			chapter = chapter,
 			totalChapters = mangaInfo.totalChapters,
-			comment = comment,
+			comment = comment?.takeUnless { it == "null" },
 			rating = rating,
 			scoreMax = repository.scoreMax.takeIf { it > 0f } ?: ratingMax.takeIf { it > 1f } ?: 0f,
 			scoreDecimals = repository.scoreDecimals,
