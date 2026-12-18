@@ -6,6 +6,7 @@
 - Tracker sync, tracker priority and title language moved from Services into Tracking options, and the trackers on the details page are grouped under a Tracking heading
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
+- The mascot is back on the empty Downloads, Bulk track and library search screens
 
 ### Fixed
 - Extensions no longer fail to load on some builds with a "TypeReference" error
@@ -14,6 +15,7 @@
 - "Blur sensitive covers" now also blurs covers in the library, history, explore, search, updates feed, downloads picker, duplicates and the other lists that still showed them sharp
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
+- Notifications show the ShotenSauce logo instead of the DropSauce one
 
 
 ## 1.2.3 (2026-12-08)

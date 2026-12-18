@@ -58,6 +58,7 @@ import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.core.model.FavouriteCategory
+import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.settings.compose.rememberStringSetPref
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
@@ -455,8 +456,8 @@ class DownloadsSettingsFragment :
 										if (localMangaInfo != null) {
 											val choice = showMigrationDialog(
 												favorite.title,
-												localMangaInfo.source.name,
-												favorite.source.name
+												localMangaInfo.source.getTitle(requireContext()),
+												favorite.source.getTitle(requireContext())
 											)
 											if (choice == MigrationChoice.MIGRATE) {
 												migrateUseCase(oldManga = favorite, newManga = localMangaInfo)

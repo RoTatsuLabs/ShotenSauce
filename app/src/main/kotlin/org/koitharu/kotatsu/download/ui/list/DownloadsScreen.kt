@@ -4,6 +4,7 @@ import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import org.koitharu.kotatsu.core.ui.compose.MascotEmptyState
 import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.ui.menu.PopupEntry
 import org.koitharu.kotatsu.core.ui.menu.PopupMenuBox
@@ -84,7 +85,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
@@ -240,22 +240,8 @@ private fun PageList(
 ) {
 	val hasStorage = page == Page.DONE && storage != null && storage.mangaCount > 0
 	if (items.isEmpty() && !hasStorage) {
-		Box(Modifier.fillMaxSize().padding(horizontal = 32.dp), contentAlignment = Alignment.Center) {
-			Column(horizontalAlignment = Alignment.CenterHorizontally) {
-				Icon(
-					painterResource(R.drawable.ic_download),
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.outline,
-					modifier = Modifier.size(56.dp),
-				)
-				Spacer(Modifier.height(12.dp))
-				Text(
-					text = stringResource(page.empty),
-					style = MaterialTheme.typography.bodyLarge,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					textAlign = TextAlign.Center,
-				)
-			}
+		Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+			MascotEmptyState(text = stringResource(page.empty))
 		}
 		return
 	}
