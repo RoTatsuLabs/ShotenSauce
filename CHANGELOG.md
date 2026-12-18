@@ -36,6 +36,7 @@
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
 
 ### Fixed
+- Extensions no longer fail to load on some builds with a "TypeReference" error
 - Tracking a title on AniList no longer adds a "null" note to it, and notes an earlier version already filled with "null" are cleared the next time the title syncs
 - The app no longer crashes when a home screen widget updates while you are in the secret space
 - Favourites tabs no longer flash the default font for a moment when you switch tabs with a custom app font
