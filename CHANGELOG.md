@@ -56,6 +56,7 @@
 - One failed title or chapter no longer stops a whole bulk download
 - The TTS pill is no longer missing in landscape and on tablets
 - Other small bug fixes
+- Notifications show the ShotenSauce logo instead of the DropSauce one
 
 ### Other
 - The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`
