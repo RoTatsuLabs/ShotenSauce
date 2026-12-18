@@ -154,6 +154,13 @@ open class BaseApp : Application(), Configuration.Provider {
 		})
 	}
 
+	/**
+	 * Android casts this to its own context class when it starts a broadcast receiver (a widget
+	 * update, say), and the secret space wraps it, which crashed the app. Storage still goes through
+	 * the wrapper; only this lookup gets the real context.
+	 */
+	override fun getBaseContext(): Context = SecretSpace.systemContext ?: super.getBaseContext()
+
 	override fun attachBaseContext(base: Context) {
 		super.attachBaseContext(SecretSpace.attach(base))
 		if (ACRA.isACRASenderServiceProcess() || SecretSpace.isRestartProcess) {

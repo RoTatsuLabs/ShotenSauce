@@ -73,6 +73,14 @@ object SecretSpace {
 	private lateinit var raw: Context
 	private val handler = Handler(Looper.getMainLooper())
 
+	/**
+	 * The context the system handed to the application, or null outside the secret space. The system
+	 * casts the application's base context to its own `ContextImpl` before it starts a receiver, and
+	 * the secret wrapper is not one, so the application answers that lookup with this one instead.
+	 */
+	internal val systemContext: Context?
+		get() = if (isActive && ::raw.isInitialized) raw else null
+
 	/** Called from `Application.attachBaseContext`; returns the context the app should run on. */
 	fun attach(base: Context): Context {
 		raw = base
