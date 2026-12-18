@@ -31,6 +31,7 @@
 - Global search lists failed extensions at the end once searching finishes
 - Scrollbars only move when dragged instead of jumping on edge taps
 - Eye health reminders include quick rest tips at the bottom
+- The mascot is back on the empty Downloads, Bulk track and library search screens
 
 ### Removed
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand

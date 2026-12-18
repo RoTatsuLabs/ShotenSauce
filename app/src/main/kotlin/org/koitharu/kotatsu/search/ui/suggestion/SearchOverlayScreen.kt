@@ -24,7 +24,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
@@ -154,6 +153,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import org.koitharu.kotatsu.core.ui.compose.MascotEmptyState
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getSummary
 import org.koitharu.kotatsu.core.model.getTitle
@@ -1764,14 +1764,9 @@ private fun ScopedResultsList(
 	onMangaClick: (Manga) -> Unit,
 ) {
 	if (items?.isEmpty() == true) {
-		Text(
+		MascotEmptyState(
 			text = stringResource(R.string.nothing_found),
-			style = MaterialTheme.typography.bodyLarge,
-			color = MaterialTheme.colorScheme.onSurfaceVariant,
-			textAlign = TextAlign.Center,
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(top = 48.dp),
+			modifier = Modifier.padding(top = 24.dp),
 		)
 		return
 	}
