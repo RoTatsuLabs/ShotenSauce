@@ -54,6 +54,7 @@ import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
+import org.koitharu.kotatsu.settings.compose.SettingsGroupScope
 import org.koitharu.kotatsu.settings.compose.SettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SettingsSwitch
@@ -298,6 +299,20 @@ private fun TrackingScreen(
 				}
 			}
 		}
+		val titleLanguageItem: SettingsGroupScope.() -> Unit = {
+			item { pos ->
+				val languages = TrackerTitleLanguage.entries
+				ListSettingsItem(
+					title = stringResource(R.string.tracker_title_language),
+					entries = languages.map { stringResource(it.titleResId) },
+					entryValues = languages.map { it.name },
+					selectedValue = trackerTitleLanguage,
+					onValueChange = { trackerTitleLanguage = it },
+					icon = R.drawable.ic_tracker_language,
+					shape = pos.shape,
+				)
+			}
+		}
 		// Nothing to reconcile with fewer than two trackers signed in
 		if (tracked.size >= 2) item {
 			SettingsGroup(title = stringResource(R.string.tracking_section_sync)) {
@@ -323,24 +338,11 @@ private fun TrackingScreen(
 						)
 					}
 				}
+				titleLanguageItem()
 			}
 		}
-		if (tracked.size >= 2) item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
-		item {
-			SettingsGroup {
-				item { pos ->
-					val languages = TrackerTitleLanguage.entries
-					ListSettingsItem(
-						title = stringResource(R.string.tracker_title_language),
-						entries = languages.map { stringResource(it.titleResId) },
-						entryValues = languages.map { it.name },
-						selectedValue = trackerTitleLanguage,
-						onValueChange = { trackerTitleLanguage = it },
-						icon = R.drawable.ic_tracker_language,
-						shape = pos.shape,
-					)
-				}
-			}
+		if (tracked.size < 2) item {
+			SettingsGroup { titleLanguageItem() }
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
