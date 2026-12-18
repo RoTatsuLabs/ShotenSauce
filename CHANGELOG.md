@@ -32,6 +32,7 @@
 - Scrollbars only move when dragged instead of jumping on edge taps
 - Eye health reminders include quick rest tips at the bottom
 - The mascot is back on the empty Downloads, Bulk track and library search screens
+- The info panels in Link your library, Import from tracker and Migrate extensions use the same card as Discord
 
 ### Removed
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand

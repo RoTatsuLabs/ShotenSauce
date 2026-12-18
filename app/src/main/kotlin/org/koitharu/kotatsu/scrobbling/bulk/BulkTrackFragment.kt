@@ -73,6 +73,7 @@ import com.google.android.material.appbar.AppBarLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import org.koitharu.kotatsu.core.ui.compose.InfoCard
 import org.koitharu.kotatsu.core.ui.compose.MascotEmptyState
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSource
@@ -292,15 +293,7 @@ private fun BulkTrackScreen(
 ) {
 	Column(modifier = Modifier.fillMaxSize()) {
 		AnimatedVisibility(visible = isInfoVisible) {
-			Column {
-				Text(
-					text = stringResource(R.string.bulk_track_info),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
-				)
-				HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-			}
+			InfoCard(text = stringResource(R.string.bulk_track_info))
 		}
 		Box(
 			modifier = Modifier
