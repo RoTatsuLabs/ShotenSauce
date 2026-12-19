@@ -17,6 +17,7 @@
 ### Changed
 - Text boxes sized to a speech bubble now trim to their text after translation, and keep the bubble frame so the size can be re-fitted later
 - Translated text no longer shrinks to fit a long word: the word is split with a hyphen and the text stays bigger
+- Translated text now follows the real outline of round speech bubbles, which are traced from the page itself, so it no longer runs over the rim. Bubbles the model missed are picked up too
 - Full translations for all 22 languages
 - Downloaded files keep spaces, symbols and non-English letters in their names
 - Select all works inside extensions, and the selection bar has more buttons

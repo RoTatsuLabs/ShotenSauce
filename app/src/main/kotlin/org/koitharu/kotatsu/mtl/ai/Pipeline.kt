@@ -692,6 +692,21 @@ class Pipeline(
             "text boxes on ${page.label}: $detectedCount from the detector, " +
                 "${recovered.size} recovered, ${texts.size} in total",
         )
+        // Balloons the model boxed (or missed) get the outline of the paper they are drawn on, so
+        // lettering fitted to a round balloon stays inside its rim
+        if (settings.autoFitToBubble && texts.isNotEmpty()) {
+            try {
+                val traced = PaperBubbles.refine(source, texts, regions, isCancelled)
+                if (traced !== regions) {
+                    regions = traced
+                    texts = linkBubbles(texts, regions)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                PipelineLog.line("bubble outline failed: ${error.message}")
+            }
+        }
         val maskName = saveMask(projectId, page.id, result.mask)
         // Sampled ink can be grey or half-tone; the app defaults replace it for
         // new text unless the user turned them off. The global minimum is not
