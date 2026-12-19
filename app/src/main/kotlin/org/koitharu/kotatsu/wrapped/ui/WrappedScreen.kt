@@ -300,7 +300,7 @@ private fun StoryBody(
 					WrappedSlide.Rhythm -> RhythmSlide(data)
 					WrappedSlide.Moments -> MomentsSlide(report)
 					WrappedSlide.Persona -> PersonaSlide(report)
-					WrappedSlide.Summary -> SummarySlide(report, onShare, onSave)
+					WrappedSlide.Summary -> SummarySlide(report, imageLoader, onShare, onSave)
 				}
 			}
 		}

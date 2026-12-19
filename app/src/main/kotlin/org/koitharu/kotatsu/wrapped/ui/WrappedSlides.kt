@@ -21,7 +21,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
@@ -31,9 +36,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,14 +51,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.drawscope.withTransform
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -66,6 +69,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -920,86 +924,78 @@ private fun personaBody(persona: WrappedPersona): Int = when (persona) {
 
 // ───────────────────────────── Summary ─────────────────────────────
 
-/** The share poster is drawn at this size whatever the screen is, then scaled to fit it. */
-private const val POSTER_WIDTH = 360
-private const val POSTER_HEIGHT = 640
+/** What the buttons under the poster take, so the poster keeps clear of them. */
+private val POSTER_BUTTONS = 96.dp
 
 @Composable
 internal fun SummarySlide(
 	report: WrappedReport,
+	imageLoader: ImageLoader,
 	onShare: (android.graphics.Bitmap, Int) -> Unit,
 	onSave: (android.graphics.Bitmap, Int) -> Unit,
 ) {
 	val data = report.data
-	val p = WrappedSlide.Summary.palette()
-	val reveal = rememberReveal()
+	val cs = MaterialTheme.colorScheme
+	val fg = cs.onPrimary
+	val late = rememberReveal(delayMs = 240)
 	val layer = rememberGraphicsLayer()
 	val scope = rememberCoroutineScope()
-	val config = LocalConfiguration.current
-	// Room left by the progress bars, the two buttons and the system bars
-	val scale = minOf(
-		(config.screenWidthDp - 48f) / POSTER_WIDTH,
-		(config.screenHeightDp - 340f) / POSTER_HEIGHT,
-	).coerceIn(0.4f, 1.2f)
-	SlideFrame(
-		palette = p,
-	) {
+	val insets = WindowInsets.safeDrawing.asPaddingValues()
+	val direction = LocalLayoutDirection.current
+	Box(Modifier.fillMaxSize()) {
+		// The poster is the whole screen, and the picture that is shared is this same layer, so what
+		// is on screen is what leaves the app
 		Box(
 			modifier = Modifier
-				.align(Alignment.CenterHorizontally)
-				.size((POSTER_WIDTH * scale).dp, (POSTER_HEIGHT * scale).dp)
-				.revealed(reveal),
+				.fillMaxSize()
+				.drawWithContent {
+					layer.record { this@drawWithContent.drawContent() }
+					drawLayer(layer)
+				},
 		) {
-			// The poster is laid out at its real size and only drawn smaller, so the image that
-			// is shared is sharp and the same on every phone
-			Box(
-				modifier = Modifier
-					.wrapContentSize(Alignment.TopStart, unbounded = true)
-					.size(POSTER_WIDTH.dp, POSTER_HEIGHT.dp)
-					.graphicsLayer {
-						scaleX = scale
-						scaleY = scale
-						transformOrigin = TransformOrigin(0f, 0f)
-					}
-					.drawWithContent {
-						layer.record { this@drawWithContent.drawContent() }
-						drawLayer(layer)
-					},
-			) {
-				// A picture is not resized by the reader's font size
-				CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
-					SharePoster(report)
-				}
+			// A picture is not resized by the reader's font size
+			CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+				SharePoster(report, imageLoader, insets)
 			}
 		}
-		Spacer(Modifier.height(20.dp))
-		Button(
-			onClick = { scope.launch { onShare(layer.toBitmap(), data.year) } },
+		Row(
 			modifier = Modifier
+				.align(Alignment.BottomCenter)
 				.fillMaxWidth()
-				.heightIn(min = 56.dp),
-			colors = ButtonDefaults.buttonColors(
-				containerColor = MaterialTheme.colorScheme.primary,
-				contentColor = MaterialTheme.colorScheme.onPrimary,
-			),
+				.padding(
+					start = 24.dp + insets.calculateStartPadding(direction),
+					end = 24.dp + insets.calculateEndPadding(direction),
+					bottom = 20.dp + insets.calculateBottomPadding(),
+				)
+				.revealed(late),
+			horizontalArrangement = Arrangement.spacedBy(10.dp),
+			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(20.dp))
-			Spacer(Modifier.width(10.dp))
-			Text(stringResource(R.string.share), style = MaterialTheme.typography.labelLarge)
-		}
-		if (WrappedExport.canSaveToGallery) {
-			Spacer(Modifier.height(8.dp))
-			OutlinedButton(
-				onClick = { scope.launch { onSave(layer.toBitmap(), data.year) } },
+			// The poster is the primary colour, so the buttons take the colour of its text
+			Button(
+				onClick = { scope.launch { onShare(layer.toBitmap(), data.year) } },
 				modifier = Modifier
-					.fillMaxWidth()
+					.weight(1f)
 					.heightIn(min = 56.dp),
-				border = androidx.compose.foundation.BorderStroke(1.dp, p.fg.copy(alpha = 0.5f)),
-				colors = ButtonDefaults.outlinedButtonColors(contentColor = p.fg),
+				colors = ButtonDefaults.buttonColors(containerColor = fg, contentColor = cs.primary),
 			) {
-				Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(20.dp))
+				Icon(painterResource(R.drawable.ic_share), contentDescription = null, modifier = Modifier.size(20.dp))
 				Spacer(Modifier.width(10.dp))
-				Text(stringResource(R.string.wrapped_save_image), style = MaterialTheme.typography.labelLarge)
+				Text(stringResource(R.string.share), style = MaterialTheme.typography.labelLarge)
+			}
+			if (WrappedExport.canSaveToGallery) {
+				OutlinedIconButton(
+					onClick = { scope.launch { onSave(layer.toBitmap(), data.year) } },
+					modifier = Modifier.size(56.dp),
+					border = androidx.compose.foundation.BorderStroke(1.dp, fg.copy(alpha = 0.6f)),
+					colors = IconButtonDefaults.outlinedIconButtonColors(contentColor = fg),
+				) {
+					Icon(
+						painterResource(R.drawable.ic_download),
+						contentDescription = stringResource(R.string.wrapped_save_image),
+						modifier = Modifier.size(22.dp),
+					)
+				}
 			}
 		}
 	}
@@ -1009,20 +1005,22 @@ private suspend fun androidx.compose.ui.graphics.layer.GraphicsLayer.toBitmap():
 	toImageBitmap().asAndroidBitmap()
 
 /**
- * The picture that leaves the app: a 9:16 poster with the year, the hours, the habits and the top
- * three. It deliberately has no covers: a picture that leaves the app should not carry artwork the
- * reader chose to blur, and titles alone travel well.
+ * The picture that leaves the app, drawn as the whole screen: the year, the hours, the habits and
+ * the top three with their covers. A cover the reader chose to blur is blurred here too, so the
+ * picture never carries artwork they hid. What does not fit a short screen is left out, the
+ * monthly bars first.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SharePoster(report: WrappedReport) {
+private fun SharePoster(report: WrappedReport, imageLoader: ImageLoader, insets: PaddingValues) {
 	val data = report.data
 	val cs = MaterialTheme.colorScheme
 	val fg = cs.onPrimary
+	val direction = LocalLayoutDirection.current
 	val hours = TimeUnit.MILLISECONDS.toHours(data.totalDuration)
 	val inHours = hours >= 1L
 	val time = if (inHours) hours else TimeUnit.MILLISECONDS.toMinutes(data.totalDuration)
-	val names = data.topTitles.take(3).mapNotNull { report.manga[it.mangaId]?.title }
+	val top = data.topTitles.take(3).mapNotNull { report.manga[it.mangaId] }
 	val big = remember { polygonPath(MaterialShapes.Cookie9Sided) }
 	val small = remember { polygonPath(MaterialShapes.Cookie12Sided) }
 	Box(
@@ -1034,128 +1032,145 @@ private fun SharePoster(report: WrappedReport) {
 				),
 			)
 			.drawBehind {
-				val d = density
-				drawPoster(big, Offset(150f * d, -90f * d), 280f * d, fg.copy(alpha = 0.11f))
-				drawPoster(small, Offset(-100f * d, 430f * d), 250f * d, fg.copy(alpha = 0.08f))
-				drawPoster(big, Offset(230f * d, 520f * d), 120f * d, fg.copy(alpha = 0.10f))
+				drawPoster(big, Offset(size.width * 0.42f, -size.height * 0.14f), size.width * 0.78f, fg.copy(alpha = 0.11f))
+				drawPoster(small, Offset(-size.width * 0.28f, size.height * 0.67f), size.width * 0.70f, fg.copy(alpha = 0.08f))
+				drawPoster(big, Offset(size.width * 0.64f, size.height * 0.81f), size.width * 0.33f, fg.copy(alpha = 0.10f))
 			},
 	) {
-		Column(
+		BoxWithConstraints(
 			modifier = Modifier
 				.fillMaxSize()
-				.padding(horizontal = 28.dp, vertical = 30.dp),
-		) {
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.SpaceBetween,
-			) {
-				Text(
-					text = stringResource(R.string.app_name),
-					style = MaterialTheme.typography.titleMedium.asDisplayTitle(),
-					color = fg,
-				)
-				Text(
-					text = stringResource(personaName(data.persona)),
-					style = MaterialTheme.typography.labelLarge,
-					color = fg,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-					modifier = Modifier
-						.padding(start = 12.dp)
-						.clip(CircleShape)
-						.background(fg.copy(alpha = 0.2f))
-						.padding(horizontal = 14.dp, vertical = 7.dp),
-				)
-			}
-			Spacer(Modifier.height(26.dp))
-			Text(
-				text = stringResource(R.string.wrapped_summary_title, data.year),
-				style = MaterialTheme.typography.headlineLarge.asHero(),
-				color = fg.copy(alpha = 0.9f),
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-			)
-			HeroNumber(text = formatCount(time), color = fg, maxSize = 104.sp, modifier = Modifier.fillMaxWidth())
-			Text(
-				text = pluralStringResource(
-					if (inHours) R.plurals.wrapped_time_hours else R.plurals.wrapped_time_minutes,
-					time.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+				.padding(
+					start = 28.dp + insets.calculateStartPadding(direction),
+					end = 28.dp + insets.calculateEndPadding(direction),
+					top = TOP_BAR_CLEARANCE + insets.calculateTopPadding(),
+					bottom = POSTER_BUTTONS + insets.calculateBottomPadding(),
 				),
-				style = MaterialTheme.typography.titleLarge,
-				color = fg.copy(alpha = 0.85f),
-			)
-			Spacer(Modifier.height(18.dp))
-			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				PosterStat(
-					formatCount(data.chapters.toLong()),
-					pluralStringResource(R.plurals.wrapped_chapters_unit, data.chapters),
-					fg,
-					Modifier.weight(1f),
-				)
-				PosterStat(data.longestStreak.toString(), stringResource(R.string.wrapped_summary_streak), fg, Modifier.weight(1f))
-				PosterStat(formatCount(data.newTitles.toLong()), stringResource(R.string.wrapped_summary_new), fg, Modifier.weight(1f))
-			}
-			Spacer(Modifier.height(16.dp))
-			if (names.isNotEmpty()) {
-				Column(
-					modifier = Modifier
-						.fillMaxWidth()
-						.clip(RoundedCornerShape(24.dp))
-						.background(cs.surface)
-						.padding(horizontal = 18.dp, vertical = 14.dp),
+		) {
+			val room = maxHeight
+			val roomy = room >= 620.dp
+			val withMonths = room >= 580.dp
+			Column(Modifier.fillMaxSize()) {
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.SpaceBetween,
 				) {
 					Text(
-						text = stringResource(R.string.wrapped_summary_top),
-						style = MaterialTheme.typography.labelMedium,
-						color = cs.onSurfaceVariant,
-						letterSpacing = 1.2.sp,
+						text = stringResource(R.string.app_name),
+						style = MaterialTheme.typography.titleMedium.asDisplayTitle(),
+						color = fg,
 					)
-					Spacer(Modifier.height(6.dp))
-					names.forEachIndexed { index, name ->
-						Row(
-							modifier = Modifier.padding(vertical = 4.dp),
-							verticalAlignment = Alignment.CenterVertically,
-							horizontalArrangement = Arrangement.spacedBy(12.dp),
-						) {
-							Text(
-								text = (index + 1).toString(),
-								style = MaterialTheme.typography.labelLarge.asHero(tabularNumbers = true),
-								color = cs.onPrimary,
-								textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-								modifier = Modifier
-									.size(26.dp)
-									.clip(CircleShape)
-									.background(cs.primary)
-									.wrapContentSize(Alignment.Center),
-							)
-							Text(
-								text = name,
-								style = if (index == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
-								fontWeight = if (index == 0) FontWeight.ExtraBold else FontWeight.SemiBold,
-								color = cs.onSurface,
-								maxLines = 1,
-								overflow = TextOverflow.Ellipsis,
-							)
+					Text(
+						text = stringResource(personaName(data.persona)),
+						style = MaterialTheme.typography.labelLarge,
+						color = fg,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+						modifier = Modifier
+							.padding(start = 12.dp)
+							.clip(CircleShape)
+							.background(fg.copy(alpha = 0.2f))
+							.padding(horizontal = 14.dp, vertical = 7.dp),
+					)
+				}
+				Spacer(Modifier.height(12.dp))
+				Text(
+					text = stringResource(R.string.wrapped_summary_title, data.year),
+					style = MaterialTheme.typography.headlineLarge.asHero(),
+					color = fg.copy(alpha = 0.9f),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
+				HeroNumber(text = formatCount(time), color = fg, maxSize = 88.sp, modifier = Modifier.fillMaxWidth())
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.SpaceBetween,
+				) {
+					Text(
+						text = pluralStringResource(
+							if (inHours) R.plurals.wrapped_time_hours else R.plurals.wrapped_time_minutes,
+							time.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+						),
+						style = MaterialTheme.typography.titleLarge,
+						color = fg.copy(alpha = 0.85f),
+					)
+					data.topGenres.firstOrNull()?.let { genre ->
+						Text(
+							text = stringResource(R.string.wrapped_summary_genre, genre.name),
+							style = MaterialTheme.typography.labelLarge,
+							color = fg,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+							modifier = Modifier
+								.weight(1f, fill = false)
+								.padding(start = 12.dp)
+								.clip(CircleShape)
+								.background(fg.copy(alpha = 0.2f))
+								.padding(horizontal = 14.dp, vertical = 7.dp),
+						)
+					}
+				}
+				Spacer(Modifier.height(12.dp))
+				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+					PosterStat(
+						formatCount(data.chapters.toLong()),
+						pluralStringResource(R.plurals.wrapped_chapters_unit, data.chapters),
+						fg,
+						Modifier.weight(1f),
+					)
+					PosterStat(data.longestStreak.toString(), stringResource(R.string.wrapped_summary_streak), fg, Modifier.weight(1f))
+					PosterStat(formatCount(data.newTitles.toLong()), stringResource(R.string.wrapped_summary_new), fg, Modifier.weight(1f))
+				}
+				if (top.isNotEmpty()) {
+					Spacer(Modifier.height(12.dp))
+					Column(
+						modifier = Modifier
+							.fillMaxWidth()
+							.clip(RoundedCornerShape(24.dp))
+							.background(cs.surface)
+							.padding(horizontal = 16.dp, vertical = 12.dp),
+					) {
+						Text(
+							text = stringResource(R.string.wrapped_summary_top),
+							style = MaterialTheme.typography.labelMedium,
+							color = cs.onSurfaceVariant,
+							letterSpacing = 1.2.sp,
+						)
+						Spacer(Modifier.height(6.dp))
+						top.forEachIndexed { index, manga ->
+							// The most read cover is the biggest
+							val tall = if (index == 0) (if (roomy) 68.dp else 56.dp) else (if (roomy) 54.dp else 44.dp)
+							Row(
+								modifier = Modifier.padding(vertical = 4.dp),
+								verticalAlignment = Alignment.CenterVertically,
+								horizontalArrangement = Arrangement.spacedBy(12.dp),
+							) {
+								CoverImage(
+									manga = manga,
+									imageLoader = imageLoader,
+									modifier = Modifier
+										.size(width = tall * 0.7f, height = tall)
+										.clip(RoundedCornerShape(8.dp))
+										.background(cs.surfaceVariant),
+								)
+								Text(
+									text = manga.title,
+									style = if (index == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+									fontWeight = if (index == 0) FontWeight.ExtraBold else FontWeight.SemiBold,
+									color = cs.onSurface,
+									maxLines = 2,
+									overflow = TextOverflow.Ellipsis,
+								)
+							}
 						}
 					}
 				}
-				Spacer(Modifier.height(16.dp))
-			}
-			PosterMonths(data, fg)
-			Spacer(Modifier.weight(1f))
-			data.topGenres.firstOrNull()?.let { genre ->
-				Text(
-					text = stringResource(R.string.wrapped_summary_genre, genre.name),
-					style = MaterialTheme.typography.labelLarge,
-					color = fg,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-					modifier = Modifier
-						.clip(CircleShape)
-						.background(fg.copy(alpha = 0.2f))
-						.padding(horizontal = 14.dp, vertical = 7.dp),
-				)
+				if (withMonths) {
+					Spacer(Modifier.weight(1f))
+					PosterMonths(data, fg)
+				}
 			}
 		}
 	}
