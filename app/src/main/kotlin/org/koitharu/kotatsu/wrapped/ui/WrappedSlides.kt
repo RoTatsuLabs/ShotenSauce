@@ -43,6 +43,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -910,6 +920,10 @@ private fun personaBody(persona: WrappedPersona): Int = when (persona) {
 
 // ───────────────────────────── Summary ─────────────────────────────
 
+/** The share poster is drawn at this size whatever the screen is, then scaled to fit it. */
+private const val POSTER_WIDTH = 360
+private const val POSTER_HEIGHT = 640
+
 @Composable
 internal fun SummarySlide(
 	report: WrappedReport,
@@ -921,22 +935,42 @@ internal fun SummarySlide(
 	val reveal = rememberReveal()
 	val layer = rememberGraphicsLayer()
 	val scope = rememberCoroutineScope()
+	val config = LocalConfiguration.current
+	// Room left by the progress bars, the two buttons and the system bars
+	val scale = minOf(
+		(config.screenWidthDp - 48f) / POSTER_WIDTH,
+		(config.screenHeightDp - 340f) / POSTER_HEIGHT,
+	).coerceIn(0.4f, 1.2f)
 	SlideFrame(
 		palette = p,
 	) {
-		// This box is what the share image is made from, so it carries its own background
 		Box(
 			modifier = Modifier
-				.fillMaxWidth()
-				.revealed(reveal)
-				.drawWithContent {
-					layer.record { this@drawWithContent.drawContent() }
-					drawLayer(layer)
-				}
-				.background(p.bg)
-				.padding(8.dp),
+				.align(Alignment.CenterHorizontally)
+				.size((POSTER_WIDTH * scale).dp, (POSTER_HEIGHT * scale).dp)
+				.revealed(reveal),
 		) {
-			SummaryCard(report)
+			// The poster is laid out at its real size and only drawn smaller, so the image that
+			// is shared is sharp and the same on every phone
+			Box(
+				modifier = Modifier
+					.wrapContentSize(Alignment.TopStart, unbounded = true)
+					.size(POSTER_WIDTH.dp, POSTER_HEIGHT.dp)
+					.graphicsLayer {
+						scaleX = scale
+						scaleY = scale
+						transformOrigin = TransformOrigin(0f, 0f)
+					}
+					.drawWithContent {
+						layer.record { this@drawWithContent.drawContent() }
+						drawLayer(layer)
+					},
+			) {
+				// A picture is not resized by the reader's font size
+				CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f)) {
+					SharePoster(report)
+				}
+			}
 		}
 		Spacer(Modifier.height(20.dp))
 		Button(
@@ -975,126 +1009,213 @@ private suspend fun androidx.compose.ui.graphics.layer.GraphicsLayer.toBitmap():
 	toImageBitmap().asAndroidBitmap()
 
 /**
- * The shareable card. It deliberately has no covers: a picture that leaves the app should not
- * carry artwork the reader chose to blur, and titles alone travel well.
+ * The picture that leaves the app: a 9:16 poster with the year, the hours, the habits and the top
+ * three. It deliberately has no covers: a picture that leaves the app should not carry artwork the
+ * reader chose to blur, and titles alone travel well.
  */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun SummaryCard(report: WrappedReport) {
+private fun SharePoster(report: WrappedReport) {
 	val data = report.data
 	val cs = MaterialTheme.colorScheme
+	val fg = cs.onPrimary
 	val hours = TimeUnit.MILLISECONDS.toHours(data.totalDuration)
 	val inHours = hours >= 1L
 	val time = if (inHours) hours else TimeUnit.MILLISECONDS.toMinutes(data.totalDuration)
-	Column(
+	val names = data.topTitles.take(3).mapNotNull { report.manga[it.mangaId]?.title }
+	val big = remember { polygonPath(MaterialShapes.Cookie9Sided) }
+	val small = remember { polygonPath(MaterialShapes.Cookie12Sided) }
+	Box(
 		modifier = Modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(28.dp))
-			.background(cs.surfaceContainerHigh)
-			.padding(22.dp),
+			.fillMaxSize()
+			.background(
+				Brush.verticalGradient(
+					listOf(cs.primary, lerp(cs.primary, cs.tertiary, 0.5f), lerp(cs.primary, cs.secondary, 0.4f)),
+				),
+			)
+			.drawBehind {
+				val d = density
+				drawPoster(big, Offset(150f * d, -90f * d), 280f * d, fg.copy(alpha = 0.11f))
+				drawPoster(small, Offset(-100f * d, 430f * d), 250f * d, fg.copy(alpha = 0.08f))
+				drawPoster(big, Offset(230f * d, 520f * d), 120f * d, fg.copy(alpha = 0.10f))
+			},
 	) {
-		Row(
-			modifier = Modifier.fillMaxWidth(),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.SpaceBetween,
+		Column(
+			modifier = Modifier
+				.fillMaxSize()
+				.padding(horizontal = 28.dp, vertical = 30.dp),
 		) {
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween,
+			) {
+				Text(
+					text = stringResource(R.string.app_name),
+					style = MaterialTheme.typography.titleMedium.asDisplayTitle(),
+					color = fg,
+				)
+				Text(
+					text = stringResource(personaName(data.persona)),
+					style = MaterialTheme.typography.labelLarge,
+					color = fg,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier
+						.padding(start = 12.dp)
+						.clip(CircleShape)
+						.background(fg.copy(alpha = 0.2f))
+						.padding(horizontal = 14.dp, vertical = 7.dp),
+				)
+			}
+			Spacer(Modifier.height(26.dp))
 			Text(
 				text = stringResource(R.string.wrapped_summary_title, data.year),
-				style = MaterialTheme.typography.headlineMedium.asHero(),
-				color = cs.primary,
-				modifier = Modifier.weight(1f),
+				style = MaterialTheme.typography.headlineLarge.asHero(),
+				color = fg.copy(alpha = 0.9f),
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
+			HeroNumber(text = formatCount(time), color = fg, maxSize = 104.sp, modifier = Modifier.fillMaxWidth())
 			Text(
-				text = stringResource(personaName(data.persona)),
-				style = MaterialTheme.typography.labelMedium,
-				color = cs.onPrimaryContainer,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-				modifier = Modifier
-					.padding(start = 10.dp)
-					.clip(CircleShape)
-					.background(cs.primaryContainer)
-					.padding(horizontal = 12.dp, vertical = 6.dp),
-			)
-		}
-		Spacer(Modifier.height(22.dp))
-		Row(Modifier.fillMaxWidth()) {
-			SummaryNumber(
-				formatCount(time),
-				pluralStringResource(
+				text = pluralStringResource(
 					if (inHours) R.plurals.wrapped_time_hours else R.plurals.wrapped_time_minutes,
 					time.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
 				),
-				Modifier.weight(1f),
+				style = MaterialTheme.typography.titleLarge,
+				color = fg.copy(alpha = 0.85f),
 			)
-			SummaryNumber(
-				formatCount(data.chapters.toLong()),
-				pluralStringResource(R.plurals.wrapped_chapters_unit, data.chapters),
-				Modifier.weight(1f),
-			)
-		}
-		Spacer(Modifier.height(18.dp))
-		Row(Modifier.fillMaxWidth()) {
-			SummaryNumber(data.longestStreak.toString(), stringResource(R.string.wrapped_summary_streak), Modifier.weight(1f))
-			SummaryNumber(formatCount(data.newTitles.toLong()), stringResource(R.string.wrapped_summary_new), Modifier.weight(1f))
-		}
-		Spacer(Modifier.height(22.dp))
-		Text(
-			text = stringResource(R.string.wrapped_summary_top),
-			style = MaterialTheme.typography.labelMedium,
-			color = cs.onSurfaceVariant,
-		)
-		Spacer(Modifier.height(8.dp))
-		val names = data.topTitles.take(3).mapNotNull { report.manga[it.mangaId]?.title }
-		names.forEachIndexed { index, name ->
-			Row(Modifier.padding(vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-				Text(
-					text = (index + 1).toString(),
-					style = MaterialTheme.typography.titleMedium.asHero(tabularNumbers = true),
-					color = cs.primary,
-					modifier = Modifier.width(16.dp),
+			Spacer(Modifier.height(18.dp))
+			Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+				PosterStat(
+					formatCount(data.chapters.toLong()),
+					pluralStringResource(R.plurals.wrapped_chapters_unit, data.chapters),
+					fg,
+					Modifier.weight(1f),
 				)
+				PosterStat(data.longestStreak.toString(), stringResource(R.string.wrapped_summary_streak), fg, Modifier.weight(1f))
+				PosterStat(formatCount(data.newTitles.toLong()), stringResource(R.string.wrapped_summary_new), fg, Modifier.weight(1f))
+			}
+			Spacer(Modifier.height(16.dp))
+			if (names.isNotEmpty()) {
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.clip(RoundedCornerShape(24.dp))
+						.background(cs.surface)
+						.padding(horizontal = 18.dp, vertical = 14.dp),
+				) {
+					Text(
+						text = stringResource(R.string.wrapped_summary_top),
+						style = MaterialTheme.typography.labelMedium,
+						color = cs.onSurfaceVariant,
+						letterSpacing = 1.2.sp,
+					)
+					Spacer(Modifier.height(6.dp))
+					names.forEachIndexed { index, name ->
+						Row(
+							modifier = Modifier.padding(vertical = 4.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp),
+						) {
+							Text(
+								text = (index + 1).toString(),
+								style = MaterialTheme.typography.labelLarge.asHero(tabularNumbers = true),
+								color = cs.onPrimary,
+								textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+								modifier = Modifier
+									.size(26.dp)
+									.clip(CircleShape)
+									.background(cs.primary)
+									.wrapContentSize(Alignment.Center),
+							)
+							Text(
+								text = name,
+								style = if (index == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+								fontWeight = if (index == 0) FontWeight.ExtraBold else FontWeight.SemiBold,
+								color = cs.onSurface,
+								maxLines = 1,
+								overflow = TextOverflow.Ellipsis,
+							)
+						}
+					}
+				}
+				Spacer(Modifier.height(16.dp))
+			}
+			PosterMonths(data, fg)
+			Spacer(Modifier.weight(1f))
+			data.topGenres.firstOrNull()?.let { genre ->
 				Text(
-					text = name,
-					style = MaterialTheme.typography.titleMedium,
-					color = cs.onSurface,
+					text = stringResource(R.string.wrapped_summary_genre, genre.name),
+					style = MaterialTheme.typography.labelLarge,
+					color = fg,
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier
+						.clip(CircleShape)
+						.background(fg.copy(alpha = 0.2f))
+						.padding(horizontal = 14.dp, vertical = 7.dp),
 				)
 			}
 		}
-		data.topGenres.firstOrNull()?.let { genre ->
-			Spacer(Modifier.height(16.dp))
-			Text(
-				text = stringResource(R.string.wrapped_summary_genre, genre.name),
-				style = MaterialTheme.typography.bodyMedium,
-				color = cs.onSurfaceVariant,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-			)
-		}
-		Spacer(Modifier.height(18.dp))
+	}
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawPoster(
+	path: androidx.compose.ui.graphics.Path,
+	topLeft: Offset,
+	size: Float,
+	color: Color,
+) {
+	withTransform({
+		translate(topLeft.x, topLeft.y)
+		scale(size, size, Offset.Zero)
+	}) {
+		drawPath(path, color)
+	}
+}
+
+/** One of the three small numbers under the hours. */
+@Composable
+private fun PosterStat(value: String, label: String, fg: Color, modifier: Modifier = Modifier) {
+	Column(
+		modifier = modifier
+			.clip(RoundedCornerShape(20.dp))
+			.background(fg.copy(alpha = 0.16f))
+			.padding(horizontal = 12.dp, vertical = 12.dp),
+	) {
+		HeroNumber(text = value, color = fg, maxSize = 30.sp, modifier = Modifier.fillMaxWidth())
 		Text(
-			text = stringResource(R.string.app_name),
-			style = MaterialTheme.typography.labelMedium.asDisplayTitle(),
-			color = cs.onSurfaceVariant,
+			text = label,
+			style = MaterialTheme.typography.labelMedium,
+			color = fg.copy(alpha = 0.85f),
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
 		)
 	}
 }
 
+/** Twelve small bars, one per month, with the busiest one lit. */
 @Composable
-private fun SummaryNumber(value: String, label: String, modifier: Modifier = Modifier) {
-	val cs = MaterialTheme.colorScheme
-	Column(modifier) {
-		HeroNumber(text = value, color = cs.onSurface, maxSize = 40.sp, modifier = Modifier.fillMaxWidth())
-		Text(
-			text = label,
-			style = MaterialTheme.typography.labelLarge,
-			color = cs.onSurfaceVariant,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-		)
+private fun PosterMonths(data: WrappedData, fg: Color) {
+	val peak = data.monthlyDuration.max().coerceAtLeast(1L)
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.height(44.dp),
+		horizontalArrangement = Arrangement.spacedBy(5.dp),
+		verticalAlignment = Alignment.Bottom,
+	) {
+		data.monthlyDuration.forEachIndexed { month, duration ->
+			val fraction = (duration.toFloat() / peak).coerceIn(0f, 1f)
+			Box(
+				modifier = Modifier
+					.weight(1f)
+					.height((44f * fraction).coerceAtLeast(4f).dp)
+					.clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp, bottomStart = 3.dp, bottomEnd = 3.dp))
+					.background(if (month == data.busiestMonth) fg else fg.copy(alpha = 0.4f)),
+			)
+		}
 	}
 }
 

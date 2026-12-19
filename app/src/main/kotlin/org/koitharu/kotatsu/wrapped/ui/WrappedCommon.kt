@@ -274,6 +274,9 @@ internal fun HeroNumber(
 	)
 }
 
+/** The outline of [polygon] as a path in the unit square, for drawing it at any size. */
+internal fun polygonPath(polygon: RoundedPolygon): Path = Path().also { Morph(polygon, polygon).toPath(0f, it) }
+
 /** A slow-turning Material shape, drawn behind the content as decoration. */
 @Composable
 internal fun BoxScope.DecorShape(
