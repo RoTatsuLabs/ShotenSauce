@@ -9,6 +9,9 @@ import org.koitharu.kotatsu.mtl.ai.Provider
 import org.koitharu.kotatsu.mtl.ai.Providers
 import org.koitharu.kotatsu.mtl.ai.ThreadMode
 import org.koitharu.kotatsu.mtl.ai.cleanCredential
+import org.koitharu.kotatsu.mtl.domain.DEFAULT_UNION_COVERAGE
+import org.koitharu.kotatsu.mtl.domain.MAX_UNION_COVERAGE
+import org.koitharu.kotatsu.mtl.domain.MIN_UNION_COVERAGE
 import org.koitharu.kotatsu.mtl.model.Fonts
 import org.koitharu.kotatsu.mtl.model.Languages
 import org.koitharu.kotatsu.mtl.model.ProjectSort
@@ -361,13 +364,6 @@ class SettingsRepository(context: Context) {
         get() = prefs.getBoolean("auto_translate", false)
         set(value) = prefs.edit().putBoolean("auto_translate", value).apply()
 
-    /** Names and terms to keep fixed for one manga, as lines of `source = translation`. */
-    fun glossary(mangaKey: String): String = prefs.getString("glossary_$mangaKey", "") ?: ""
-
-    fun setGlossary(mangaKey: String, value: String) {
-        prefs.edit().putString("glossary_$mangaKey", value.trim()).apply()
-    }
-
     /** One-time auto-fit of translated text to the balloon it sits in. */
     var autoFitToBubble: Boolean
         get() = prefs.getBoolean("auto_fit_to_bubble", true)
@@ -507,6 +503,14 @@ class SettingsRepository(context: Context) {
     var removeCombinedBoxes: Boolean
         get() = prefs.getBoolean("remove_combined_boxes", true)
         set(value) = prefs.edit().putBoolean("remove_combined_boxes", value).apply()
+
+    /** How much of a combined box the smaller boxes must fill before it is dropped. */
+    var combinedBoxCoverage: Float
+        get() = prefs.getFloat("combined_box_coverage", DEFAULT_UNION_COVERAGE)
+            .coerceIn(MIN_UNION_COVERAGE, MAX_UNION_COVERAGE)
+        set(value) = prefs.edit()
+            .putFloat("combined_box_coverage", value.coerceIn(MIN_UNION_COVERAGE, MAX_UNION_COVERAGE))
+            .apply()
 
     /** Opacity of the cleanup overlay on the canvas; 0.8 by default. */
     var cleanupOpacity: Float

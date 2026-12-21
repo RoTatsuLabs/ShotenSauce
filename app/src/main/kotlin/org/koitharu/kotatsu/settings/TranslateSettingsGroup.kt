@@ -22,8 +22,10 @@ import org.koitharu.kotatsu.mtl.model.Languages
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
+import org.koitharu.kotatsu.settings.compose.SliderSettingsItem
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.TextInputDialog
+import kotlin.math.roundToInt
 
 /**
  * The manga translation settings, drawn with the app's own rows on their own screen
@@ -45,6 +47,7 @@ fun TranslateSettingsGroup() {
 	var inpaint by remember { mutableStateOf(StageModels.inpaint(repo.inpaintModel).id) }
 	var threads by remember { mutableStateOf(repo.threadModeName) }
 	var combined by remember { mutableStateOf(repo.removeCombinedBoxes) }
+	var coverage by remember { mutableIntStateOf((repo.combinedBoxCoverage * 100f).roundToInt()) }
 	var autoFit by remember { mutableStateOf(repo.autoFitToBubble) }
 	var skipSfx by remember { mutableStateOf(repo.skipSoundEffects) }
 	var autoTranslate by remember { mutableStateOf(repo.autoTranslate) }
@@ -247,6 +250,23 @@ fun TranslateSettingsGroup() {
 						combined = it
 					},
 					icon = R.drawable.ic_book_page,
+					shape = pos.shape,
+				)
+			}
+			item { pos ->
+				SliderSettingsItem(
+					title = stringResource(R.string.translate_combined_coverage),
+					subtitle = stringResource(R.string.translate_combined_coverage_summary),
+					value = coverage,
+					valueFrom = 50,
+					valueTo = 95,
+					stepSize = 5,
+					unitSuffix = "%",
+					onValueChange = {
+						repo.combinedBoxCoverage = it / 100f
+						coverage = it
+					},
+					enabled = combined,
 					shape = pos.shape,
 				)
 			}

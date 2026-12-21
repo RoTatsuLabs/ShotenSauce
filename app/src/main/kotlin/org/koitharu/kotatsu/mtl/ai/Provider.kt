@@ -53,7 +53,7 @@ enum class Provider(
     /** The on-device translator runs on the phone and has no account. */
     val needsKey: Boolean get() = kind != Kind.MLKIT
 
-    /** Only the chat providers read instructions, so only they use a glossary and page context. */
+    /** Only the chat providers read instructions, so only they get the previous page as context. */
     val understandsInstructions: Boolean get() = kind == Kind.GEMINI || kind == Kind.OPENAI
 
     val needsBaseUrl: Boolean get() = this == CUSTOM

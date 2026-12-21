@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.mtl.auto
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.net.Uri
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,7 @@ import org.koitharu.kotatsu.mtl.model.ModelLibrary
 import org.koitharu.kotatsu.mtl.model.Page
 import org.koitharu.kotatsu.mtl.model.RegionKind
 import org.koitharu.kotatsu.mtl.model.Stage
+import org.koitharu.kotatsu.mtl.model.TextLayer
 import org.koitharu.kotatsu.mtl.service.ProcessingService
 import java.io.File
 
@@ -42,12 +44,13 @@ import java.io.File
  * the page being read comes first and the rest follow. One job runs at a time.
  *
  * What a page gets beyond the bare pipeline:
- * - the glossary of the manga and the previous page's lines go to the
- *   translator, so names and tone stay the same from page to page;
+ * - the previous page's lines go to the translator, so names and tone stay
+ *   the same from page to page;
  * - big lettering outside the speech bubbles (sound effects) can be left as
  *   drawn instead of being wiped and replaced;
  * - very tall pages are cut into screens first and stitched back after;
- * - a page that fails is tried again once at the end, and does not stop the rest.
+ * - a page that fails is tried again once at the end, and does not stop the rest;
+ * - an item with a crop is translated only inside it, and pasted back over the page.
  */
 object TranslationJobs {
 
@@ -62,8 +65,11 @@ object TranslationJobs {
         val progress: Float = 0f,
     )
 
-    /** A page to translate: the reader's page id and a local copy of its image. */
-    class Item(val pageId: Long, val image: Uri)
+    /**
+     * A page to translate: the reader's page id and a local copy of its image. With a [crop] only
+     * that part of the page is translated, see [ScreenTranslation].
+     */
+    class Item(val pageId: Long, val image: Uri, val crop: Rect? = null)
 
     private class Outcome(val page: Page, val skipped: List<Box>, val ok: Boolean, val empty: Boolean = false)
 
@@ -73,6 +79,16 @@ object TranslationJobs {
     val status: StateFlow<Status?> = _status
 
     val isRunning: Boolean get() = job?.isActive == true
+
+    /**
+     * The balloons the job has found and is translating, as boxes in the pixels of each reader page,
+     * so the reader can show them working while the rest of the picture stays as it is.
+     */
+    private val _working = MutableStateFlow<Map<Long, List<Spot>>>(emptyMap())
+    val working: StateFlow<Map<Long, List<Spot>>> = _working
+
+    /** One balloon being translated: its frame in page pixels, and whether it is round. */
+    class Spot(val box: Box, val round: Boolean)
 
     /** Why a job cannot start now, or null when it can. */
     fun blocker(context: Context): String? {
@@ -91,7 +107,7 @@ object TranslationJobs {
         job?.cancel()
     }
 
-    fun start(context: Context, title: String, mangaKey: String, items: List<Item>) {
+    fun start(context: Context, title: String, items: List<Item>) {
         if (items.isEmpty() || isRunning) return
         val app = context.applicationContext
         _status.value = Status(title, 0, items.size, "Starting")
@@ -100,7 +116,7 @@ object TranslationJobs {
             var failure: String? = null
             var summary = ""
             try {
-                summary = run(app, title, mangaKey, items)
+                summary = run(app, title, items)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 failure = "Stopped"
                 throw cancelled
@@ -113,7 +129,7 @@ object TranslationJobs {
         }
     }
 
-    private suspend fun run(app: Context, title: String, mangaKey: String, items: List<Item>): String {
+    private suspend fun run(app: Context, title: String, items: List<Item>): String {
         val projects = ProjectRepository(app)
         val settings = SettingsRepository(app)
         PipelineLog.attach(File(projects.storageRoot(), "logs"))
@@ -128,9 +144,19 @@ object TranslationJobs {
         // Each item becomes one or more project pages, in this order
         val files = ArrayList<Uri>()
         val groups = ArrayList<IntRange>()
+        val cuts = HashMap<Int, ScreenTranslation.Cut>()
         withContext(Dispatchers.IO) {
             items.forEachIndexed { index, item ->
-                val parts = PageSlicer.split(File(requireNotNull(item.image.path)), work, "%04d".format(index))
+                val whole = File(requireNotNull(item.image.path))
+                val cut = item.crop?.let { ScreenTranslation.cut(whole, Rect(it), File(work, "%04dc.jpg".format(index))) }
+                if (item.crop != null && cut == null) {
+                    // The part could not be cut out: nothing is translated, never the whole page instead
+                    PipelineLog.line("translate job: the part of page ${index + 1} could not be cut out")
+                    groups += files.size until files.size
+                    return@forEachIndexed
+                }
+                if (cut != null) cuts[index] = cut
+                val parts = PageSlicer.split(cut?.file ?: whole, work, "%04d".format(index))
                 groups += files.size until files.size + parts.size
                 parts.forEach { files += Uri.fromFile(it) }
             }
@@ -143,7 +169,6 @@ object TranslationJobs {
         val pageIds = project.pages.map { it.id }
         try {
             check(pageIds.size == files.size) { "Some pages could not be opened" }
-            val glossary = settings.glossary(mangaKey).trim()
             val recent = ArrayDeque<String>()
             var done = 0
             val failed = ArrayList<Int>()
@@ -152,9 +177,30 @@ object TranslationJobs {
             suspend fun attempt(index: Int): Boolean {
                 val outcomes = ArrayList<Outcome>()
                 val slices = groups[index]
+                val cut = cuts[index]
+                // Where the piece being read starts in the reader's page: a part of a page begins at its
+                // corner, and a tall page is read in pieces one below the other
+                var pieceTop = 0f
                 for ((slice, position) in slices.withIndex()) {
+                    // Only the sides of the cut-out that are not the page's own edge can split a balloon
+                    val sides = cut?.cuts?.let {
+                        ScreenTranslation.Cuts(
+                            top = it.top && slice == 0,
+                            bottom = it.bottom && slice == slices.count() - 1,
+                            left = it.left,
+                            right = it.right,
+                        )
+                    }
                     val outcome = translatePage(
-                        app, projects, settings, pipeline, projectId, pageIds[position], glossary, recent,
+                        app, projects, settings, pipeline, projectId, pageIds[position], recent, sides,
+                        onRead = { found ->
+                            val left = (cut?.area?.left ?: 0).toFloat()
+                            val top = (cut?.area?.top ?: 0).toFloat() + pieceTop
+                            val placed = found.map {
+                                Spot(Box(it.box.left + left, it.box.top + top, it.box.right + left, it.box.bottom + top), it.round)
+                            }
+                            _working.update { now -> now + (items[index].pageId to (now[items[index].pageId].orEmpty() + placed)) }
+                        },
                     ) { stage, fraction ->
                         val inPage = (slice + fraction.coerceIn(0f, 1f)) / slices.count()
                         val overall = (done + inPage) / items.size
@@ -162,13 +208,21 @@ object TranslationJobs {
                         ProcessingService.update(app, title, "${done + 1}/${items.size} · $stage", (overall * 100).toInt())
                     }
                     if (!outcome.ok) return false
-                    if (outcome.empty) {
-                        withoutText++
-                        return true
-                    }
                     outcomes += outcome
+                    pieceTop += outcome.page.height
                 }
-                withContext(Dispatchers.IO) { keep(app, projects, projectId, items[index], outcomes) }
+                // A piece without text is drawn as it is, so only a page with none at all is left alone
+                if (outcomes.all { it.empty }) {
+                    withoutText++
+                    return true
+                }
+                withContext(Dispatchers.IO) {
+                    if (cut != null) {
+                        keepPart(app, projects, projectId, items[index], cut, outcomes)
+                    } else {
+                        keep(app, projects, projectId, items[index], outcomes)
+                    }
+                }
                 return true
             }
 
@@ -192,6 +246,7 @@ object TranslationJobs {
             PipelineLog.line("translate job done: ${parts.joinToString()}")
             return parts.joinToString()
         } finally {
+            _working.value = emptyMap()
             withContext(NonCancellable + Dispatchers.IO) {
                 pipeline.close()
                 runCatching { projects.directory(projectId).deleteRecursively() }
@@ -222,6 +277,19 @@ object TranslationJobs {
     }
 
     /** Runs the pipeline on one page. Failure is reported in the outcome, not thrown. */
+    /**
+     * The balloon a line of text sits in, so the reader can shimmer the balloon and not just the
+     * words. A line with no balloon found around it gets a frame a little larger than its text.
+     */
+    private fun balloonOf(page: Page, layer: TextLayer): Spot {
+        val bubbles = page.regions.filter { it.kind == RegionKind.BUBBLE }
+        val bubble = bubbles.firstOrNull { it.id == layer.bubbleId }
+            ?: bubbles.filter { it.box.contains(layer.box.centerX, layer.box.centerY) }.minByOrNull { it.box.width * it.box.height }
+        if (bubble != null) return Spot(bubble.box, true)
+        val grow = maxOf(layer.box.width, layer.box.height) * 0.12f
+        return Spot(layer.box.inset(-grow), true)
+    }
+
     private suspend fun translatePage(
         app: Context,
         projects: ProjectRepository,
@@ -229,8 +297,9 @@ object TranslationJobs {
         pipeline: Pipeline,
         projectId: String,
         pageId: String,
-        glossary: String,
         recent: ArrayDeque<String>,
+        cuts: ScreenTranslation.Cuts?,
+        onRead: (List<Spot>) -> Unit,
         report: (String, Float) -> Unit,
     ): Outcome {
         // One bar for the page: reading takes the first part, translating and cleaning the rest
@@ -258,10 +327,30 @@ object TranslationJobs {
             projects.savePage(projectId, cleaned, Stage.OCR, read)
             read = cleaned
         }
+        // A balloon the screen's edge goes through is not whole: it waits for the reader to bring it in
+        if (cuts != null && cuts.any) {
+            val half = ScreenTranslation.cutOff(read, cuts.top, cuts.bottom, cuts.left, cuts.right)
+            if (half.isNotEmpty()) {
+                PipelineLog.line("translate job: ${half.size} line(s) at the edge of the screen are left for later")
+                val whole = read.copy(text = read.text.filterNot { it.id in half })
+                projects.savePage(projectId, whole, Stage.OCR, read)
+                read = whole
+            }
+        }
         val found = read.text.count { it.source.isNotBlank() }
         PipelineLog.line("translate job: ${read.label} has $found line(s) of text")
+        // A box with nothing readable in it is artwork or a mark, so it stays as drawn instead of
+        // being erased to a blank patch
+        val unread = read.text.count { it.source.isBlank() }
+        if (found > 0 && unread > 0) {
+            PipelineLog.line("translate job: $unread box(es) with nothing to read are left as drawn")
+            val cleaned = read.copy(text = read.text.filter { it.source.isNotBlank() })
+            projects.savePage(projectId, cleaned, Stage.OCR, read)
+            read = cleaned
+        }
         // Nothing to translate: say so, and skip the slow cleaning of a page that stays as it is
         if (found == 0) return Outcome(read, emptyList(), ok = true, empty = true)
+        onRead(read.text.filter { it.source.isNotBlank() }.map { balloonOf(read, it) }.distinctBy { it.box })
         val skipped = ArrayList<Box>()
         if (settings.skipSoundEffects) {
             val effects = soundEffects(read)
@@ -277,7 +366,7 @@ object TranslationJobs {
                 )
             }
         }
-        pipeline.extraInstructions = extraFor(glossary, recent)
+        pipeline.extraInstructions = extraFor(recent)
         val finished = runStages(setOf(Stage.TRANSLATION, Stage.INPAINTING), READ_SHARE, 1f)
         val lines = finished.text.filter { it.source.isNotBlank() }
         // Text that came back with nothing translated means the provider failed
@@ -303,11 +392,7 @@ object TranslationJobs {
         }
     }
 
-    private fun extraFor(glossary: String, recent: ArrayDeque<String>): String = buildString {
-        if (glossary.isNotBlank()) {
-            append("\n\nGlossary. Always translate these terms exactly as written here:\n")
-            append(glossary)
-        }
+    private fun extraFor(recent: ArrayDeque<String>): String = buildString {
         if (recent.isNotEmpty()) {
             append("\n\nContext. These are lines from the previous page, with the translation already used. ")
             append("Do not output them again. Use them only to keep names, pronouns and tone consistent:\n")
@@ -368,6 +453,52 @@ object TranslationJobs {
         } finally {
             whole.recycle()
             pieces.forEach { it.recycle() }
+        }
+    }
+
+    /**
+     * Pastes the translated part over the page: only where a line changed, so what an earlier part
+     * translated on the same page stays. The page it starts from is the translation so far, or the
+     * original when there is none.
+     */
+    private fun keepPart(
+        app: Context,
+        projects: ProjectRepository,
+        projectId: String,
+        item: Item,
+        cut: ScreenTranslation.Cut,
+        outcomes: List<Outcome>,
+    ) {
+        val original = File(requireNotNull(item.image.path))
+        val earlier = TranslatedPages.target(app, item.pageId)
+        val base = ScreenTranslation.decodeEditable(if (earlier.isFile && earlier.length() > 0L) earlier else original)
+            ?: error("The page could not be opened")
+        try {
+            val canvas = Canvas(base)
+            var offset = 0
+            for (outcome in outcomes) {
+                if (!outcome.empty) {
+                    val piece = TranslatedPages.draw(
+                        app,
+                        outcome.page,
+                        projects.pageBitmap(projectId, outcome.page),
+                        projects.cleanupBitmap(projectId, outcome.page),
+                        outcome.skipped,
+                    )
+                    try {
+                        for (area in ScreenTranslation.changed(outcome.page)) {
+                            val target = Rect(area).apply { offset(cut.area.left, cut.area.top + offset) }
+                            canvas.drawBitmap(piece, area, target, null)
+                        }
+                    } finally {
+                        piece.recycle()
+                    }
+                }
+                offset += outcome.page.height
+            }
+            TranslatedPages.savePatched(app, item.pageId, base, original)
+        } finally {
+            base.recycle()
         }
     }
 

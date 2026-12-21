@@ -29,7 +29,9 @@ object TextFit {
      *
      * The frame grows about its centre and is not kept inside the page: a box
      * whose text needs the room may extend past the image rather than leave the
-     * text overflowing its own frame.
+     * text overflowing its own frame. With a [limit] it never grows past it (it
+     * is moved inside it instead), so text that cannot reach [target] there is
+     * drawn smaller than the target and stays in its balloon.
      */
     fun boxForSize(
         context: Context,
@@ -38,19 +40,26 @@ object TextFit {
         target: Float,
         fontStack: List<String>,
         defaults: TextDefaults,
+        limit: Box? = null,
     ): Box? {
         if (layer.translation.ifBlank { layer.source }.isBlank()) return null
         val base = PageRenderer.frameFor(layer, page)
-        val maxScale = 50f
+        // A frame already past the limit is never shrunk here, only left as it is
+        val maxScale = if (limit == null) {
+            50f
+        } else {
+            minOf(50f, maxOf(1f, minOf(limit.width / base.width, limit.height / base.height)))
+        }
         fun frameAt(scale: Float): Box {
             val width = (base.width * scale).coerceAtLeast(8f)
             val height = (base.height * scale).coerceAtLeast(8f)
-            return Box(
-                base.centerX - width / 2f,
-                base.centerY - height / 2f,
-                base.centerX + width / 2f,
-                base.centerY + height / 2f,
-            )
+            var left = base.centerX - width / 2f
+            var top = base.centerY - height / 2f
+            if (limit != null) {
+                if (width <= limit.width) left = left.coerceIn(limit.left, limit.right - width)
+                if (height <= limit.height) top = top.coerceIn(limit.top, limit.bottom - height)
+            }
+            return Box(left, top, left + width, top + height)
         }
         fun naturalFit(scale: Float): Float {
             val probe = layer.copy(
@@ -143,6 +152,7 @@ object TextFit {
                 maxOf(target, 10f),
                 fontStack,
                 defaults,
+                limit = Frames.bubbleLimit(layer, page),
             ) ?: return@map layer
             changed = true
             // The frame is what is raised, not the stored font size: the box
@@ -197,7 +207,9 @@ object TextFit {
             if (layer.role != TextRole.DIALOGUE) return@map layer
             if (!layer.typography.autoFit) return@map layer
             if (layer.translation.ifBlank { layer.source }.isBlank()) return@map layer
-            val bubble = Frames.bubbleFrame(layer, page) ?: return@map layer
+            // The saved 100 % frame wins: the visible box may have been trimmed or
+            // moved since the last fit, and the percentage is always of the balloon.
+            val bubble = layer.bubbleBox ?: Frames.bubbleFrame(layer, page) ?: return@map layer
             val frame = scaleAboutCentre(bubble, scale)
             val probe = layer.copy(
                 box = frame,
@@ -210,12 +222,13 @@ object TextFit {
             // frame than the percentage alone: grow it about the centre, past
             // the balloon if that is what the minimum costs.
             val box = if (target > natural + 0.05f) {
-                boxForSize(context, page, probe, target, fontStack, defaults) ?: frame
+                boxForSize(context, page, probe, target, fontStack, defaults, Frames.bubbleLimit(layer, page)) ?: frame
             } else {
                 frame
             }
             val updated = layer.copy(
                 box = box,
+                bubbleBox = bubble,
                 autoFrame = false,
                 typography = layer.typography.copy(
                     autoFit = true,
@@ -256,8 +269,8 @@ object TextFit {
      * set vertically is left alone, so [page] is returned unchanged when there
      * is nothing to cut. A fixed-size layer
      * (an imported koharu block with `fit = none`) keeps its size and only
-     * loses the frame. A box the auto-fit pass set to a percentage of its
-     * balloon is also left whole: cropping it would undo the percentage.
+     * loses the frame. A box sized to its balloon trims too; its hidden
+     * `bubbleBox` is kept for a later fit.
      */
     fun tighten(
         context: Context,
@@ -270,10 +283,9 @@ object TextFit {
         var changed = false
         val layers = page.text.map { layer ->
             if (layer.id !in ids) return@map layer
-            // A box fitted to its balloon keeps the percentage the user chose.
-            // Cropping it back to the glyphs would undo the fit, and the box
-            // would no longer be the "80 % of the bubble" the setting names.
-            if (layer.typography.bubbleApplied) return@map layer
+            // A box fitted to its balloon trims to its text like any other box:
+            // its hidden `bubbleBox` keeps the 100 % frame, so a later fit can
+            // restore the percentage from the balloon.
             val box = PageRenderer.tightFrame(context, page, layer, fontStack, defaults)
                 ?: return@map layer
             val current = PageRenderer.frameFor(layer, page)

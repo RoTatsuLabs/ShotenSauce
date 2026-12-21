@@ -23,6 +23,7 @@ enum class ReaderControl(
 	SCREEN_ROTATION(R.string.screen_orientation, R.drawable.ic_screen_rotation),
 	SAVE_PAGE(R.string.save_page, R.drawable.ic_save),
 	TRANSLATE(R.string.translate_manga, R.drawable.ic_sparkles, R.string.translate_manga_summary),
+	TRANSLATE_VIEW(R.string.translate_screen, R.drawable.ic_translate_screen, R.string.translate_screen_summary),
 	TIMER(R.string.automatic_scroll, R.drawable.ic_timer),
 	BOOKMARK(R.string.bookmark_add, R.drawable.ic_bookmark, R.string.highlight_in_novels);
 

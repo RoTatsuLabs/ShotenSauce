@@ -164,6 +164,37 @@ object TranslatedPages {
         announce(pageId)
     }
 
+    /**
+     * Runs [block] while [pageId] reads as its original, so a loader asked for the page gives the
+     * untranslated picture without the translation being deleted.
+     */
+    suspend fun <T> readingOriginal(pageId: Long, block: suspend () -> T): T {
+        val added = originals.add(pageId)
+        try {
+            return block()
+        } finally {
+            if (added) originals.remove(pageId)
+        }
+    }
+
+    /**
+     * Saves a page that was translated only where the reader asked: the picture with the new
+     * lines on it, and the original so the next part can be read from untouched pixels. The text
+     * of such a page is not kept, so its lines cannot be corrected later.
+     */
+    internal fun savePatched(context: Context, pageId: Long, picture: Bitmap, originalFile: File) {
+        runCatching {
+            val keep = sourceFile(context, pageId)
+            if (!keep.isFile) originalFile.copyTo(keep, overwrite = true)
+        }
+        dataFile(context, pageId).delete()
+        cleanFile(context, pageId).delete()
+        writeJpeg(picture, target(context, pageId))
+        originals.remove(pageId)
+        trim(context)
+        announce(pageId)
+    }
+
     /** Applies corrected translations, keyed by line id, and draws the page again. */
     suspend fun applyEdits(context: Context, pageId: Long, edits: Map<String, String>): Boolean =
         withContext(Dispatchers.IO) {

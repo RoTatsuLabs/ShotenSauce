@@ -7,7 +7,11 @@ import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
 import android.os.PowerManager
+import android.graphics.Rect
+import android.graphics.RectF
 import android.view.View
+import androidx.core.view.ancestors
+import org.koitharu.kotatsu.reader.ui.ScreenPart
 import androidx.annotation.CallSuper
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.drawToBitmap
@@ -126,6 +130,56 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 	/** Which half of a wide page this holder shows; null shows it whole. Set before the page loads. */
 	protected open fun splitSide(data: ReaderPage): PageViewModel.SplitSide? = null
+
+	/**
+	 * The part of this page that is on the screen, or null when none of it is, when the page is
+	 * not a plain picture (a PDF, a split or rotated page) or when it is not ready yet.
+	 */
+	fun screenPart(): ScreenPart? {
+		val data = boundData ?: return null
+		val view = ssiv
+		if (!view.isReady || data.isSecondHalf || viewModel.splitSide != null) return null
+		if (view.orientation != SubsamplingScaleImageView.ORIENTATION_0 || view.getTag(R.id.tag_pdf_layer) != null) return null
+		val visible = Rect()
+		if (!view.getGlobalVisibleRect(visible)) return null
+		val where = IntArray(2)
+		view.rootView.getLocationOnScreen(where)
+		visible.offset(where[0], where[1])
+		view.getLocationOnScreen(where)
+		val factor = view.screenScale()
+		val from = view.viewToSourceCoord((visible.left - where[0]) / factor, (visible.top - where[1]) / factor) ?: return null
+		val to = view.viewToSourceCoord((visible.right - where[0]) / factor, (visible.bottom - where[1]) / factor) ?: return null
+		val crop = Rect(
+			minOf(from.x, to.x).toInt().coerceIn(0, view.sWidth),
+			minOf(from.y, to.y).toInt().coerceIn(0, view.sHeight),
+			maxOf(from.x, to.x).toInt().coerceIn(0, view.sWidth),
+			maxOf(from.y, to.y).toInt().coerceIn(0, view.sHeight),
+		)
+		return if (crop.isEmpty) null else ScreenPart(data.chapterId, data.id, crop)
+	}
+
+	/** Where [part] is on the screen now, in screen coordinates; null when this holder shows another page. */
+	fun locate(part: ScreenPart): RectF? {
+		val data = boundData ?: return null
+		val view = ssiv
+		if (data.id != part.pageId || data.isSecondHalf || !view.isReady) return null
+		val from = view.sourceToViewCoord(part.crop.left.toFloat(), part.crop.top.toFloat()) ?: return null
+		val to = view.sourceToViewCoord(part.crop.right.toFloat(), part.crop.bottom.toFloat()) ?: return null
+		val where = IntArray(2)
+		view.getLocationOnScreen(where)
+		val factor = view.screenScale()
+		return RectF(
+			where[0] + from.x * factor, where[1] + from.y * factor,
+			where[0] + to.x * factor, where[1] + to.y * factor,
+		)
+	}
+
+	/** How much the views around the picture magnify it, as with the webtoon's zoom. */
+	private fun View.screenScale(): Float {
+		var factor = 1f
+		for (parent in ancestors) if (parent is View) factor *= parent.scaleX
+		return factor
+	}
 
 	fun bind(data: ReaderPage) {
 		if (boundData?.id != data.id) {

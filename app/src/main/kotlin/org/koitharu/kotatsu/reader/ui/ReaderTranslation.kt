@@ -1,11 +1,8 @@
 package org.koitharu.kotatsu.reader.ui
 
-import android.view.View
-import android.widget.EditText
-import android.widget.LinearLayout
-import android.widget.PopupMenu
-import android.widget.ScrollView
-import android.widget.TextView
+import android.graphics.Rect
+import android.graphics.RectF
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -22,28 +19,41 @@ import org.koitharu.kotatsu.mtl.data.SettingsRepository
 import java.io.File
 
 /**
- * The reader's side of manga translation: the Translate button's menu, the
- * confirmation for long chapters, the progress bar, the glossary and the
- * line editor. The work itself runs in [TranslationJobs].
+ * The reader's side of manga translation: the two Translate buttons (the whole chapter, or only
+ * what is on the screen; a tap while a job runs stops it), the hold that swaps the page between
+ * translation and original, the confirmation for long chapters and the progress ring. The work
+ * itself runs in [TranslationJobs].
  */
 class ReaderTranslation(
 	private val activity: ReaderActivity,
 	private val viewModel: ReaderViewModel,
 	private val bar: () -> ReaderActionsView,
 	private val isNovel: () -> Boolean,
+	private val screenParts: () -> List<ScreenPart>,
+	private val locate: (ScreenPart) -> RectF?,
 ) {
 
-	private var message: String = ""
-	private var running = false
+
+	/** Whether the job on the go was asked for from the on-screen button. */
+	private var onScreen = false
+	private var shimmer: TranslateShimmerView? = null
+	private val chapters = HashMap<Long, Long>()
 	private val settings by lazy { SettingsRepository(activity.applicationContext) }
 
 	fun observe() {
 		activity.lifecycleScope.launch {
+			TranslatedPages.updates.collect { refreshState() }
+		}
+		activity.lifecycleScope.launch {
+			viewModel.readingState.mapNotNull { state -> state?.let { it.chapterId to it.page } }.distinctUntilChanged().collect { refreshState() }
+		}
+		activity.lifecycleScope.launch {
 			TranslationJobs.status.collect { status ->
 				if (status == null) return@collect
 				if (status.finished) {
-					running = false
-					bar().setTranslateProgress(null)
+					shimmer?.stop()
+					bar().setTranslateProgress(null, onScreen)
+					if (status.error == null) bar().flashTranslateDone(onScreen)
 					val failed = status.error != null || status.detail.contains("failed")
 					Toast.makeText(
 						activity,
@@ -54,59 +64,124 @@ class ReaderTranslation(
 					TranslationJobs.clearFinished()
 					return@collect
 				}
-				running = true
-				message = activity.getString(R.string.translate_progress, status.done, status.total, status.detail)
-				bar().setTranslateProgress(status.progress)
+				bar().setTranslateProgress(status.progress, onScreen)
 			}
 		}
 		activity.lifecycleScope.launch {
 			viewModel.readingState.mapNotNull { it?.chapterId }.distinctUntilChanged().collect {
-				if (settings.autoTranslate && !isNovel()) translate(onlyCurrentPage = false, automatic = true)
+				if (settings.autoTranslate && !isNovel()) translate(automatic = true)
 			}
 		}
 	}
 
-	fun showMenu(button: View) {
+	/**
+	 * A tap on either Translate button. A page without a translation gets one; after that each tap
+	 * swaps the page between its translation and its original, so nothing is translated twice.
+	 */
+	fun onTap(onScreen: Boolean) {
+		if (stopIfRunning()) return
 		activity.lifecycleScope.launch {
 			val pageId = viewModel.currentPageId()
-			val translated = pageId != null && TranslatedPages.has(activity, pageId)
-			val editable = pageId != null && TranslatedPages.lines(activity, pageId).isNotEmpty()
-			PopupMenu(activity, button).apply {
-				// While a job runs the menu says how far it is and offers to stop it
-				if (running) {
-					menu.add(0, 0, 0, message).isEnabled = false
-					menu.add(0, STOP, 0, R.string.translate_stop)
-				}
-				menu.add(0, TRANSLATE_PAGE, 1, R.string.translate_page)
-				menu.add(0, TRANSLATE_CHAPTER, 2, R.string.translate_chapter)
-				if (pageId != null && translated) {
-					val showing = TranslatedPages.isShowingOriginal(pageId)
-					menu.add(0, TOGGLE, 3, if (showing) R.string.translate_menu_translation else R.string.translate_menu_original)
-				}
-				if (editable) menu.add(0, EDIT, 4, R.string.translate_menu_edit)
-				// Only the chat providers read a glossary; the on-device translator cannot
-				if (Provider.from(settings.providerId).understandsInstructions || org.koitharu.kotatsu.mtl.ai.Providers.isCustom(settings.providerId)) {
-					menu.add(0, GLOSSARY, 5, R.string.translate_menu_glossary)
-				}
-				setOnMenuItemClickListener {
-					when (it.itemId) {
-						STOP -> TranslationJobs.cancel()
-						TRANSLATE_PAGE -> translate(onlyCurrentPage = true)
-						TRANSLATE_CHAPTER -> translate(onlyCurrentPage = false)
-						TOGGLE -> pageId?.let(TranslatedPages::toggleOriginal)
-						EDIT -> pageId?.let(::editLines)
-						GLOSSARY -> editGlossary()
-					}
-					true
-				}
-				show()
+			if (pageId != null && TranslatedPages.has(activity, pageId)) {
+				TranslatedPages.toggleOriginal(pageId)
+			} else {
+				start(onScreen)
 			}
 		}
 	}
 
-	private fun translate(onlyCurrentPage: Boolean, automatic: Boolean = false) {
-		if (TranslationJobs.isRunning) {
-			if (!automatic) toast(R.string.translate_already_running)
+	/** A hold on either Translate button: the page is translated again, even if it has a translation. */
+	fun translateAgain(onScreen: Boolean) {
+		if (stopIfRunning()) return
+		start(onScreen)
+	}
+
+	private fun start(onScreen: Boolean) = if (onScreen) translateScreen() else translateChapter()
+
+	/** Tells the buttons what the page being read shows. */
+	private suspend fun refreshState() {
+		val pageId = viewModel.currentPageId()
+		val state = when {
+			pageId == null || !TranslatedPages.has(activity, pageId) -> ReaderActionsView.TranslateState.NONE
+			TranslatedPages.isShowingOriginal(pageId) -> ReaderActionsView.TranslateState.ORIGINAL
+			else -> ReaderActionsView.TranslateState.TRANSLATED
+		}
+		bar().setTranslateState(state)
+	}
+
+	/** Translates the whole chapter, from the page being read. */
+	fun translateChapter() = translate()
+
+	/**
+	 * Translates what is on the screen and nothing else: scrolling on does not translate the next
+	 * part, and a balloon the screen's edge goes through waits until it is asked for again.
+	 */
+	fun translateScreen() {
+		if (stopIfRunning()) return
+		if (TranslationJobs.blocker(activity) != null) {
+			toast(R.string.translate_needs_key, long = true)
+			return
+		}
+		val parts = screenParts().filter { it.crop.width() >= MIN_PART && it.crop.height() >= MIN_PART }
+		if (parts.isEmpty()) {
+			toast(R.string.translate_screen_nothing)
+			return
+		}
+		val dir = File(activity.cacheDir, "mtl-chapter")
+		activity.lifecycleScope.launch {
+			val prepared = runCatching {
+				withContext(Dispatchers.IO) { viewModel.screenForTranslation(activity, dir, parts) }
+			}.getOrNull()
+			if (prepared == null) {
+				toast(R.string.translate_chapter_failed)
+				return@launch
+			}
+			val (title, items) = prepared
+			onScreen = true
+			showShimmer()
+			TranslationJobs.start(activity.applicationContext, title, items)
+		}
+	}
+
+	/** A tap on a Translate button while a job runs stops it; says whether it did. */
+	private fun stopIfRunning(): Boolean {
+		if (!TranslationJobs.isRunning) return false
+		TranslationJobs.cancel()
+		return true
+	}
+
+	/** Where the balloons the job is working on are on the screen right now. */
+	private fun bubbles(): List<RectF> {
+		val working = TranslationJobs.working.value
+		if (working.isEmpty()) return emptyList()
+		for (part in screenParts()) chapters[part.pageId] = part.chapterId
+		val rects = ArrayList<RectF>()
+		for ((pageId, boxes) in working) {
+			val chapterId = chapters[pageId] ?: continue
+			for (spot in boxes) {
+				val box = spot.box
+				val crop = Rect(box.left.toInt(), box.top.toInt(), box.right.toInt(), box.bottom.toInt())
+				locate(ScreenPart(chapterId, pageId, crop))?.let(rects::add)
+			}
+		}
+		return rects
+	}
+
+	private fun showShimmer() {
+		val view = shimmer ?: TranslateShimmerView(activity).also {
+			activity.findViewById<ViewGroup>(android.R.id.content).addView(
+				it,
+				ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+			)
+			shimmer = it
+		}
+		view.start(::bubbles)
+	}
+
+	private fun translate(automatic: Boolean = false) {
+		if (automatic) {
+			if (TranslationJobs.isRunning) return
+		} else if (stopIfRunning()) {
 			return
 		}
 		if (TranslationJobs.blocker(activity) != null) {
@@ -117,7 +192,7 @@ class ReaderTranslation(
 		activity.lifecycleScope.launch {
 			if (!automatic) toast(R.string.translate_chapter_preparing)
 			val prepared = runCatching {
-				withContext(Dispatchers.IO) { viewModel.pagesForTranslation(activity, dir, onlyCurrentPage, automatic) }
+				withContext(Dispatchers.IO) { viewModel.pagesForTranslation(activity, dir, onlyCurrentPage = false, onlyMissing = automatic) }
 			}.getOrNull()
 			if (prepared == null) {
 				if (!automatic) toast(R.string.translate_chapter_failed)
@@ -125,7 +200,9 @@ class ReaderTranslation(
 			}
 			val (title, items) = prepared
 			val begin = {
-				TranslationJobs.start(activity.applicationContext, title, viewModel.mangaKey(), items)
+				onScreen = false
+				if (!automatic) showShimmer()
+				TranslationJobs.start(activity.applicationContext, title, items)
 			}
 			if (items.size > CONFIRM_FROM && !automatic) {
 				val provider = Provider.entries.firstOrNull { it.id == settings.providerId }?.label ?: settings.providerId
@@ -141,72 +218,13 @@ class ReaderTranslation(
 		}
 	}
 
-	private fun editLines(pageId: Long) {
-		val lines = TranslatedPages.lines(activity, pageId)
-		if (lines.isEmpty()) {
-			toast(R.string.translate_no_text)
-			return
-		}
-		val pad = (16 * activity.resources.displayMetrics.density).toInt()
-		val list = LinearLayout(activity).apply {
-			orientation = LinearLayout.VERTICAL
-			setPadding(pad, pad / 2, pad, 0)
-		}
-		val fields = LinkedHashMap<String, EditText>()
-		for (line in lines) {
-			list.addView(TextView(activity).apply {
-				text = line.source
-				alpha = 0.7f
-				setPadding(0, pad / 2, 0, 0)
-			})
-			val field = EditText(activity).apply { setText(line.translation) }
-			fields[line.id] = field
-			list.addView(field)
-		}
-		MaterialAlertDialogBuilder(activity)
-			.setTitle(R.string.translate_edit_title)
-			.setView(ScrollView(activity).apply { addView(list) })
-			.setPositiveButton(R.string.translate_edit_apply) { _, _ ->
-				val edits = fields.mapValues { it.value.text.toString() }
-				activity.lifecycleScope.launch {
-					if (!TranslatedPages.applyEdits(activity, pageId, edits)) toast(R.string.translate_no_text)
-				}
-			}
-			.setNegativeButton(android.R.string.cancel, null)
-			.show()
-	}
-
-	private fun editGlossary() {
-		val key = viewModel.mangaKey()
-		val pad = (16 * activity.resources.displayMetrics.density).toInt()
-		val field = EditText(activity).apply {
-			setText(settings.glossary(key))
-			hint = activity.getString(R.string.translate_glossary_hint)
-			minLines = 5
-			gravity = android.view.Gravity.TOP
-		}
-		MaterialAlertDialogBuilder(activity)
-			.setTitle(R.string.translate_menu_glossary)
-			.setView(LinearLayout(activity).apply {
-				setPadding(pad, pad / 2, pad, 0)
-				addView(field, LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-			})
-			.setPositiveButton(android.R.string.ok) { _, _ -> settings.setGlossary(key, field.text.toString()) }
-			.setNegativeButton(android.R.string.cancel, null)
-			.show()
-	}
-
 	private fun toast(resId: Int, long: Boolean = false) {
 		Toast.makeText(activity, resId, if (long) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
 	}
 
 	private companion object {
-		const val TRANSLATE_PAGE = 1
-		const val TRANSLATE_CHAPTER = 2
-		const val TOGGLE = 3
-		const val EDIT = 4
-		const val GLOSSARY = 5
-		const val STOP = 6
+		/** A part of a page smaller than this is not worth sending to the models. */
+		const val MIN_PART = 64
 		/** Chapters with more pages than this ask before they use the provider's quota. */
 		const val CONFIRM_FROM = 15
 	}

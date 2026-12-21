@@ -1857,23 +1857,15 @@
     <string name="migration_status_copied">Disalin</string>
     <string name="migration_status_low">Keyakinan rendah, dilewati</string>
     <string name="migration_undone">Diurungkan</string>
-    <string name="translate_chapter">Terjemahkan chapter</string>
     <string name="translate_chapter_preparing">Menyiapkan halaman…</string>
     <string name="translate_chapter_failed">Chapter ini tidak bisa disiapkan untuk diterjemahkan</string>
     <string name="translate_manga">Terjemahkan</string>
-    <string name="translate_manga_summary">Terjemahkan halaman atau chapter</string>
-    <string name="translate_page">Terjemahkan halaman</string>
-    <string name="translate_already_running">Terjemahan lain sedang berjalan</string>
+    <string name="translate_manga_summary">Terjemahkan satu chapter penuh. Ketuk lagi untuk beralih antara terjemahan dan asli, tahan untuk menerjemahkan ulang</string>
+    <string name="translate_screen">Terjemahkan yang di layar</string>
+    <string name="translate_screen_summary">Terjemahkan hanya yang tampil di layar. Ketuk lagi untuk beralih antara terjemahan dan asli, tahan untuk menerjemahkan ulang</string>
+    <string name="translate_screen_nothing">Tidak ada yang bisa diterjemahkan di layar</string>
     <string name="translate_needs_key">Isi kunci API terjemahan di pengaturan terjemahan dulu</string>
     <string name="translate_progress">Menerjemahkan %1$d/%2$d · %3$s</string>
-    <string name="translate_menu_original">Lihat asli</string>
-    <string name="translate_menu_translation">Lihat terjemahan</string>
-    <string name="translate_menu_edit">Ubah teks…</string>
-    <string name="translate_menu_glossary">Glosarium…</string>
-    <string name="translate_edit_title">Ubah terjemahan</string>
-    <string name="translate_edit_apply">Terapkan</string>
-    <string name="translate_no_text">Tidak ada teks yang bisa diubah di halaman ini</string>
-    <string name="translate_glossary_hint">Satu per baris, contoh: Seo Jun = Seo Jun\nHunter Guild = Guild Pemburu</string>
     <string name="translate_confirm">Terjemahkan %1$d halaman? Ini mengirim sekitar %1$d permintaan ke %2$s dan memakai kuotanya.</string>
     <string name="translate_done_detail">Terjemahan selesai: %1$s</string>
     <string name="translate_skip_sfx">Biarkan efek suara apa adanya</string>
@@ -1901,6 +1893,8 @@
     <string name="translate_threads">Tenaga pemrosesan</string>
     <string name="translate_combined_boxes">Hapus kotak teks gabungan</string>
     <string name="translate_combined_boxes_summary">Kalau satu kotak mencakup dua baris bersebelahan, pakai dua baris itu</string>
+    <string name="translate_combined_coverage">Cakupan minimum</string>
+    <string name="translate_combined_coverage_summary">Seberapa banyak kotak gabungan harus terisi kotak-kotak kecil sebelum dihapus. Makin rendah, makin banyak kotak yang dihapus. Berlaku di deteksi berikutnya</string>
     <string name="translate_auto_fit">Sesuaikan teks dengan balon</string>
     <string name="translate_auto_fit_summary">Memakai balon yang ditemukan detektor untuk menempatkan teks terjemahan</string>
     <string name="translate_provider_group">Penyedia</string>
@@ -1908,7 +1902,6 @@
     <string name="translate_reading">Saat membaca</string>
     <string name="translate_saved">Halaman tersimpan</string>
     <string name="translate_settings_summary">Penyedia, bahasa, model, dan halaman tersimpan</string>
-    <string name="translate_stop">Hentikan terjemahan</string>
     <string name="translate_experimental">Eksperimental</string>
     <string name="bulk_track_reset">Mulai ulang</string>
     <string name="bulk_track_reset_message">Ini menghentikan proses yang berjalan dan mulai dari awal. Yang sudah tertaut tetap tertaut.</string>

@@ -1,16 +1,12 @@
 package org.koitharu.kotatsu.reader.ui
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.database.ContentObserver
-import android.graphics.Canvas
-import android.graphics.Paint
 import android.provider.Settings
 import android.util.AttributeSet
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
@@ -18,7 +14,6 @@ import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.annotation.AttrRes
-import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import com.google.android.material.slider.LabelFormatter
@@ -72,14 +67,6 @@ class ReaderActionsView @JvmOverloads constructor(
 	private var isSliderTracking = false
 	private var lastSliderStep = Float.NaN
 	private var scrubPreview: PageScrubPreview? = null
-	private var progressAnimator: ValueAnimator? = null
-	private var shownProgress = -1f
-	private val progressFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		color = context.getThemeColor(appcompatR.attr.colorPrimary)
-	}
-	private val progressTrack = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-		color = ColorUtils.setAlphaComponent(context.getThemeColor(appcompatR.attr.colorPrimary), 56)
-	}
 
 	var isSliderEnabled: Boolean
 		get() = binding.slider.isEnabled
@@ -166,6 +153,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.buttonPrev.initAction()
 		binding.buttonSave.initAction()
 		binding.buttonTranslate.initAction()
+		binding.buttonTranslateView.initAction()
 		binding.buttonOptions.initAction()
 		binding.buttonScreenRotation.initAction()
 		binding.buttonPagesThumbs.initAction()
@@ -196,52 +184,57 @@ class ReaderActionsView @JvmOverloads constructor(
 	}
 
 	/**
-	 * Shows the translation's progress as a thin line along the top edge of the bar and as a
-	 * percent on the Translate button; null puts the icon back. The line is part of the bar, so it
-	 * hides and shows with it.
+	 * Shows how far the translation is as a ring around the button that started it, the whole-chapter
+	 * one or the on-screen one ([onScreen]); null takes the ring away.
 	 */
-	fun setTranslateProgress(fraction: Float?) {
-		val button = binding.buttonTranslate
+	fun setTranslateProgress(fraction: Float?, onScreen: Boolean = false) {
+		val ring = if (onScreen) binding.progressTranslateView else binding.progressTranslate
+		val other = if (onScreen) binding.progressTranslate else binding.progressTranslateView
+		other.hide()
 		if (fraction == null) {
-			progressAnimator?.cancel()
-			shownProgress = -1f
-			button.text = null
-			button.setIconResource(R.drawable.ic_sparkles)
-		} else {
-			val target = fraction.coerceIn(0f, 1f)
-			button.icon = null
-			button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-			button.setPadding(0, 0, 0, 0)
-			button.text = "${(target * 100).toInt()}%"
-			val from = shownProgress.coerceAtLeast(0f)
-			progressAnimator?.cancel()
-			progressAnimator = ValueAnimator.ofFloat(from, target).apply {
-				duration = 250L
-				addUpdateListener {
-					shownProgress = it.animatedValue as Float
-					invalidate()
-				}
-				start()
-			}
+			ring.hide()
+			return
 		}
-		invalidate()
+		// A sliver from the start, so the ring is seen while the models download
+		ring.show()
+		ring.setProgressCompat((fraction.coerceIn(0f, 1f) * 100f).toInt().coerceAtLeast(4), true)
 	}
 
-	override fun dispatchDraw(canvas: Canvas) {
-		super.dispatchDraw(canvas)
-		if (shownProgress < 0f) return
-		val thickness = 3f * resources.displayMetrics.density
-		val left = paddingLeft.toFloat()
-		val right = (width - paddingRight).toFloat()
-		val radius = thickness / 2f
-		val top = 0f
-		canvas.drawRoundRect(left, top, right, top + thickness, radius, radius, progressTrack)
-		val end = left + (right - left) * shownProgress
-		if (end > left) canvas.drawRoundRect(left, top, end, top + thickness, radius, radius, progressFill)
+	/** What the page being read shows, for the icon on both Translate buttons. */
+	enum class TranslateState { NONE, TRANSLATED, ORIGINAL }
+
+	private var translateState = TranslateState.NONE
+	private var flashing = false
+
+	/** The Translate buttons say whether the page shows its translation, its original, or has none yet. */
+	fun setTranslateState(state: TranslateState) {
+		translateState = state
+		if (!flashing) applyTranslateIcons()
+	}
+
+	private fun applyTranslateIcons() {
+		binding.buttonTranslate.setIconResource(translateIcon(R.drawable.ic_sparkles))
+		binding.buttonTranslateView.setIconResource(translateIcon(R.drawable.ic_translate_screen))
+	}
+
+	private fun translateIcon(idle: Int) = when (translateState) {
+		TranslateState.NONE -> idle
+		TranslateState.TRANSLATED -> R.drawable.ic_eye_check
+		TranslateState.ORIGINAL -> R.drawable.ic_visibility_off
+	}
+
+	/** A check mark on the button for a moment, once the translation it ran has finished. */
+	fun flashTranslateDone(onScreen: Boolean) {
+		val button = if (onScreen) binding.buttonTranslateView else binding.buttonTranslate
+		flashing = true
+		button.setIconResource(R.drawable.ic_check)
+		button.postDelayed({
+			flashing = false
+			applyTranslateIcons()
+		}, 900L)
 	}
 
 	override fun onDetachedFromWindow() {
-		progressAnimator?.cancel()
 		settings.unsubscribe(this)
 		context.contentResolver.unregisterContentObserver(rotationObserver)
 		scrubPreview?.dismiss()
@@ -255,8 +248,8 @@ class ReaderActionsView @JvmOverloads constructor(
 			R.id.button_next -> listener?.switchChapterBy(if (isChapterButtonsSwapped) -1 else 1)
 			R.id.button_save -> listener?.onSavePageClick()
 			R.id.button_translate -> listener?.onTranslateClick(v)
-			// The dock button is a toggle: tap starts/stops autoscroll, long-press opens the panel.
-			R.id.button_timer -> listener?.onScrollTimerClick(isLongClick = true)
+			R.id.button_translate_view -> listener?.onTranslateScreenClick(v)
+			R.id.button_timer -> listener?.onScrollTimerClick()
 			R.id.button_pages_thumbs -> AppRouter.from(this)?.showChapterPagesSheet()
 			R.id.button_screen_rotation -> listener?.toggleScreenOrientation()
 			R.id.button_options -> listener?.openMenu()
@@ -268,7 +261,8 @@ class ReaderActionsView @JvmOverloads constructor(
 		R.id.button_bookmark -> AppRouter.from(this)
 			?.showChapterPagesSheet(ChaptersPagesSheet.TAB_BOOKMARKS)
 
-		R.id.button_timer -> listener?.onScrollTimerClick(isLongClick = false)
+		// Either translate button: translate the page again
+		R.id.button_translate, R.id.button_translate_view -> listener?.onTranslateHold(v)
 		R.id.button_options -> AppRouter.from(this)?.openReaderSettings()
 		else -> null
 	} != null
@@ -376,6 +370,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		binding.buttonScreenRotation.isVisible = ReaderControl.SCREEN_ROTATION in controls
 		binding.buttonSave.isVisible = ReaderControl.SAVE_PAGE in controls
 		binding.buttonTranslate.isVisible = ReaderControl.TRANSLATE in controls
+		binding.buttonTranslateView.isVisible = ReaderControl.TRANSLATE_VIEW in controls
 		binding.buttonTimer.isVisible = ReaderControl.TIMER in controls
 		binding.buttonBookmark.isVisible = ReaderControl.BOOKMARK in controls
 		binding.buttonOptions.isVisible = isLandscape
@@ -398,6 +393,7 @@ class ReaderActionsView @JvmOverloads constructor(
 		ReaderControl.SCREEN_ROTATION -> binding.buttonScreenRotation.slot()
 		ReaderControl.SAVE_PAGE -> binding.buttonSave.slot()
 		ReaderControl.TRANSLATE -> binding.buttonTranslate.slot()
+		ReaderControl.TRANSLATE_VIEW -> binding.buttonTranslateView.slot()
 		ReaderControl.TIMER -> binding.buttonTimer.slot()
 		ReaderControl.BOOKMARK -> binding.buttonBookmark.slot()
 	}
@@ -470,7 +466,7 @@ class ReaderActionsView @JvmOverloads constructor(
 
 	private fun Button.initAction() {
 		setOnClickListener(this@ReaderActionsView)
-		setOnLongClickListener(this@ReaderActionsView)
+		if (id != R.id.button_timer) setOnLongClickListener(this@ReaderActionsView)
 		setTooltipCompat(contentDescription)
 	}
 

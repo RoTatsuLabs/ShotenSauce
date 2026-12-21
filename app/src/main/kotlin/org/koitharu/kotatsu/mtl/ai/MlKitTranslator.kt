@@ -18,7 +18,7 @@ import kotlin.coroutines.resumeWithException
  * works offline after that. Translating between two languages that are not
  * English goes through English, which ML Kit does by itself.
  *
- * It takes no instructions, so a glossary and the previous page's lines do not
+ * It takes no instructions, so the previous page's lines do not
  * reach it, and it sees each speech bubble on its own. Expect plainer, more
  * literal sentences than a chat model gives.
  */

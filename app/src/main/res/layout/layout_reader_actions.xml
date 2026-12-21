@@ -77,6 +77,42 @@
 			android:layout_gravity="center"
 			android:contentDescription="@string/translate_manga"
 			app:icon="@drawable/ic_sparkles" />
+
+		<com.google.android.material.progressindicator.CircularProgressIndicator
+			android:id="@+id/progress_translate"
+			style="@style/Widget.Material3.CircularProgressIndicator"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="center"
+			android:indeterminate="false"
+			android:visibility="gone"
+			app:indicatorSize="44dp"
+			app:trackThickness="3dp" />
+	</FrameLayout>
+
+	<FrameLayout
+		android:layout_width="wrap_content"
+		android:layout_height="wrap_content">
+
+		<com.google.android.material.button.MaterialButton
+			android:id="@+id/button_translate_view"
+			style="@style/Widget.Kotatsu.ReaderFloatingToolbar.IconButton"
+			android:layout_width="48dp"
+			android:layout_height="48dp"
+			android:layout_gravity="center"
+			android:contentDescription="@string/translate_screen"
+			app:icon="@drawable/ic_translate_screen" />
+
+		<com.google.android.material.progressindicator.CircularProgressIndicator
+			android:id="@+id/progress_translate_view"
+			style="@style/Widget.Material3.CircularProgressIndicator"
+			android:layout_width="wrap_content"
+			android:layout_height="wrap_content"
+			android:layout_gravity="center"
+			android:indeterminate="false"
+			android:visibility="gone"
+			app:indicatorSize="44dp"
+			app:trackThickness="3dp" />
 	</FrameLayout>
 
 	<FrameLayout

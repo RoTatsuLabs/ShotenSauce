@@ -51,7 +51,7 @@ class Pipeline(
         val fraction: Float,
     )
 
-    /** Added to the translator's instructions: a glossary and the lines of the previous page. */
+    /** Added to the translator's instructions: the lines of the previous page. */
     @Volatile
     var extraInstructions: String = ""
 
@@ -107,7 +107,7 @@ class Pipeline(
     private fun detector(): PageDetector {
         val choice = StageModels.detector(settings.detectorModel)
         val key = "${choice.id}/${settings.textThreshold}/" +
-            "${settings.bubbleThreshold}/${settings.panelThreshold}/${settings.removeCombinedBoxes}"
+            "${settings.bubbleThreshold}/${settings.panelThreshold}/${settings.removeCombinedBoxes}/${settings.combinedBoxCoverage}"
         val current = detector
         if (current != null && detectorKey == key) return current
         current?.close()
@@ -117,12 +117,14 @@ class Pipeline(
                 scoreThreshold = choice.scoreThreshold,
                 dropCombinedBoxes = settings.removeCombinedBoxes,
                 threads = engineThreads,
+                combinedBoxCoverage = settings.combinedBoxCoverage,
             )
             else -> ComicTextDetector(
                 file = choice.files.first(),
                 scoreThreshold = choice.scoreThreshold,
                 dropCombinedBoxes = settings.removeCombinedBoxes,
                 threads = engineThreads,
+                combinedBoxCoverage = settings.combinedBoxCoverage,
             )
         }
         PipelineLog.line("detector: ${choice.name}")
@@ -652,18 +654,58 @@ class Pipeline(
             }
         }
         // Text the detector walked past, found by the reader's own line finder
+        val detectedCount = texts.size
         val missed = try {
-            MissedText.find(source, ocr().findLines(source), texts.map { it.box })
+            val reader = ocr()
+            var lines = reader.findLines(source)
+            // Light lettering on a dark balloon is what the line finder most often walks past, so
+            // look again where the detector found a balloon without text, or found nothing at all
+            val emptyBubbles = regions.filter { it.kind == RegionKind.BUBBLE }.map { it.box }
+                .filter { bubble -> texts.none { bubble.contains(it.box.centerX, it.box.centerY) } }
+            val lightLines = when {
+                texts.isEmpty() -> reader.findLinesInverted(source, null)
+                emptyBubbles.isNotEmpty() -> reader.findLinesInverted(source, emptyBubbles)
+                else -> emptyList()
+            }
+            if (lightLines.isNotEmpty()) {
+                PipelineLog.line(
+                    "second look for light text: ${lightLines.size} line(s) " +
+                        "(${emptyBubbles.size} balloon(s) without text, ${lines.size} line(s) found before)",
+                )
+                lines = lines + lightLines
+            }
+            MissedText.findBlocks(source, lines, texts.map { it.box })
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             PipelineLog.line("missed text search failed: ${error.message}")
             emptyList()
         }
-        val recovered = missed.map { MissedText.layer(source, it) }
+        val recovered = missed.map { MissedText.layer(source, it.box) }
+        // What each recovered box was built from, kept for the mask when the ink test gives up
+        val recoveredLines = missed.indices.associate { recovered[it].id to missed[it].lines }
         if (recovered.isNotEmpty()) {
             PipelineLog.line("recovered ${recovered.size} text block(s) the detector missed")
             texts = linkBubbles(texts + recovered, regions)
+        }
+        PipelineLog.line(
+            "text boxes on ${page.label}: $detectedCount from the detector, " +
+                "${recovered.size} recovered, ${texts.size} in total",
+        )
+        // Balloons the model boxed (or missed) get the outline of the paper they are drawn on, so
+        // lettering fitted to a round balloon stays inside its rim
+        if (settings.autoFitToBubble && texts.isNotEmpty()) {
+            try {
+                val traced = PaperBubbles.refine(source, texts, regions, isCancelled)
+                if (traced !== regions) {
+                    regions = traced
+                    texts = linkBubbles(texts, regions)
+                }
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                PipelineLog.line("bubble outline failed: ${error.message}")
+            }
         }
         val maskName = saveMask(projectId, page.id, result.mask)
         // Sampled ink can be grey or half-tone; the app defaults replace it for
@@ -686,7 +728,7 @@ class Pipeline(
         return if (recovered.isEmpty()) {
             detected
         } else {
-            maskBoxes(projectId, detected, recovered.map { it.id }.toSet(), isCancelled)
+            maskBoxes(projectId, detected, recovered.map { it.id }.toSet(), isCancelled, lines = recoveredLines)
         }
     }
 
@@ -786,6 +828,7 @@ class Pipeline(
         page: Page,
         ids: Set<String>,
         isCancelled: () -> Boolean = { false },
+        lines: Map<String, List<Box>> = emptyMap(),
         onProgress: (Float, String) -> Unit = { _, _ -> },
     ): Page {
         if (isCancelled()) throw kotlinx.coroutines.CancellationException("Masking stopped")
@@ -820,7 +863,12 @@ class Pipeline(
             // "From the detector" keeps detection's instance planes, and only
             // the boxes detection made have one. A hand-drawn box has none, so
             // its own lettering is the mask that always exists.
-            TextMask.ink(source, targets.map { it.box }, targets.map { it.angle })
+            TextMask.ink(
+                source,
+                targets.map { it.box },
+                targets.map { it.angle },
+                targets.map { lines[it.id].orEmpty() },
+            )
         }
         if (isCancelled()) {
             boxMask?.recycle()

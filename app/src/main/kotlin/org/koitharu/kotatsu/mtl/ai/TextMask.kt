@@ -409,7 +409,12 @@ object TextMask {
      * survive, so screentone dots are ignored. A box with no strokes yields
      * null, and the caller then leaves the page alone.
      */
-    fun ink(source: Bitmap, boxes: List<Box>, angles: List<Float> = emptyList()): Bitmap? {
+    fun ink(
+        source: Bitmap,
+        boxes: List<Box>,
+        angles: List<Float> = emptyList(),
+        fallbackLines: List<List<Box>> = emptyList(),
+    ): Bitmap? {
         if (boxes.isEmpty()) return null
         val width = (source.width * SCALE).roundToInt().coerceAtLeast(1)
         val height = (source.height * SCALE).roundToInt().coerceAtLeast(1)
@@ -417,6 +422,7 @@ object TextMask {
         source.getPixels(pixels, 0, source.width, 0, 0, source.width, source.height)
         val bits = BooleanArray(width * height)
         var found = false
+        var byLines = 0
         for ((index, box) in boxes.withIndex()) {
             val angle = angles.getOrElse(index) { 0f }
             val stamped = if (angle == 0f) {
@@ -433,10 +439,34 @@ object TextMask {
                     height,
                 )
             }
-            if (stamped == INK_STAMPED) found = true
+            if (stamped == INK_STAMPED) {
+                found = true
+            } else {
+                val lines = fallbackLines.getOrElse(index) { emptyList() }
+                if (lines.isNotEmpty()) {
+                    // The ink test gave up (coloured or busy ground), but the reader found
+                    // these lines itself, so the lines' own rectangles are what to erase.
+                    for (line in lines) stampRect(line, bits, width, height)
+                    byLines++
+                    found = true
+                }
+            }
         }
+        if (byLines > 0) PipelineLog.line("text mask: $byLines box(es) masked by their own lines")
         if (!found) return null
         return toMaskBitmap(bits, width, height)
+    }
+
+    /** Fills the cells under [box], grown by one cell so antialiased edges are covered. */
+    private fun stampRect(box: Box, bits: BooleanArray, width: Int, height: Int) {
+        val left = (box.left * SCALE).toInt().minus(1).coerceIn(0, width - 1)
+        val top = (box.top * SCALE).toInt().minus(1).coerceIn(0, height - 1)
+        val right = ceil(box.right * SCALE).toInt().plus(1).coerceIn(left + 1, width)
+        val bottom = ceil(box.bottom * SCALE).toInt().plus(1).coerceIn(top + 1, height)
+        for (y in top until bottom) {
+            val row = y * width
+            for (x in left until right) bits[row + x] = true
+        }
     }
 
     /**

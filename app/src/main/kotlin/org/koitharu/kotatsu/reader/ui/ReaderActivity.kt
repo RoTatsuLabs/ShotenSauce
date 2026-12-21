@@ -1001,7 +1001,15 @@ class ReaderActivity :
     }
 
     override fun onTranslateClick(anchor: View) {
-        translation.showMenu(anchor)
+        translation.onTap(onScreen = false)
+    }
+
+    override fun onTranslateScreenClick(anchor: View) {
+        translation.onTap(onScreen = true)
+    }
+
+    override fun onTranslateHold(anchor: View) {
+        translation.translateAgain(onScreen = anchor.id == R.id.button_translate_view)
     }
 
     override fun onSavePageClick() {
@@ -1078,6 +1086,8 @@ class ReaderActivity :
 			viewModel = viewModel,
 			bar = { viewBinding.actionsView },
 			isNovel = { readerManager.isEpub },
+			screenParts = { readerManager.currentReader?.screenParts().orEmpty() },
+			locate = { part -> readerManager.currentReader?.locate(part) },
 		)
 	}
 

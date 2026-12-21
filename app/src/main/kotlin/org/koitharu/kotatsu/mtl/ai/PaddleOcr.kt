@@ -93,7 +93,15 @@ class PaddleOcr(
     }
 
     override fun findLines(source: Bitmap): List<Box> =
-        runCatching { detectLines(source) }.getOrDefault(emptyList())
+        runCatching { pageLines(source) }.getOrDefault(emptyList())
+
+    override fun findLinesInverted(source: Bitmap, areas: List<Box>?): List<Box> = runCatching {
+        if (areas == null) {
+            pageLines(source, invert = true)
+        } else {
+            areas.flatMap { area -> linesIn(source, area, area) }
+        }
+    }.getOrDefault(emptyList())
 
     override suspend fun recognizePage(
         source: Bitmap,
@@ -101,7 +109,7 @@ class PaddleOcr(
         onProgress: (Float) -> Unit,
     ): List<OcrResult> = withContext(Threading.cpu) {
         if (boxes.isEmpty()) return@withContext emptyList()
-        val lines = runCatching { detectLines(source) }.getOrElse { error ->
+        val lines = runCatching { pageLines(source) }.getOrElse { error ->
             PipelineLog.line("$name: line detection failed (${error.message}); reading blocks whole")
             emptyList()
         }
@@ -112,7 +120,7 @@ class PaddleOcr(
             coroutineContext.ensureActive()
             val started = System.currentTimeMillis()
             val text = runCatching {
-                val inside = OcrLines.order(OcrLines.inside(box, lines))
+                val inside = refine(source, box, OcrLines.order(OcrLines.inside(box, lines)))
                 if (inside.isEmpty()) {
                     readLine(source, box, dict)
                 } else {
@@ -137,11 +145,93 @@ class PaddleOcr(
     }
 
     /**
+     * Lines on the whole page. The detector works at [DETECT_SIDE] on the longest side, so a tall
+     * page would shrink to a sliver and lose small lettering; it is read in near-square windows
+     * instead, and a line that two windows both saw is kept once.
+     */
+    private fun pageLines(source: Bitmap, invert: Boolean = false): List<Box> {
+        val tops = PageWindows.tops(source.width, source.height)
+        if (tops.size == 1) return detectLines(source, invert)
+        val seen = ArrayList<Pair<Box, Int>>()
+        tops.forEachIndexed { index, top ->
+            val height = PageWindows.windowHeight(source.width, source.height, top)
+            val crop = Bitmap.createBitmap(source, 0, top, source.width, height)
+            try {
+                for (line in detectLines(crop, invert)) {
+                    seen += Box(line.left, line.top + top, line.right, line.bottom + top) to index
+                }
+            } finally {
+                crop.recycle()
+            }
+        }
+        val kept = ArrayList<Pair<Box, Int>>(seen.size)
+        for (entry in seen.sortedByDescending { it.first.width * it.first.height }) {
+            val twin = kept.any { it.second != entry.second && shareInside(entry.first, it.first) >= 0.7f }
+            if (!twin) kept += entry
+        }
+        return kept.map { it.first }.sortedWith(compareBy({ it.top }, { it.left }))
+    }
+
+    /** How much of [small] lies inside [big]. */
+    private fun shareInside(small: Box, big: Box): Float {
+        val w = min(small.right, big.right) - max(small.left, big.left)
+        val h = min(small.bottom, big.bottom) - max(small.top, big.top)
+        val area = small.width * small.height
+        return if (w <= 0f || h <= 0f || area <= 0f) 0f else (w * h) / area
+    }
+
+    /**
+     * A block whose lines cover little of its box was probably only half found, so the lines the
+     * page-wide pass missed are never read. Looking again at the block alone, enlarged to the
+     * detector's size, finds small or low-contrast lines that the page pass walked past.
+     */
+    private fun refine(source: Bitmap, box: Box, found: List<Box>): List<Box> {
+        val covered = found.sumOf { (it.width * it.height).toDouble() }
+        val thin = if (found.isEmpty()) {
+            box.width >= REFINE_MIN_SIDE && box.height >= REFINE_MIN_SIDE
+        } else {
+            covered < box.width * box.height * REFINE_COVERAGE
+        }
+        if (!thin) return found
+        val inner = OcrLines.order(linesIn(source, box, box))
+        if (inner.size <= found.size) return found
+        PipelineLog.line(
+            "$name: box ${box.left.toInt()},${box.top.toInt()} read again, ${inner.size} line(s) instead of ${found.size}",
+        )
+        return inner
+    }
+
+    /**
+     * The lines inside [keep], looked for in a crop of [around] and its surroundings, enlarged to
+     * the detector's size. Both polarities are tried, since light text on a dark balloon is the
+     * case the page pass most often misses.
+     */
+    private fun linesIn(source: Bitmap, around: Box, keep: Box): List<Box> {
+        val padX = around.width * 0.1f
+        val padY = around.height * 0.1f
+        val area = Box(around.left - padX, around.top - padY, around.right + padX, around.bottom + padY)
+            .clampTo(source.width, source.height)
+        val width = area.width.toInt()
+        val height = area.height.toInt()
+        if (width < 16 || height < 16) return emptyList()
+        val crop = Bitmap.createBitmap(source, area.left.toInt(), area.top.toInt(), width, height)
+        val both = try {
+            val plain = detectLines(crop, invert = false)
+            val light = detectLines(crop, invert = true)
+            plain + light.filter { line -> plain.none { shareInside(line, it) >= 0.5f || shareInside(it, line) >= 0.5f } }
+        } finally {
+            crop.recycle()
+        }
+        val moved = both.map { Box(it.left + area.left, it.top + area.top, it.right + area.left, it.bottom + area.top) }
+        return OcrLines.inside(keep, moved)
+    }
+
+    /**
      * Runs the detection graph over the page and returns line boxes in page
      * pixels: DB output thresholded, connected components, a score floor, and a
      * bounding-box unclip that stands in for Paddle's polygon offset.
      */
-    private fun detectLines(source: Bitmap): List<Box> {
+    private fun detectLines(source: Bitmap, invert: Boolean = false): List<Box> {
         val graph = detector()
         val longest = max(source.width, source.height).coerceAtLeast(1)
         val scale = DETECT_SIDE / longest.toFloat()
@@ -157,9 +247,12 @@ class PaddleOcr(
                 val sourceX = (x * source.width / inputWidth).coerceIn(0, source.width - 1)
                 val color = pixels[sourceY * source.width + sourceX]
                 val index = y * inputWidth + x
-                input[index] = ((Color.red(color) / 255f) - MEAN[0]) / STD[0]
-                input[plane + index] = ((Color.green(color) / 255f) - MEAN[1]) / STD[1]
-                input[2 * plane + index] = ((Color.blue(color) / 255f) - MEAN[2]) / STD[2]
+                val red = if (invert) 255 - Color.red(color) else Color.red(color)
+                val green = if (invert) 255 - Color.green(color) else Color.green(color)
+                val blue = if (invert) 255 - Color.blue(color) else Color.blue(color)
+                input[index] = ((red / 255f) - MEAN[0]) / STD[0]
+                input[plane + index] = ((green / 255f) - MEAN[1]) / STD[1]
+                input[2 * plane + index] = ((blue / 255f) - MEAN[2]) / STD[2]
             }
         }
         val output = OnnxTensor.createTensor(
@@ -344,6 +437,10 @@ class PaddleOcr(
         const val MIN_CELLS = 8
         const val MIN_SIDE = 4
         const val MAX_LINES = 3000
+
+        /** A block is looked at again when its lines cover less than this share of its area. */
+        const val REFINE_COVERAGE = 0.35f
+        const val REFINE_MIN_SIDE = 40f
 
         /** The recogniser's height, and the width it accepts. */
         const val HEIGHT = 48

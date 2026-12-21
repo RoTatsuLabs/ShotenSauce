@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.pager
 
+import android.graphics.RectF
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.WindowInsetsCompat
@@ -13,6 +14,7 @@ import org.koitharu.kotatsu.core.ui.widgets.ZoomControl
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.reader.ui.ScreenPart
 import org.koitharu.kotatsu.reader.ui.ReaderViewModel
 
 abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomControl.ZoomControlListener {
@@ -114,6 +116,12 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 	open fun toggleWholeSpread() = Unit
 
 	abstract fun getCurrentState(): ReaderState?
+
+	/** The parts of the pages that are on the screen, for translating just those. */
+	open fun screenParts(): List<ScreenPart> = emptyList()
+
+	/** Where [part] is on the screen now, in screen coordinates. */
+	open fun locate(part: ScreenPart): RectF? = null
 
 	protected abstract fun onCreateAdapter(): BaseReaderAdapter<*>?
 

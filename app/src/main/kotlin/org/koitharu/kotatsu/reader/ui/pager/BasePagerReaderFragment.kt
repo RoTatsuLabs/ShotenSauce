@@ -32,6 +32,7 @@ import org.koitharu.kotatsu.core.util.ext.resetTransformations
 import org.koitharu.kotatsu.databinding.FragmentReaderPagerBinding
 import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.reader.ui.ScreenPart
 import org.koitharu.kotatsu.reader.ui.pager.standard.NoAnimPageTransformer
 import org.koitharu.kotatsu.reader.ui.pager.standard.PageAnimTransformer
 import org.koitharu.kotatsu.reader.ui.pager.standard.PageHolder
@@ -256,6 +257,10 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 			isAnimationEnabled() &&
 			mihonScroller?.scrollTo(target) == true
 	}
+
+	override fun screenParts() = viewBinding?.pager?.recyclerView?.screenParts().orEmpty()
+
+	override fun locate(part: ScreenPart) = viewBinding?.pager?.recyclerView?.locate(part)
 
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
 		val adapter = pager.adapter as? BaseReaderAdapter<*>

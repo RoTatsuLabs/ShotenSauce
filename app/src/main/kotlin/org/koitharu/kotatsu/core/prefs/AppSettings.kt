@@ -678,9 +678,23 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 				?.distinctBy { it.first }
 				.orEmpty()
 			val base = stored.ifEmpty { legacyReaderControlsLayout() }
-			// Controls introduced by a later version are appended, hidden.
+			// Controls introduced by a later version are appended, hidden. The translate-on-screen
+			// button comes in beside the Translate one and shows when that one does.
 			val known = base.mapToSet { it.first }
-			return base + ReaderControl.entries.filterNot { it in known }.map { it to false }
+			val result = base.toMutableList()
+			for (control in ReaderControl.entries.filterNot { it in known }) {
+				val beside = if (control == ReaderControl.TRANSLATE_VIEW) {
+					result.indexOfFirst { it.first == ReaderControl.TRANSLATE }
+				} else {
+					-1
+				}
+				if (beside >= 0) {
+					result.add(beside + 1, control to result[beside].second)
+				} else {
+					result += control to false
+				}
+			}
+			return result
 		}
 		set(value) = prefs.edit {
 			putString(KEY_READER_CONTROLS, value.joinToString(",") { (c, isShown) -> if (isShown) c.name else "-${c.name}" })

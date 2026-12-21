@@ -27,6 +27,9 @@ import org.koitharu.kotatsu.core.util.ext.removeItemDecoration
 import org.koitharu.kotatsu.databinding.FragmentReaderWebtoonBinding
 import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.reader.ui.ScreenPart
+import org.koitharu.kotatsu.reader.ui.pager.locate
+import org.koitharu.kotatsu.reader.ui.pager.screenParts
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderAdapter
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderFragment
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
@@ -168,6 +171,10 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 			setItems.join()
 		}
 	}
+
+	override fun screenParts() = viewBinding?.recyclerView?.screenParts().orEmpty()
+
+	override fun locate(part: ScreenPart) = viewBinding?.recyclerView?.locate(part)
 
 	override fun getCurrentState(): ReaderState? = viewBinding?.run {
 		val currentItem = recyclerView.findCurrentPagePosition()

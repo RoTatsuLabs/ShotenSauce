@@ -399,14 +399,59 @@ class ReaderViewModel @Inject constructor(
         return if (items.isEmpty()) null else name to items
     }
 
+    /**
+     * What is needed to translate only the [parts] of pages that are on the screen: a name for the
+     * job and, for each part, the page's id, a local copy of its original picture and the cut to
+     * translate. A page that was translated before is read from its original, so earlier
+     * translations are neither translated again nor lost.
+     */
+    suspend fun screenForTranslation(
+        context: android.content.Context,
+        dir: java.io.File,
+        parts: List<ScreenPart>,
+    ): Pair<String, List<org.koitharu.kotatsu.mtl.auto.TranslationJobs.Item>>? {
+        val state = readingState.value ?: return null
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val items = ArrayList<org.koitharu.kotatsu.mtl.auto.TranslationJobs.Item>(parts.size)
+        parts.forEachIndexed { index, part ->
+            val page = chaptersLoader.getPages(part.chapterId).firstOrNull { it.id == part.pageId } ?: return@forEachIndexed
+            val kept = org.koitharu.kotatsu.mtl.auto.TranslatedPages.sourceFile(context, page.id)
+            val source = when {
+                kept.isFile -> Uri.fromFile(kept)
+                org.koitharu.kotatsu.mtl.auto.TranslatedPages.has(context, page.id) ->
+                    org.koitharu.kotatsu.mtl.auto.TranslatedPages.readingOriginal(page.id) {
+                        pageLoader.loadPage(page, force = false)
+                    }
+                else -> pageLoader.loadPage(page, force = false)
+            }
+            val target = java.io.File(dir, "%04d.jpg".format(index + 1))
+            val copied = runCatching {
+                context.contentResolver.openInputStream(source)?.use { input ->
+                    target.outputStream().use { output -> input.copyTo(output) }
+                    true
+                } ?: false
+            }.getOrDefault(false)
+            if (copied) {
+                items += org.koitharu.kotatsu.mtl.auto.TranslationJobs.Item(
+                    pageId = page.id,
+                    image = Uri.fromFile(target),
+                    crop = android.graphics.Rect(part.crop),
+                )
+            }
+        }
+        if (items.isEmpty()) return null
+        val chapterTitle = mangaDetails.value?.allChapters?.firstOrNull { it.id == state.chapterId }?.title.orEmpty()
+        val name = listOf(getMangaOrNull()?.title.orEmpty(), chapterTitle).filter { it.isNotBlank() }
+            .joinToString(" - ").ifBlank { "Chapter" }
+        return name to items
+    }
+
     /** The id of the page on screen, or null before the chapter is loaded. */
     suspend fun currentPageId(): Long? {
         val state = readingState.value ?: return null
         return chaptersLoader.getPages(state.chapterId).getOrNull(state.page)?.id
     }
-
-    /** What the glossary and cached translations are filed under for this manga. */
-    fun mangaKey(): String = getMangaOrNull()?.id?.toString().orEmpty()
 
     fun saveCurrentPage(
         pageSaveHelper: PageSaveHelper

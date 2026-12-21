@@ -141,7 +141,14 @@ class ReaderControlDelegate(
 
 		fun onSavePageClick()
 
+		/** Translate the whole chapter. */
 		fun onTranslateClick(anchor: android.view.View)
+
+		/** Translate only what is on the screen. */
+		fun onTranslateScreenClick(anchor: android.view.View)
+
+		/** Held on either translate button: the page swaps between its translation and the original. */
+		fun onTranslateHold(anchor: android.view.View)
 
 		fun onScrollTimerClick(isLongClick: Boolean)
 

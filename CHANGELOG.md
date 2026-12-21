@@ -3,13 +3,19 @@
 ## Unreleased
 
 ### Added
+- A Coverage needed slider under Remove combined text boxes: lower values remove more borderline combined boxes on the next detection
 - Shoten Wrapped: a recap of your reading year in bold colour cards (time, counted up with remarks, chapters, your top title revealed out of a wall of covers, the chapter you reopened most, genres, comics against novels, daily rhythm, your best day and your reader type). Pull the About page down to open it, or tap the card on Explore through December. Hold any card to share it or save it as an image, and save the whole story as a video from the last card
+- A Translate on screen button for the reader bar (turn it on in the bar settings) that translates only what is in view, so a webtoon does not have to be translated whole. Balloons cut by the screen's edge wait until you ask again
 
 ### Changed
+- Translating is more accurate: the Translate button translates the whole chapter in one tap (tap again to stop) with a progress ring, tapping it switches the page between the translation and the original, holding it translates again, and only the balloons being translated shimmer. Text follows the real outline of round bubbles, trims to its box, splits a long word with a hyphen instead of shrinking, and stops at the balloon edge. Tall pages like a Webtoon are read in several parts, multi-line balloons are read in full, and white text on a dark balloon is found
 - Tracker sync, tracker priority and title language moved from Services into Tracking options, and the trackers on the details page are grouped under a Tracking heading
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
 - The mascot is back on the empty Downloads, Bulk track and library search screens
+
+### Removed
+- The glossary and the Edit text option of the Translate menu; holding Translate no longer opens a menu
 
 ### Fixed
 - Extensions no longer fail to load on some builds with a "TypeReference" error
