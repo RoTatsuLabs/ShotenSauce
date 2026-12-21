@@ -917,6 +917,10 @@
 			android:name="org.koitharu.kotatsu.stats.ui.StatsActivity"
 			android:label="@string/reading_stats" />
 		<activity
+			android:name="org.koitharu.kotatsu.wrapped.ui.WrappedActivity"
+			android:exported="false"
+			android:label="@string/wrapped_title" />
+		<activity
 			android:name="org.koitharu.kotatsu.alternatives.ui.AlternativesActivity"
 			android:label="@string/alternatives" />
 		<activity

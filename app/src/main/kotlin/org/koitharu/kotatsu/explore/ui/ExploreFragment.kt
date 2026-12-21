@@ -122,6 +122,7 @@ class ExploreFragment :
 		)
 		binding.host.composeView.setContent {
 			val suggestions by viewModel.suggestions.collectAsStateWithLifecycle()
+			val wrappedYear by viewModel.wrappedYear.collectAsStateWithLifecycle()
 			val sources by viewModel.sources.collectAsStateWithLifecycle()
 			val layout by viewModel.layout.collectAsStateWithLifecycle()
 			val gridColumns by viewModel.gridColumns.collectAsStateWithLifecycle()
@@ -147,6 +148,7 @@ class ExploreFragment :
 					host = binding.host,
 					scrollState = state,
 					suggestions = suggestions,
+					wrappedYear = wrappedYear,
 					sources = sources,
 					layout = layout,
 					gridColumns = gridColumns,
@@ -226,6 +228,10 @@ class ExploreFragment :
 
 	override fun onDownloadsClick() {
 		router.openDownloads()
+	}
+
+	override fun onWrappedClick() {
+		router.openWrapped()
 	}
 
 	override fun onSuggestionsMoreClick() {

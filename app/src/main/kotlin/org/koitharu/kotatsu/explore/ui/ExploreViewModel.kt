@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.explore.ui
 import androidx.collection.LongSet
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -12,9 +13,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import org.koitharu.kotatsu.wrapped.data.WrappedRepository
+import org.koitharu.kotatsu.wrapped.domain.WrappedSeason
+import java.time.LocalDate
+import java.time.Month
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSourceInfo
@@ -51,7 +57,25 @@ class ExploreViewModel @Inject constructor(
 	private val sourcesRepository: MangaSourcesRepository,
 	private val shortcutManager: AppShortcutManager,
 	private val extensionStoreManager: ExtensionStoreManager,
+	private val wrappedRepository: WrappedRepository,
 ) : BaseViewModel() {
+
+	/** The year of the Wrapped card, only through December; null hides the card. */
+	val wrappedYear: StateFlow<Int?> = flow {
+		val today = LocalDate.now()
+		val year = if (today.month == Month.DECEMBER) {
+			try {
+				wrappedRepository.getAvailableYear()
+			} catch (e: CancellationException) {
+				throw e
+			} catch (_: Exception) {
+				null
+			}
+		} else {
+			null
+		}
+		emit(WrappedSeason.promotedYear(today, year))
+	}.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
 	val layout = settings.observeAsStateFlow(
 		key = AppSettings.KEY_SOURCES_LAYOUT,

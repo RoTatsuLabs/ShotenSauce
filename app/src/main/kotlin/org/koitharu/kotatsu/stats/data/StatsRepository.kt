@@ -33,6 +33,7 @@ import javax.inject.Inject
 class StatsRepository @Inject constructor(
 	private val settings: AppSettings,
 	private val db: MangaDatabase,
+	private val chapterOpens: ChapterOpenStore,
 ) {
 
 	/**
@@ -246,6 +247,7 @@ class StatsRepository @Inject constructor(
 
 	suspend fun clearStats() {
 		db.getStatsDao().clear()
+		chapterOpens.clear()
 	}
 
 	fun observeHasStats(mangaId: Long): Flow<Boolean> = settings.observeAsFlow(AppSettings.KEY_STATS_ENABLED) {

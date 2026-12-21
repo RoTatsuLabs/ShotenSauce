@@ -12,6 +12,7 @@ import org.koitharu.kotatsu.core.util.RetainedLifecycleCoroutineScope
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.stats.data.ChapterOpenStore
 import org.koitharu.kotatsu.stats.data.StatsEntity
 import javax.inject.Inject
 
@@ -19,6 +20,7 @@ import javax.inject.Inject
 class StatsCollector @Inject constructor(
 	private val db: MangaDatabase,
 	private val settings: AppSettings,
+	private val chapterOpens: ChapterOpenStore,
 	lifecycle: ViewModelLifecycle,
 ) {
 
@@ -43,12 +45,18 @@ class StatsCollector @Inject constructor(
 					duration = 0,
 					pages = 0,
 				),
+				chapterSince = now,
 			)
 			return
 		}
 		val pagesDelta = if (entry.state.page != state.page || entry.state.chapterId != state.chapterId) 1 else 0
 		val chaptersDelta = entry.getChaptersDelta(state, pagesCount)
+		val sameChapter = entry.state.chapterId == state.chapterId
+		if (!sameChapter) {
+			recordVisit(mangaId, entry, now)
+		}
 		val newEntry = entry.copy(
+			chapterSince = if (sameChapter) entry.chapterSince else now,
 			state = state,
 			totalPages = pagesCount,
 			stats = StatsEntity(
@@ -67,6 +75,7 @@ class StatsCollector @Inject constructor(
 	fun onPause(mangaId: Long) {
 		val entry = stats[mangaId]
 		if (entry != null) {
+			recordVisit(mangaId, entry, System.currentTimeMillis())
 			commit(
 				entry.stats.copy(
 					duration = System.currentTimeMillis() - entry.stats.startedAt,
@@ -74,6 +83,18 @@ class StatsCollector @Inject constructor(
 			)
 		}
 		stats.remove(mangaId)
+	}
+
+	private fun recordVisit(mangaId: Long, entry: Entry, now: Long) {
+		val chapterId = entry.state.chapterId
+		val since = entry.chapterSince
+		viewModelScope.launch(Dispatchers.Default) {
+			runCatchingCancellable {
+				chapterOpens.record(mangaId, chapterId, since, now)
+			}.onFailure { e ->
+				e.printStackTraceDebug()
+			}
+		}
 	}
 
 	private fun commit(entity: StatsEntity) {
@@ -90,6 +111,8 @@ class StatsCollector @Inject constructor(
 		val state: ReaderState,
 		val totalPages: Int,
 		val stats: StatsEntity,
+		/** When the current chapter was arrived at. */
+		val chapterSince: Long,
 		val countedChapters: MutableSet<Long> = HashSet(),
 	) {
 

@@ -108,6 +108,7 @@ import org.koitharu.kotatsu.settings.sources.catalog.stores.ExtensionStoresActiv
 import org.koitharu.kotatsu.settings.storage.MangaDirectorySelectDialog
 import org.koitharu.kotatsu.settings.storage.directories.MangaDirectoriesActivity
 import org.koitharu.kotatsu.stats.ui.StatsActivity
+import org.koitharu.kotatsu.wrapped.ui.WrappedActivity
 import org.koitharu.kotatsu.stats.ui.sheet.MangaStatsSheet
 import org.koitharu.kotatsu.details.notes.MangaNotesActivity
 import org.koitharu.kotatsu.suggestions.ui.SuggestionsActivity
@@ -382,6 +383,8 @@ class AppRouter private constructor(
 
 
     fun openStatistic() = startActivity(StatsActivity::class.java)
+
+    fun openWrapped() = startActivity(WrappedActivity::class.java)
 
     @CheckResult
     fun openExternalBrowser(url: String, chooserTitle: CharSequence? = null): Boolean {

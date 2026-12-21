@@ -54,6 +54,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.toShape
 import androidx.compose.material3.ripple
 import androidx.compose.material3.carousel.CarouselDefaults
 import androidx.compose.material3.carousel.CarouselItemScope
@@ -187,6 +188,7 @@ interface ExploreActions {
 	fun onLocalClick()
 	fun onBookmarksClick()
 	fun onDownloadsClick()
+	fun onWrappedClick()
 	fun onSuggestionsMoreClick()
 	fun onMangaClick(manga: Manga)
 	fun onMangaLongClick(manga: Manga, anchorBounds: AndroidRect)
@@ -210,6 +212,7 @@ fun ExploreScreen(
 	host: MovingContainerComposeHost,
 	scrollState: ScrollState,
 	suggestions: List<MangaCompactListModel>?,
+	wrappedYear: Int?,
 	sources: ExploreSources,
 	layout: ExtensionLayout,
 	gridColumns: Int,
@@ -263,6 +266,10 @@ fun ExploreScreen(
 					},
 			) {
 				QuickButtons(isWide = isWide, actions = actions)
+				if (wrappedYear != null) {
+					Spacer(Modifier.height(14.dp))
+					WrappedCard(year = wrappedYear, onClick = actions::onWrappedClick)
+				}
 				if (suggestions != null) {
 					Spacer(Modifier.height(14.dp))
 					SuggestionsHeader(
@@ -365,6 +372,60 @@ private fun QuickButtons(isWide: Boolean, actions: ExploreActions) {
 			onClick = actions::onDownloadsClick,
 			isWide = isWide,
 		)
+	}
+}
+
+/** The December call to open Shoten Wrapped, styled like the quick buttons above it. */
+@Composable
+private fun WrappedCard(year: Int, onClick: () -> Unit) {
+	val colors = MaterialTheme.colorScheme
+	Surface(
+		onClick = onClick,
+		modifier = Modifier.fillMaxWidth(),
+		shape = RoundedCornerShape(OuterCorner),
+		color = colors.surfaceContainer,
+	) {
+		Row(
+			modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
+			Box(
+				modifier = Modifier
+					.size(52.dp)
+					.clip(MaterialShapes.SoftBurst.toShape())
+					.background(colors.primaryContainer),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_sparkles),
+					contentDescription = null,
+					tint = colors.onPrimaryContainer,
+					modifier = Modifier.size(26.dp),
+				)
+			}
+			Spacer(Modifier.width(16.dp))
+			Column(modifier = Modifier.weight(1f)) {
+				Text(
+					text = stringResource(R.string.wrapped_banner_title, year),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.SemiBold,
+					color = colors.onSurface,
+				)
+				Spacer(Modifier.height(2.dp))
+				Text(
+					text = stringResource(R.string.wrapped_banner_body),
+					style = MaterialTheme.typography.bodyMedium,
+					color = colors.onSurfaceVariant,
+				)
+			}
+			Spacer(Modifier.width(8.dp))
+			Icon(
+				painter = painterResource(R.drawable.ic_chevron_right),
+				contentDescription = null,
+				tint = colors.onSurfaceVariant,
+				modifier = Modifier.size(24.dp),
+			)
+		}
 	}
 }
 

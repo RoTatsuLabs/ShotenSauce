@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Shoten Wrapped: a recap of your reading year in bold colour cards (time, counted up with remarks, chapters, your top title revealed out of a wall of covers, the chapter you reopened most, genres, comics against novels, daily rhythm, your best day and your reader type). Pull the About page down to open it, or tap the card on Explore through December. Hold any card to share it or save it as an image, and save the whole story as a video from the last card
+
 ### Changed
 - Tracker sync, tracker priority and title language moved from Services into Tracking options, and the trackers on the details page are grouped under a Tracking heading
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good

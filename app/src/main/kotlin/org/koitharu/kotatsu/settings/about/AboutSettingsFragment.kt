@@ -62,6 +62,9 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -95,6 +98,7 @@ import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.asHero
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
+import org.koitharu.kotatsu.settings.compose.PullReveal
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -141,8 +145,11 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 				val isLoading by viewModel.isLoading.collectAsState()
 				val isVerboseLogging by viewModel.isVerboseLogging.collectAsState()
 				val canExportLog by viewModel.canExportLog.collectAsState()
+				val wrappedYear by viewModel.wrappedYear.collectAsState()
 				AboutScreen(
 					appVersion = BuildConfig.VERSION_NAME,
+					wrappedYear = wrappedYear,
+					onOpenWrapped = { router.openWrapped() },
 					checkUpdatesEnabled = isUpdateSupported && !isLoading,
 					isVerboseLogging = isVerboseLogging,
 					canExportLog = canExportLog,
@@ -205,6 +212,8 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 @Composable
 private fun AboutScreen(
 	appVersion: String,
+	wrappedYear: Int?,
+	onOpenWrapped: () -> Unit,
 	checkUpdatesEnabled: Boolean,
 	isVerboseLogging: Boolean,
 	canExportLog: Boolean,
@@ -216,10 +225,26 @@ private fun AboutScreen(
 	onOpenDeveloperTools: () -> Unit,
 ) {
 	val ctx = LocalContext.current
-	SettingsScaffold {
+	val wrappedLabel = stringResource(R.string.wrapped_title)
+	val pullReveal = remember(wrappedYear, onOpenWrapped) {
+		wrappedYear?.let { year ->
+			PullReveal(onTrigger = onOpenWrapped) { progress -> WrappedPullCard(year, progress) }
+		}
+	}
+	SettingsScaffold(pullReveal = pullReveal) {
 		// Hero header: app icon + name + version chip — gives the About screen a sense of place
 		// instead of being just another list of links.
-		item { AboutHero(appVersion = appVersion) }
+		item {
+			// Wrapped opens by pulling this page down. A screen reader cannot pull, so the header
+			// also carries the same thing as a custom action, with nothing extra on screen.
+			Box(
+				Modifier.semantics {
+					if (wrappedYear != null) {
+						customActions = listOf(CustomAccessibilityAction(wrappedLabel) { onOpenWrapped(); true })
+					}
+				},
+			) { AboutHero(appVersion = appVersion) }
+		}
 		item { Spacer(Modifier.height(16.dp).fillMaxWidth()) }
 		item {
 			SettingsGroup(title = "Updates") {
