@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import androidx.fragment.app.Fragment
 import dagger.Reusable
+import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.backup.local.ui.periodical.PeriodicalBackupSettingsFragment
 import org.koitharu.kotatsu.core.LocalizedAppContext
@@ -128,12 +129,17 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SCREENSHOTS_POLICY, R.string.screenshots_policy, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.screenshots_policy))
 			}
+			group(sectionCrumbs, ctx.getString(R.string.advanced)) { crumbs ->
+				addItem(AppSettings.KEY_USE_SYSTEM_FONT, R.string.use_system_font, R.string.use_system_font_summary, crumbs, AppearanceSettingsFragment::class.java, keywordText = listOf("font", "typeface", "google sans"))
+			}
 		}
 
 		section(R.string.extensions, ExtensionsSettingsFragment::class.java) { sectionCrumbs ->
 			group(sectionCrumbs, ctx.getString(R.string.auto_update)) { crumbs ->
 				addItem(AppSettings.KEY_SHIZUKU_INSTALLER, R.string.shizuku_title, R.string.shizuku_summary, crumbs, ExtensionsSettingsFragment::class.java)
-				addItem(AppSettings.KEY_AUTO_UPDATE_EXTENSIONS, R.string.ext_auto_update_title, R.string.ext_auto_update_summary, crumbs, ExtensionsSettingsFragment::class.java)
+				if (BuildConfig.FLAVOR == "fdroid") {
+					addItem(AppSettings.KEY_AUTO_UPDATE_EXTENSIONS, R.string.ext_auto_update_title, R.string.ext_auto_update_summary, crumbs, ExtensionsSettingsFragment::class.java)
+				}
 				addItem(AppSettings.KEY_EXTENSION_UPDATE_NOTIFICATIONS, R.string.ext_update_notifications_title, R.string.ext_update_notifications_summary, crumbs, ExtensionsSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, "Catalog") { crumbs ->
@@ -171,6 +177,8 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_WEBTOON_ZOOM_OUT_DISABLED, R.string.webtoon_zoom_out_disabled, R.string.webtoon_zoom_out_disabled_summary, crumbs, ReaderSettingsFragment::class.java)
 				addItem(AppSettings.KEY_WEBTOON_ZOOM_OUT, R.string.default_webtoon_zoom_out, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java)
 				addItem(AppSettings.KEY_WEBTOON_GAPS, R.string.webtoon_gaps, R.string.webtoon_gaps_summary, crumbs, ReaderSettingsFragment::class.java)
+				addItem(AppSettings.KEY_SPEECH_BUBBLE_ZOOM, R.string.speech_bubble_zoom, R.string.bubble_zoom_summary, crumbs, ReaderSettingsFragment::class.java, keywordRes = intArrayOf(R.string.long_tap_action))
+				addItem(AppSettings.KEY_SPEECH_BUBBLE_SIZE, R.string.speech_bubble_size, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java, keywordRes = intArrayOf(R.string.speech_bubble_zoom, R.string.guided_reading), keywordArrayRes = intArrayOf(R.array.speech_bubble_sizes))
 			}
 			group(sectionCrumbs, "Two pages") { crumbs ->
 				addItem(AppSettings.KEY_READER_DOUBLE_PAGES, R.string.use_two_pages_landscape, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java)
@@ -205,6 +213,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 			group(sectionCrumbs, "Reading info") { crumbs ->
 				addItem(AppSettings.KEY_READER_BAR, R.string.reader_info_bar, R.string.reader_info_bar_summary, crumbs, ReaderSettingsFragment::class.java)
+				addItem(AppSettings.KEY_READER_CHAPTER_BLANK_PAGE, R.string.chapter_blank_page_title, R.string.chapter_blank_page_summary, crumbs, ReaderSettingsFragment::class.java, keywordText = listOf("transition", "separator", "divider", "blank", "chapter"))
 			}
 			group(sectionCrumbs, "Background") { crumbs ->
 				addItem(AppSettings.KEY_READER_BACKGROUND, R.string.background, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.reader_backgrounds))
@@ -356,6 +365,9 @@ class SettingsSearchHelper @Inject constructor(
 		section(R.string.about, AboutSettingsFragment::class.java) { sectionCrumbs ->
 			group(sectionCrumbs, "Updates") { crumbs ->
 				addItem("app_version", R.string.check_for_updates, breadcrumbs = crumbs, fragmentClass = AboutSettingsFragment::class.java)
+				if (BuildConfig.FLAVOR != "fdroid") {
+					addItem(AppSettings.KEY_APP_AUTO_UPDATE, R.string.app_auto_update, R.string.app_auto_update_summary, crumbs, AboutSettingsFragment::class.java)
+				}
 				addItem("changelog", R.string.changelog, R.string.changelog_summary, crumbs, AboutSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, "Links") { crumbs ->

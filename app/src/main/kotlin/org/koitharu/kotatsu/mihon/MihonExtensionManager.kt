@@ -74,15 +74,12 @@ class MihonExtensionManager @Inject constructor(
 		isExtensionPackage = { ctx, pkgName -> MihonExtensionLoader.isExtensionPackage(ctx, pkgName) },
 		successOf = { it as? MihonLoadResult.Success },
 		errorOf = { it as? MihonLoadResult.Error },
-		untrustedPackageNameOf = { (it as? MihonLoadResult.Untrusted)?.pkgName },
 		successSources = { it.sources },
 		successPackageName = { it.pkgName },
 		successContentWarning = { it.contentWarning },
-		successCatalogueSources = { it.catalogueSources },
 		sourceId = { it.id },
 		asCatalogueSource = { it as? CatalogueSource },
 		catalogueSourceName = { it.name },
-		catalogueSourceLang = { it.lang },
 		buildWrappedSource = { catalogueSource, pkgName, contentWarning, hasLanguageSuffix ->
 			MihonMangaSource(catalogueSource, pkgName, contentWarning, hasLanguageSuffix)
 		},
@@ -170,13 +167,7 @@ class MihonExtensionManager @Inject constructor(
 		}
 	}
 
-	fun getCatalogueSources(): List<CatalogueSource> = facade.getCatalogueSources()
-
 	fun getMihonMangaSources(): List<MihonMangaSource> = facade.getWrappedSources()
-
-	fun getSourceById(sourceId: Long): Source? = facade.getSourceById(sourceId)
-
-	fun getCatalogueSourceById(sourceId: Long): CatalogueSource? = facade.getCatalogueSourceById(sourceId)
 
 	fun getMihonMangaSourceById(sourceId: Long): MihonMangaSource? = facade.getWrappedSourceById(sourceId)
 
@@ -186,10 +177,4 @@ class MihonExtensionManager @Inject constructor(
 		val sourceId = name.removePrefix("MIHON_").substringBefore(':').toLongOrNull() ?: return null
 		return facade.getWrappedSourceById(sourceId)
 	}
-
-	fun getSourcesByLanguage(): Map<String, List<CatalogueSource>> = facade.getSourcesByLanguage()
-
-	fun getSourceCount(): Int = facade.getSourceCount()
-
-	fun hasExtensions(): Boolean = facade.hasExtensions()
 }

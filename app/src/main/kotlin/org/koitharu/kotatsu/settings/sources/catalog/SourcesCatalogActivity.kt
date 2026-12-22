@@ -5,9 +5,6 @@ import android.os.Bundle
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -15,83 +12,54 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
-import org.koitharu.kotatsu.core.ui.menu.MenuPopup
-import androidx.appcompat.widget.SearchView
-import androidx.core.graphics.Insets
 import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
-import androidx.viewpager2.widget.ViewPager2
-import com.google.android.material.appbar.AppBarLayout
-import com.google.android.material.chip.Chip
+import coil3.ImageLoader
 import com.google.android.material.snackbar.Snackbar
-import com.google.android.material.tabs.TabLayoutMediator
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.combine
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSource
-import org.koitharu.kotatsu.core.model.titleResId
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
-import org.koitharu.kotatsu.core.ui.widgets.ChipsView
-import org.koitharu.kotatsu.core.ui.widgets.ChipsView.ChipModel
-import org.koitharu.kotatsu.core.util.LocaleComparator
-import org.koitharu.kotatsu.core.util.ext.bindExpandedSearchTitle
-import org.koitharu.kotatsu.core.util.ext.getDisplayName
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
-import org.koitharu.kotatsu.core.util.ext.smoothScrollToTop
-import org.koitharu.kotatsu.core.util.ext.recyclerView
-import org.koitharu.kotatsu.core.util.ext.toLocale
-import org.koitharu.kotatsu.databinding.ActivitySourcesCatalogBinding
 import org.koitharu.kotatsu.extensions.install.ExtensionUpdateWorker
+import org.koitharu.kotatsu.extensions.install.SessionInstaller
 import org.koitharu.kotatsu.extensions.install.ShizukuExtensionInstaller
 import org.koitharu.kotatsu.lnreader.LnPluginManager
 import org.koitharu.kotatsu.mihon.MihonExtensionLoader
-import org.koitharu.kotatsu.list.ui.adapter.ListHeaderClickListener
-import org.koitharu.kotatsu.list.ui.model.ListHeader
-import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
-import org.koitharu.kotatsu.extensions.runtime.getExternalExtensionLanguageLabel
-import org.koitharu.kotatsu.parsers.model.ContentType
 import java.io.File
 import java.io.IOException
-import java.util.Locale
 import javax.inject.Inject
-import org.koitharu.kotatsu.core.model.ContentWarning
 
 /** Prefix of the extension apks cached in [android.content.Context.getCacheDir] while installing. */
 internal const val EXTENSION_APK_PREFIX = "extension_"
 
 @AndroidEntryPoint
-class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
-	ExtensionActionListener,
-	AppBarOwner,
-	ListHeaderClickListener,
-	MenuItem.OnActionExpandListener,
-	ChipsView.OnChipClickListener {
+class SourcesCatalogActivity : CatalogActivity() {
 
-	override val appBar: AppBarLayout
-		get() = viewBinding.appbar
+	@Inject
+	lateinit var imageLoader: ImageLoader
 
 	@Inject
 	lateinit var settings: AppSettings
 
 	@Inject
 	lateinit var shizukuInstaller: ShizukuExtensionInstaller
+
+	@Inject
+	lateinit var sessionInstaller: SessionInstaller
 
 	@Inject
 	lateinit var extensionUpdateScheduler: ExtensionUpdateWorker.Scheduler
@@ -110,7 +78,6 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	private val isAutoMigrate by lazy(LazyThreadSafetyMode.NONE) {
 		intent?.getBooleanExtra(AppRouter.KEY_SOURCE_CATALOG_AUTO_MIGRATE, false) == true
 	}
-	private var isScrollToTopShown = false
 	private val pendingInstallQueue = ArrayDeque<SourcesCatalogViewModel.InstallRequest>()
 	private val pendingDownloadedInstalls = ArrayDeque<Long>()
 	private val downloadRequestsById = HashMap<Long, PendingDownload>()
@@ -123,8 +90,6 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	private var isInstallerActive = false
 	private var pendingUninstallPackage: String? = null
 	private var pendingReplacementDownloadId: Long? = null
-	private lateinit var pagesAdapter: SourcesCatalogPagesAdapter
-	private var selectedPageId = ExtensionCatalogPage.Available.id
 	private val installPermissionLauncher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
 		if (!canInstallPackages()) {
 			Toast.makeText(this, R.string.extension_install_permission_required_message, Toast.LENGTH_LONG).show()
@@ -170,74 +135,20 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
 		clearOldApks()
-		setContentView(ActivitySourcesCatalogBinding.inflate(layoutInflater))
-		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
-		pagesAdapter = SourcesCatalogPagesAdapter(
-			extensionActionListener = this,
-			headerClickListener = this,
-			listener = object : SourcesCatalogPagesAdapter.Listener {
-				override fun onRefresh() = viewModel.refresh()
-				override fun onPageScrolled() = updateScrollToTopVisibility()
-				override fun onUpdateAll() = viewModel.updateAllExtensions()
-			},
-		)
-		viewBinding.pager.adapter = pagesAdapter
-		viewBinding.pager.offscreenPageLimit = 1
-		viewBinding.pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-			override fun onPageSelected(position: Int) {
-				val page = pagesAdapter.pageAt(position) ?: return
-				selectedPageId = page.id
-				viewModel.selectPage(page.id)
-				updateScrollToTopVisibility()
-			}
-		})
-		TabLayoutMediator(viewBinding.tabs, viewBinding.pager) { tab, position ->
-			when (val page = pagesAdapter.pageAt(position)) {
-				ExtensionCatalogPage.Available -> tab.text = getString(R.string.installed)
-				ExtensionCatalogPage.Empty -> tab.text = ""
-				is ExtensionCatalogPage.Store -> {
-					tab.text = page.title
-					if (shouldShowStoreTabDivider(position, page)) {
-						tab.view.setBackgroundResource(R.drawable.bg_extension_store_tab_separator)
-					}
-				}
-				null -> tab.text = ""
-			}
-		}.attach()
-		viewBinding.chipsFilter.onChipClickListener = this
-		viewModel.pages.observe(this) { pages ->
-			pagesAdapter.submitPages(pages)
-			viewBinding.tabs.isVisible = pages.none { it == ExtensionCatalogPage.Empty }
-			viewBinding.scrollViewChips.isVisible = shouldShowCatalogFilters(pages)
-			val selected = pages.indexOfFirst { it.id == selectedPageId }.let { if (it >= 0) it else 0 }
-			pages.getOrNull(selected)?.let { page ->
-				selectedPageId = page.id
-				viewModel.selectPage(page.id)
-			}
-			if (viewBinding.pager.currentItem != selected) {
-				viewBinding.pager.setCurrentItem(selected, false)
-			}
-			invalidateOptionsMenu()
-		}
-		viewModel.content.observe(this) { page ->
-			pagesAdapter.submitContent(page.pageId, page.items)
+		val catalogRouter = router
+		setCatalogContent { bottomInset ->
+			SourcesCatalogScreen(
+				viewModel = viewModel,
+				imageLoader = imageLoader,
+				router = catalogRouter,
+				bottomInset = bottomInset,
+				onScrollToTop = { appBar.setExpanded(true, isAnimationsEnabled) },
+			)
 		}
 		viewModel.hasUpdates.observe(this) { hasUpdates ->
-			// No menu item depends on this. Invalidating here rebuilt the menu whenever a search
-			// filtered the update rows away, which destroyed the expanded SearchView mid-typing.
-			if (hasUpdates) {
-				if (settings.isPrivateInstallEnabled) {
-					lifecycleScope.launch { extensionUpdateScheduler.startNow() }
-				} else if (
-					settings.isShizukuInstallerEnabled &&
-					settings.isAutoUpdateExtensionsEnabled
-				) {
-					lifecycleScope.launch { extensionUpdateScheduler.startNow() }
-				}
+			if (hasUpdates && settings.isAutoUpdateExtensionsEnabled) {
+				lifecycleScope.launch { extensionUpdateScheduler.startNow() }
 			}
-		}
-		viewModel.isRefreshing.observe(this) {
-			pagesAdapter.setRefreshing(it)
 		}
 		viewModel.onOpenPackageInstaller.observeEvent(this) { requests ->
 			for (request in requests) {
@@ -275,32 +186,22 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		}
 		viewModel.onExtensionInstalled.observeEvent(this) { sourceName ->
 			val source = MangaSource(sourceName)
-			Snackbar.make(viewBinding.pager, R.string.extension_installed, Snackbar.LENGTH_LONG)
+			Snackbar.make(viewBinding.composeView, R.string.extension_installed, Snackbar.LENGTH_LONG)
 				.setAction(R.string.action_open) { router.openList(source, null, null) }
 				.show()
 		}
-		combine(
-			viewModel.appliedFilter,
-			viewModel.contentTypes,
-			viewModel.locales,
-			viewModel.contentFilter,
-			viewModel.currentPageId,
-		) { filter, contentTypes, locales, contentFilter, pageId ->
-			CatalogUiState(filter, contentTypes, locales, contentFilter, pageId)
-		}.observe(this) {
-			updateFilers(it.filter, it.contentTypes, it.locales, it.contentFilter, it.pageId)
-		}
-		addMenuProvider(SourcesCatalogMenuProvider(this, viewModel, this))
+		addMenuProvider(SourcesCatalogMenuProvider(viewBinding.toolbar, viewModel) { router.openExtensionStores() })
 		if (!settings.isShizukuInstallerEnabled && !settings.isPrivateInstallEnabled) {
 			ensureInstallPermissionAccess()
 		}
 		if (isAutoMigrate && settings.isPrivateInstallEnabled && savedInstanceState == null) {
 			lifecycleScope.launch {
 				viewModel.isRefreshing.value = true
-				val count = withContext(Dispatchers.IO) {
-					viewModel.reloadAndCheckMigration()
+				val count = try {
+					withContext(Dispatchers.IO) { viewModel.reloadAndCheckMigration() }
+				} finally {
+					viewModel.isRefreshing.value = false
 				}
-				viewModel.isRefreshing.value = false
 				if (count <= 0) return@launch
 				if (!viewModel.hasExternalRepoConfigured()) {
 					Toast.makeText(
@@ -320,205 +221,7 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 				}
 			}
 		}
-		viewBinding.buttonScrollToTop.setOnClickListener {
-			currentRecyclerView()?.smoothScrollToTop()
-		}
-		updateScrollToTopVisibility()
 	}
-
-	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-		val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-		applyRecyclerPadding(bars)
-		viewBinding.appbar.updatePadding(
-			left = bars.left,
-			right = bars.right,
-			top = bars.top,
-		)
-		viewBinding.buttonScrollToTop.updateLayoutParams<androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams> {
-			leftMargin = bars.left
-			rightMargin = bars.right
-			bottomMargin = bars.bottom + resources.getDimensionPixelOffset(R.dimen.margin_normal)
-		}
-		return WindowInsetsCompat.Builder(insets)
-			.setInsets(WindowInsetsCompat.Type.systemBars(), Insets.NONE)
-			.build()
-	}
-
-	override fun onChipClick(chip: Chip, data: Any?) {
-		when (data) {
-			is ContentType -> viewModel.setContentType(data, !chip.isChecked)
-			FilterChip.CONTENT -> viewModel.cycleContentFilter()
-			FilterChip.TYPE -> viewModel.cycleContentKind()
-			FilterChip.LOCALE -> showLocalesMenu(chip)
-			else -> Unit
-		}
-	}
-
-	override fun onExtensionActionClick(item: SourceCatalogItem.Extension) {
-		viewModel.onInstallEntryClick(item)
-	}
-
-	override fun onListHeaderClick(item: ListHeader, view: View) {
-		// Section headers on store tabs are labels only.
-	}
-
-	override fun onExtensionSettingsClick(item: SourceCatalogItem.Extension) {
-		val sourceName = item.sourceName ?: return
-		router.openSourceSettings(MangaSource(sourceName))
-	}
-
-	override fun onExtensionItemClick(item: SourceCatalogItem.Extension) {
-		val sourceName = item.sourceName ?: return
-		router.openList(MangaSource(sourceName), null, null)
-	}
-
-	override fun onExtensionHideClick(item: SourceCatalogItem.Extension) {
-		viewModel.setExtensionHidden(item.packageName, !item.isHidden)
-	}
-
-	override fun onMenuItemActionExpand(item: MenuItem): Boolean {
-		pagesAdapter.setSearching(true)
-		setSearchTitleExpanded(true)
-		// The title inset that keeps a toolbar title clear of the back button also pushed the search
-		// field 16dp past it, leaving dead space. The field starts right after the button instead.
-		viewBinding.toolbar.contentInsetStartWithNavigation =
-			resources.getDimensionPixelSize(R.dimen.top_bar_navigation_button_margin_start) +
-			resources.getDimensionPixelSize(R.dimen.top_bar_navigation_button_size)
-		val sq = (item.actionView as? SearchView)?.query?.trim()?.toString().orEmpty()
-		viewModel.performSearch(sq)
-		return true
-	}
-
-	override fun onMenuItemActionCollapse(item: MenuItem): Boolean {
-		pagesAdapter.setSearching(false)
-		setSearchTitleExpanded(false)
-		viewBinding.toolbar.contentInsetStartWithNavigation =
-			resources.getDimensionPixelSize(R.dimen.top_bar_title_inset_with_navigation)
-		viewModel.performSearch(null)
-		return true
-	}
-
-	private fun setSearchTitleExpanded(expanded: Boolean) {
-		val ctl = viewBinding.collapsingToolbarLayout
-		viewBinding.textTitleSearch.bindExpandedSearchTitle(ctl, ctl.title ?: title, expanded)
-	}
-
-	private fun updateFilers(
-		appliedFilter: SourcesCatalogFilter,
-		contentTypes: List<ContentType>,
-		locales: Set<String?>,
-		contentFilter: ContentWarning,
-		pageId: String,
-	) {
-		val chips = ArrayList<ChipModel>(contentTypes.size + 3)
-		if (locales.size > 1) {
-			chips += ChipModel(
-				title = appliedFilter.locale?.let(::getExternalExtensionLanguageLabel)
-					?: (null as Locale?).getDisplayName(this),
-				icon = R.drawable.ic_language,
-				isDropdown = true,
-				data = FilterChip.LOCALE,
-			)
-		}
-		// One chip cycling All -> SFW & Mixed -> SFW only; it reads as active whenever something is hidden
-		chips += ChipModel(
-			titleResId = contentFilter.filterTitleResId,
-			icon = R.drawable.ic_nsfw,
-			isChecked = contentFilter != ContentWarning.NSFW,
-			isCheckedIconVisible = false,
-			data = FilterChip.CONTENT,
-		)
-		if (pageId == ExtensionCatalogPage.Available.id) {
-			val kind = appliedFilter.contentKind
-			chips += ChipModel(
-				titleResId = kind?.titleResId ?: R.string.type,
-				icon = kind?.iconResId ?: R.drawable.ic_feed_type,
-				isChecked = kind != null,
-				isCheckedIconVisible = false,
-				data = FilterChip.TYPE,
-			)
-		}
-		contentTypes.mapTo(chips) { type ->
-			ChipModel(
-				title = getString(type.titleResId),
-				isChecked = type in appliedFilter.types,
-				data = type,
-			)
-		}
-		viewBinding.chipsFilter.setChips(chips)
-	}
-
-	private fun showLocalesMenu(anchor: View) {
-		val locales = viewModel.locales.value.mapTo(ArrayList(viewModel.locales.value.size)) {
-			it to it?.toLocale()
-		}
-		locales.sortWith(compareBy(nullsFirst(LocaleComparator())) { it.second })
-		val menu = MenuPopup(anchor)
-		for ((i, lc) in locales.withIndex()) {
-			// Labelled through the extension helper, not the Locale: a plugin index declares its language
-			// as a name, and an unresolvable one must show as written rather than as "Various languages".
-			menu.menu.add(Menu.NONE, Menu.NONE, i, lc.first?.let(::getExternalExtensionLanguageLabel) ?: lc.second.getDisplayName(this))
-		}
-		menu.setOnMenuItemClickListener {
-			viewModel.setLocale(locales.getOrNull(it.order)?.first)
-			true
-		}
-		menu.show()
-	}
-
-	fun onManageRepoRequested() {
-		router.openExtensionStores()
-	}
-
-	private data class CatalogUiState(
-		val filter: SourcesCatalogFilter,
-		val contentTypes: List<ContentType>,
-		val locales: Set<String?>,
-		val contentFilter: ContentWarning,
-		val pageId: String,
-	)
-
-	private enum class FilterChip {
-		LOCALE,
-		CONTENT,
-		TYPE,
-	}
-
-	private fun updateScrollToTopVisibility() {
-		val layoutManager = currentRecyclerView()?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager ?: return
-		val shouldShow = layoutManager.findFirstVisibleItemPosition() >= 6
-		if (shouldShow == isScrollToTopShown) {
-			return
-		}
-		isScrollToTopShown = shouldShow
-		viewBinding.buttonScrollToTop.animate().cancel()
-		if (shouldShow) {
-			viewBinding.buttonScrollToTop.alpha = 0f
-			viewBinding.buttonScrollToTop.visibility = View.VISIBLE
-			viewBinding.buttonScrollToTop.animate()
-				.alpha(1f)
-				.setDuration(160L)
-				.start()
-		} else {
-			viewBinding.buttonScrollToTop.animate()
-				.alpha(0f)
-				.setDuration(160L)
-				.withEndAction {
-					viewBinding.buttonScrollToTop.visibility = View.GONE
-				}
-				.start()
-		}
-	}
-
-	private fun applyRecyclerPadding(systemBars: Insets) {
-		if (::pagesAdapter.isInitialized) pagesAdapter.setInsets(systemBars)
-	}
-
-	private fun currentRecyclerView() =
-		(viewBinding.pager.recyclerView
-			?.findViewHolderForAdapterPosition(viewBinding.pager.currentItem) as? SourcesCatalogPagesAdapter.Holder)
-			?.binding
-			?.recyclerView
 
 	private fun enqueueInstall(request: SourcesCatalogViewModel.InstallRequest) {
 		val alreadyQueued = pendingInstallQueue.any { it.packageName == request.packageName && it.mode == request.mode } ||
@@ -628,9 +331,6 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 			if (result.isSuccess) {
 				viewModel.onPrivateExtensionChanged()
 				viewModel.notifyExtensionInstalled(requestModel.packageName)
-				// Plugins update themselves in the background, but with no APK-installer setting turned
-				// on the periodic check may never have been scheduled — the first plugin enables it.
-				extensionUpdateScheduler.schedule()
 			} else {
 				Toast.makeText(this@SourcesCatalogActivity, R.string.extension_download_failed, Toast.LENGTH_LONG).show()
 			}
@@ -804,6 +504,19 @@ class SourcesCatalogActivity : BaseActivity<ActivitySourcesCatalogBinding>(),
 		activeInstallerFileName = pendingDownload?.fileName
 		activeInstallerDownloadId = downloadId
 		isInstallerActive = true
+		// Makes DropSauce the app that installed the extension, so Android lets later updates go in silently.
+		val apkFile = getDownloadedApkFile(pendingDownload?.fileName)
+		if (pendingDownload != null && apkFile != null && sessionInstaller.isSupported) {
+			lifecycleScope.launch {
+				val result = sessionInstaller.install(apkFile, pendingDownload.packageName, canPrompt = true)
+				finishActiveInstaller(
+					refresh = true,
+					installSucceeded = result is ShizukuExtensionInstaller.InstallResult.Success,
+				)
+				processDownloadedInstallerQueue()
+			}
+			return
+		}
 		val apkUri = getDownloadedApkUri(pendingDownload?.fileName) ?: run {
 			finishActiveInstaller(refresh = false, installSucceeded = false)
 			return

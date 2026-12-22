@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.main.ui
 
 import android.annotation.SuppressLint
+import android.animation.ValueAnimator
 import android.content.Intent
 import android.graphics.Rect
 import android.os.Build
@@ -9,12 +10,10 @@ import android.os.Process
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
-import android.widget.LinearLayout
 import androidx.activity.viewModels
 import androidx.appcompat.view.ActionMode
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,10 +28,14 @@ import androidx.core.view.MenuProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.children
+import androidx.core.view.doOnLayout
 import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
+import androidx.core.animation.doOnEnd
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -56,9 +59,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.browser.AdListUpdateService
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
+import org.koitharu.kotatsu.core.github.VersionId
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.NavItem
@@ -74,7 +79,6 @@ import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.applySystemAnimatorScale
 import org.koitharu.kotatsu.core.util.ext.consume
-import org.koitharu.kotatsu.core.util.ext.end
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
@@ -133,6 +137,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private var navSystemBarBottom: Int = 0
 	private var barBlur: BarBlur? = null
 	private var lastStatusBarZone: Int = 0
+	private var railSyncAnimator: ValueAnimator? = null
 
 	private val topBarLeftInsetPx = mutableIntStateOf(0)
 	private val topBarRightInsetPx = mutableIntStateOf(0)
@@ -141,11 +146,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val currentTabTitle = mutableStateOf("")
 	private val hasAppUpdate = mutableStateOf(false)
 	private val showUpdatePrompt = mutableStateOf(false)
+	private val showWhatsNew = mutableStateOf(false)
 	private var latestSearchPillBounds = Rect()
 	private val openSearchAnchorBounds = mutableStateOf(Rect())
 	private val isSearchOverlayActive = mutableStateOf(false)
 	private val searchScopeTab = mutableStateOf<NavItem?>(null)
-	private val settingsCenterX = mutableFloatStateOf(0f)
 
 	override val appBar: AppBarLayout
 		get() = viewBinding.appbar
@@ -187,7 +192,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.statusBarScrim.background = StatusBarScrim.drawable(this)
 
 		viewBinding.fab?.setOnClickListener(this)
-		viewBinding.navRail?.headerView?.findViewById<View>(R.id.railFab)?.setOnClickListener(this)
+		viewBinding.navRail?.headerView?.findViewById<View>(R.id.railFab)?.apply {
+			setOnClickListener(this@MainActivity)
+			setOnLongClickListener {
+				viewModel.openLastDetails()
+				true
+			}
+		}
 		viewBinding.bottomNav?.setOnContinueClickListener { viewModel.openLastReader() }
 		viewBinding.bottomNav?.setOnContinueLongClickListener { viewModel.openLastDetails() }
 		fadingAppbarMediator = FadingAppbarMediator(viewBinding.appbar, viewBinding.layoutSearch)
@@ -197,6 +208,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			fragmentManager = supportFragmentManager,
 			settings = settings,
 		)
+		navigationDelegate.onNavRailExpandedChanged = { startNavRailBodySync() }
+		viewBinding.navRail?.addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
+			if (railSyncAnimator?.isRunning != true) {
+				syncMainContentRailMargin(right - left)
+			}
+		}
 		navigationDelegate.addOnFragmentChangedListener(this)
 		navigationDelegate.observeTitle().observe(this) { title ->
 			currentTabTitle.value = title?.toString().orEmpty()
@@ -230,10 +247,13 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewModel.hasExtensionUpdates.observe(this) { hasUpdates ->
 			navigationDelegate.setCounter(NavItem.EXPLORE, if (hasUpdates) -1 else 0)
 		}
+		showWhatsNew.value = settings.lastSeenVersion.let {
+			it == null || VersionId(BuildConfig.VERSION_NAME) > VersionId(it)
+		}
 		viewModel.appUpdate.observe(this) { update ->
 			// The dot stays for as long as the update does; only the bubble honours the dismissal.
 			hasAppUpdate.value = update != null
-			showUpdatePrompt.value = update != null && update.name != settings.dismissedUpdateVersion
+			showUpdatePrompt.value = update != null && viewModel.shouldPromptUpdate(update)
 		}
 		viewModel.isBottomNavPinned.observe(this, ::setNavbarPinned)
 		viewBinding.bottomNav?.addOnLayoutChangeListener(this)
@@ -246,6 +266,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		if (savedInstanceState?.getBoolean(KEY_SEARCH_OPEN, false) == true) {
 			openSearch()
 		}
+	}
+
+	override fun onDestroy() {
+		railSyncAnimator?.cancel()
+		railSyncAnimator = null
+		super.onDestroy()
 	}
 
 	override fun onSaveInstanceState(outState: Bundle) {
@@ -321,11 +347,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 						showMainOverflowMenu(viewBinding.layoutSearch, bounds.takeUnless { it.isEmpty })
 					},
 					onSearchPillBoundsChanged = { bounds -> latestSearchPillBounds = bounds },
-					onSettingsCenterXChanged = { centerX ->
-						if (kotlin.math.abs(settingsCenterX.floatValue - centerX) > 0.5f) {
-							settingsCenterX.floatValue = centerX
-						}
-					},
 				)
 			}
 		}
@@ -345,8 +366,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			DropSauceTheme {
 				MainTopBanners(
 					showUpdatePrompt = showUpdatePrompt.value,
+					showWhatsNew = showWhatsNew.value,
 					showIncognitoBanner = isIncognito,
-					settingsCenterXInWindow = settingsCenterX.floatValue,
 					startInset = startDp,
 					endInset = endDp,
 					onUpdateClick = { router.openAppUpdate(autoDownload = true) },
@@ -354,6 +375,12 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 						viewModel.appUpdate.value?.let { settings.dismissedUpdateVersion = it.name }
 						showUpdatePrompt.value = false
 					},
+					onWhatsNewClick = {
+						val since = settings.lastSeenVersion.orEmpty()
+						dismissWhatsNew()
+						router.openWhatsNew(since)
+					},
+					onWhatsNewDismissClick = ::dismissWhatsNew,
 					onDisableIncognitoClick = { viewModel.setIncognitoMode(false) },
 				)
 			}
@@ -380,6 +407,11 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 			else -> false
 		}
+	}
+
+	private fun dismissWhatsNew() {
+		settings.lastSeenVersion = BuildConfig.VERSION_NAME
+		showWhatsNew.value = false
 	}
 
 	private fun setupSearchOverlayCompose() {
@@ -632,10 +664,16 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			right = barsInsets.right,
 			bottom = barsInsets.bottom,
 		)
-		viewBinding.navRail?.updateLayoutParams<MarginLayoutParams> {
-			marginStart = barsInsets.start(v)
-			topMargin = barsInsets.top
-			bottomMargin = barsInsets.bottom
+		val railStartInset = maxOf(barsInsets.start(v), cutoutInsets.start(v))
+		viewBinding.navRail?.let { rail ->
+			rail.updatePaddingRelative(
+				start = railStartInset,
+				top = barsInsets.top,
+				bottom = barsInsets.bottom,
+			)
+			if (railSyncAnimator?.isRunning != true && rail.width > 0) {
+				syncMainContentRailMargin(rail.width)
+			}
 		}
 		updateCheckpointMargin(barsInsets.bottom)
 		// No status bar to protect when it is hidden (the inset can still be non-zero on
@@ -689,6 +727,40 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		actionModeDelegate.runAfterActionModeExit {
 			viewBinding.layoutSearch.fadeInAfterActionMode()
 			updateContainerBottomMargin()
+		}
+	}
+
+	/**
+	 * Tracks [NavigationRailView]'s 500ms ChangeBounds width transition frame-by-frame during
+	 * Choreographer's animation pass (registered in doOnPreDraw, right after TransitionManager
+	 * starts its own animator) so mainContent resizes in exact 1:1 lockstep with the rail edge
+	 * on the same vsync without clipping or blank gaps.
+	 */
+	private fun startNavRailBodySync() {
+		val rail = viewBinding.navRail ?: return
+		railSyncAnimator?.cancel()
+		rail.doOnPreDraw {
+			railSyncAnimator?.cancel()
+			railSyncAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+				duration = RAIL_SYNC_DURATION_MS
+				addUpdateListener { syncMainContentRailMargin(rail.width) }
+				doOnEnd { syncMainContentRailMargin(rail.width) }
+				start()
+			}
+		}
+	}
+
+	private fun syncMainContentRailMargin(railWidth: Int) {
+		val content = viewBinding.mainContent ?: return
+		if (railWidth <= 0) return
+		val lp = content.layoutParams as? MarginLayoutParams ?: return
+		if (lp.marginStart != railWidth) {
+			if (content.isInLayout) {
+				content.post { syncMainContentRailMargin(viewBinding.navRail?.width ?: railWidth) }
+				return
+			}
+			lp.marginStart = railWidth
+			content.layoutParams = lp
 		}
 	}
 
@@ -976,20 +1048,22 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun observeFoldHinge() {
-		val spacer = viewBinding.foldHingeSpacer ?: return
+		if (viewBinding.navRail == null) return
 		lifecycleScope.launch {
 			WindowInfoTracker.getOrCreate(this@MainActivity)
 				.windowLayoutInfo(this@MainActivity)
 				.collect { layoutInfo ->
-					val hingeWidth = layoutInfo.displayFeatures
-						.filterIsInstance<FoldingFeature>()
+					val hinge = layoutInfo.displayFeatures.filterIsInstance<FoldingFeature>()
 						.firstOrNull { it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL }
-						?.bounds
-						?.width()
-						?: 0
-					spacer.isVisible = hingeWidth > 0
-					spacer.updateLayoutParams<LinearLayout.LayoutParams> {
-						width = hingeWidth
+						?.bounds?.takeIf { it.width() > 0 }
+					// A continuous home list cannot draw through an opaque hinge.
+					val root = viewBinding.root
+					root.doOnLayout {
+						when {
+							hinge == null -> root.updatePadding(left = 0, right = 0)
+							hinge.left < root.width - hinge.right -> root.updatePadding(left = hinge.right, right = 0)
+							else -> root.updatePadding(left = 0, right = root.width - hinge.left)
+						}
 					}
 				}
 		}
@@ -999,6 +1073,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		private const val FAB_SHRINK_DELAY_MS = 1500L
 		private const val SECRET_HOLD_MS = 3000L
 		private const val ACTION_MODE_TOP_BAR_FADE_DURATION_MS = 150L
+		private const val RAIL_SYNC_DURATION_MS = 560L
 	}
 }
 

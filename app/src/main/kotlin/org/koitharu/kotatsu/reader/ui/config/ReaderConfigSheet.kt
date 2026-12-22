@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -100,6 +101,7 @@ import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.AppFont
 import org.koitharu.kotatsu.core.prefs.ReaderMode
+import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.ui.sheet.AdaptiveSheetBehavior
 import org.koitharu.kotatsu.core.ui.sheet.BaseAdaptiveSheet
 import org.koitharu.kotatsu.core.ui.sheet.SheetAction
@@ -109,6 +111,7 @@ import org.koitharu.kotatsu.core.ui.sheet.SheetRows
 import org.koitharu.kotatsu.core.ui.util.syncedSliderState
 import org.koitharu.kotatsu.core.util.ext.findParentCallback
 import org.koitharu.kotatsu.databinding.SheetReaderConfigBinding
+import org.koitharu.kotatsu.core.util.ext.isPdfUri
 import org.koitharu.kotatsu.local.data.isEpub
 import org.koitharu.kotatsu.reader.ui.ReaderViewModel
 import org.koitharu.kotatsu.reader.ui.ScreenOrientationHelper
@@ -226,7 +229,12 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         savedInstanceState: Bundle?,
     ) {
         super.onViewBindingCreated(binding, savedInstanceState)
-        binding.headerBar.setCompactDragHandle()
+        if (viewModel.getMangaOrNull()?.isEpub == true) {
+            val padPx = (10 * resources.displayMetrics.density).roundToInt()
+            binding.headerBar.setCompactDragHandle(topPaddingPx = padPx, bottomPaddingPx = padPx)
+        } else {
+            binding.headerBar.setCompactDragHandle()
+        }
         binding.composeView.setViewCompositionStrategy(
             ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
         )
@@ -334,8 +342,12 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 						label = stringResource(if (isBookmarkAdded) R.string.bookmark_remove else R.string.bookmark_add),
 						checked = isBookmarkAdded,
 					) { viewModel.toggleBookmark() },
-					SheetAction(R.drawable.ic_timer, stringResource(R.string.automatic_scroll)) {
-						callback?.onScrollTimerClick(isLongClick = false)
+					SheetAction(
+						icon = R.drawable.ic_timer,
+						label = stringResource(R.string.automatic_scroll),
+						checked = viewModel.isAutoscrollEnabled.collectAsState().value,
+					) {
+						callback?.onScrollTimerClick()
 						dismissAllowingStateLoss()
 					},
 					SheetAction(R.drawable.ic_save, stringResource(R.string.save_page)) {
@@ -358,19 +370,38 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 						}
 					},
 				),
-				attachedBelow = true,
 			)
-			Spacer(Modifier.height(2.dp))
-			NavigationSettingsItem(
-				title = stringResource(R.string.settings),
-				subtitle = stringResource(R.string.reader_settings_summary),
-				onClick = {
-					router.openReaderSettings()
-					dismissAllowingStateLoss()
-				},
-				icon = R.drawable.ic_settings,
-				shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 24.dp, bottomEnd = 24.dp),
-			)
+			val isPdf = viewModel.getCurrentPage()?.url?.toUri()?.isPdfUri() == true
+			Spacer(Modifier.height(12.dp))
+			SettingsGroup {
+				if (!isPdf) {
+					item { pos ->
+						val guided by settings.observeAsFlow(AppSettings.KEY_GUIDED_READING) { isGuidedReadingEnabled }
+							.collectAsState(initial = settings.isGuidedReadingEnabled)
+						SwitchSettingsItem(
+							title = stringResource(R.string.guided_reading),
+							subtitle = stringResource(R.string.guided_hint),
+							icon = R.drawable.ic_guided_reading,
+							shape = pos.shape,
+							checked = guided,
+							onCheckedChange = { settings.isGuidedReadingEnabled = it },
+							enabled = currentMode != ReaderMode.WEBTOON,
+						)
+					}
+				}
+				item { pos ->
+					NavigationSettingsItem(
+						title = stringResource(R.string.settings),
+						subtitle = stringResource(R.string.reader_settings_summary),
+						onClick = {
+							router.openReaderSettings()
+							dismissAllowingStateLoss()
+						},
+						icon = R.drawable.ic_settings,
+						shape = pos.shape,
+					)
+				}
+			}
 		}
 	}
 
@@ -397,7 +428,10 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 		var horizontalMargin by remember { mutableIntStateOf(settings.epubHorizontalPadding.coerceIn(0, 64)) }
 		var verticalMargin by remember { mutableIntStateOf(settings.epubVerticalPadding.coerceIn(0, 112)) }
 		var isThemeSheetShown by remember { mutableStateOf(false) }
-		val pagerState = rememberPagerState(pageCount = { 3 })
+		val pagerState = rememberPagerState(initialPage = remember { settings.lastEpubMenuTab }) { 3 }
+		LaunchedEffect(pagerState.settledPage) {
+			settings.lastEpubMenuTab = pagerState.settledPage
+		}
 		val scope = rememberCoroutineScope()
 		val callback = remember { findParentCallback(Callback::class.java) }
 		// Book formatting temporarily owns typography; reading behavior and page colors remain editable.
@@ -575,15 +609,30 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 					}
 
 					else -> {
+						val ttsEnabled by settings.observeAsFlow(AppSettings.KEY_READER_TTS_FAB) { isReaderTtsFabVisible }
+							.collectAsState(initial = settings.isReaderTtsFabVisible)
 						SheetActionGrid(
 							actions = listOf(
-								SheetAction(R.drawable.ic_timer, stringResource(R.string.automatic_scroll)) {
+								SheetAction(
+									icon = R.drawable.ic_timer,
+									label = stringResource(R.string.automatic_scroll),
+									checked = viewModel.isAutoscrollEnabled.collectAsState().value,
+								) {
 									dismiss()
-									callback?.onScrollTimerClick(isLongClick = false)
+									callback?.onScrollTimerClick()
 								},
-								SheetAction(R.drawable.ic_voice_over, stringResource(R.string.text_to_speech)) {
-									dismiss()
-									callback?.onTextToSpeechClick()
+								SheetAction(
+									icon = R.drawable.ic_voice_over,
+									label = stringResource(R.string.text_to_speech),
+									checked = ttsEnabled,
+									secondaryIcon = R.drawable.ic_settings,
+									secondaryContentDescription = stringResource(R.string.settings),
+									onSecondaryClick = {
+										dismiss()
+										callback?.onTextToSpeechSettingsClick()
+									},
+								) {
+									settings.isReaderTtsFabVisible = !ttsEnabled
 								},
 								SheetAction(R.drawable.ic_appearance, stringResource(R.string.theme)) {
 									isThemeSheetShown = true
@@ -936,7 +985,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 						.alpha(if (enabled) 1f else 0.38f),
 				)
 				Spacer(Modifier.width(8.dp))
-				Box(modifier = Modifier.width(176.dp)) {
+				Box(modifier = Modifier.width(216.dp)) {
 					SegmentedRow(
 						labels = choices.map { it.second },
 						selectedIndex = choices.indexOfFirst { it.first == selected },
@@ -1342,8 +1391,8 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
 
         fun onSharePageClick()
 
-        fun onScrollTimerClick(isLongClick: Boolean)
+        fun onScrollTimerClick()
 
-        fun onTextToSpeechClick()
+        fun onTextToSpeechSettingsClick()
     }
 }

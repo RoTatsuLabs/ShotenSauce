@@ -68,6 +68,9 @@ interface MangaRepository {
 	/** Returns extension-specific HTTP headers for the image at [imageUrl], or null for non-extension sources. */
 	suspend fun getImageRequestHeaders(imageUrl: String, page: MangaPage): Headers? = null
 
+	/** Returns source-specific HTTP headers for a cover/thumbnail (e.g. LNReader `imageRequestInit`), or null. */
+	suspend fun getCoverRequestHeaders(coverUrl: String): Headers? = null
+
 	/**
 	 * Returns the full image [Response] for [pageUrl], or null to fall back to the default fetch path.
 	 * Extensions may override [HttpSource.getImage] to decrypt or transform scrambled images;
@@ -87,11 +90,6 @@ interface MangaRepository {
 	suspend fun getFilterOptions(): MangaListFilterOptions
 
 	suspend fun getRelated(seed: Manga): List<Manga>
-
-	suspend fun find(manga: Manga): Manga? {
-		val list = getList(0, SortOrder.RELEVANCE, MangaListFilter(query = manga.title))
-		return list.find { x -> x.id == manga.id }
-	}
 
 	@Singleton
 	class Factory @Inject constructor(

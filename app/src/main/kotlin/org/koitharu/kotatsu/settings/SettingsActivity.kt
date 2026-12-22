@@ -6,18 +6,20 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.ViewGroup
+import androidx.activity.addCallback
 import androidx.activity.viewModels
+import androidx.compose.runtime.mutableStateOf
+import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.view.doOnLayout
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentFactory
+import androidx.fragment.app.FragmentManager
 import androidx.fragment.app.commit
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.lifecycleScope
-import androidx.preference.Preference
-import androidx.preference.PreferenceFragmentCompat
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import com.google.android.material.transition.MaterialSharedAxis
@@ -29,7 +31,6 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.ui.BaseActivity
-import org.koitharu.kotatsu.core.util.ext.buildBundle
 import org.koitharu.kotatsu.core.util.ext.end
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
@@ -51,7 +52,6 @@ import org.koitharu.kotatsu.settings.tracker.TrackerSettingsFragment
 @AndroidEntryPoint
 class SettingsActivity :
 	BaseActivity<ActivitySettingsBinding>(),
-	PreferenceFragmentCompat.OnPreferenceStartFragmentCallback,
 	AppBarOwner {
 
 	override val appBar: AppBarLayout
@@ -61,6 +61,16 @@ class SettingsActivity :
 		get() = viewBinding.containerMaster != null
 
 	private val viewModel: SettingsSearchViewModel by viewModels()
+	internal val selectedSection = mutableStateOf<Class<out Fragment>?>(null)
+	private var isPoppingBackStackForSection = false
+
+	// A section picked on the rail has no phone back-stack entry after rotation.
+	private val backToSections by lazy {
+		onBackPressedDispatcher.addCallback(this, enabled = false) {
+			isEnabled = false
+			openDefaultFragment()
+		}
+	}
 
 	override fun setTitle(title: CharSequence?) {
 		super.setTitle(title)
@@ -80,19 +90,54 @@ class SettingsActivity :
 		if (currentFragment == null || (isMasterDetails && currentFragment is RootSettingsFragment)) {
 			openDefaultFragment()
 		}
-		if (isMasterDetails && fm.findFragmentById(R.id.container_master) == null) {
+		val master = fm.findFragmentById(R.id.container_master)
+		if (!isMasterDetails && master != null) fm.commitNow { remove(master) }
+		if (isMasterDetails && master == null) {
 			supportFragmentManager.commit {
 				setReorderingAllowed(true)
 				replace(R.id.container_master, RootSettingsFragment())
 			}
+		}
+		if (isMasterDetails) {
+			// Portrait pushes Root -> Section onto the back stack; in two-pane mode
+			// Root is already on the left, so popping back to it should exit Settings.
+			fm.addOnBackStackChangedListener {
+				if (!isPoppingBackStackForSection && fm.findFragmentById(R.id.container) is RootSettingsFragment) {
+					finish()
+				}
+			}
+		} else if (intent.action == null) {
+			fun updateBack() {
+				backToSections.isEnabled = fm.backStackEntryCount == 0 &&
+					fm.findFragmentById(R.id.container)?.let { it !is RootSettingsFragment } == true
+			}
+			updateBack()
+			fm.addOnBackStackChangedListener { updateBack() }
 		}
 		viewModel.isSearchActive.observe(this, ::toggleSearchMode)
 		viewModel.onNavigateToPreference.observeEvent(this, ::navigateToPreference)
 		observeFoldHinge()
 	}
 
+	override fun onNewIntent(intent: Intent) {
+		super.onNewIntent(intent)
+		if (intent.action == AppRouter.ACTION_MANAGE_DISCORD &&
+			supportFragmentManager.findFragmentById(R.id.container) !is DiscordSettingsFragment
+		) {
+			openFragment(DiscordSettingsFragment::class.java, null, isFromRoot = false)
+		}
+	}
+
+	override fun dispatchNavigateUp() {
+		if (!isMasterDetails && intent.action == null && backToSections.isEnabled) {
+			backToSections.handleOnBackPressed()
+		} else {
+			super.dispatchNavigateUp()
+		}
+	}
+
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-		val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+		val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 		val isTablet = viewBinding.containerMaster != null
 		viewBinding.appbar.updatePaddingRelative(
 			start = bars.start(v),
@@ -116,28 +161,25 @@ class SettingsActivity :
 		findViewById<TextView>(R.id.text_title_search)?.bindExpandedSearchTitle(ctl, ctl.title, isSearchActive)
 	}
 
-	override fun onPreferenceStartFragment(
-		caller: PreferenceFragmentCompat,
-		pref: Preference,
-	): Boolean {
-		val fragmentName = pref.fragment ?: return false
-		openFragment(
-			fragmentClass = FragmentFactory.loadFragmentClass(classLoader, fragmentName),
-			args = pref.peekExtras(),
-			isFromRoot = false,
-		)
-		return true
-	}
-
 	fun setSectionTitle(title: CharSequence?) {
+		if (!hasViewBinding()) return
 		viewBinding.textViewHeader?.apply {
 			textAndVisible = title
+			selectedSection.value = supportFragmentManager.findFragmentById(R.id.container)?.javaClass
 		} ?: setTitle(title ?: getString(R.string.settings))
 	}
 
 	fun openFragment(fragmentClass: Class<out Fragment>, args: Bundle?, isFromRoot: Boolean) {
 		viewModel.discardSearch()
 		val fm = supportFragmentManager
+		if (isMasterDetails && isFromRoot && fm.backStackEntryCount > 0 && !fm.isStateSaved) {
+			isPoppingBackStackForSection = true
+			try {
+				fm.popBackStackImmediate(null as String?, FragmentManager.POP_BACK_STACK_INCLUSIVE)
+			} finally {
+				isPoppingBackStackForSection = false
+			}
+		}
 		val current = fm.findFragmentById(R.id.container)
 		val hasFragment = current != null
 		// M3 Expressive shared-axis (X) transitions. They are seekable androidx Transitions,
@@ -173,7 +215,24 @@ class SettingsActivity :
 				add(R.id.container_search, SettingsSearchFragment::class.java, null)
 			}
 		}
-		viewBinding.containerSearch.isVisible = isEnabled
+		val searchContainer = viewBinding.containerSearch
+		searchContainer.animate().cancel()
+		if (isEnabled) {
+			if (!searchContainer.isVisible) {
+				searchContainer.alpha = 0f
+				searchContainer.isVisible = true
+			}
+			searchContainer.animate().alpha(1f).setDuration(220L).start()
+		} else if (searchContainer.isVisible) {
+			searchContainer.animate()
+				.alpha(0f)
+				.setDuration(180L)
+				.withEndAction {
+					searchContainer.isVisible = false
+					searchContainer.alpha = 1f
+				}
+				.start()
+		}
 		if (!isEnabled) {
 			invalidateOptionsMenu()
 		}
@@ -192,7 +251,6 @@ class SettingsActivity :
 			AppRouter.ACTION_MANAGE_DOWNLOADS -> DownloadsSettingsFragment()
 			AppRouter.ACTION_SOURCE -> SourceSettingsFragment.newInstance(
 				MangaSource(intent.getStringExtra(AppRouter.KEY_SOURCE)),
-				intent.getBooleanExtra(AppRouter.KEY_SCROLL_TO_LANGUAGE, false),
 			)
 
 			Intent.ACTION_VIEW -> {
@@ -211,29 +269,32 @@ class SettingsActivity :
 	}
 
 	private fun navigateToPreference(item: SettingsItem) {
-		val args = buildBundle(1) {
-			putString(ARG_PREF_KEY, item.key)
-		}
-		openFragment(item.fragmentClass, args, true)
+		openFragment(item.fragmentClass, null, true)
 		// Ask the target Compose screen to flash the matching row once (matched by title).
 		org.koitharu.kotatsu.settings.compose.SettingsSearchHighlight.request(item.title.toString())
 	}
 
 	private fun observeFoldHinge() {
 		val spacer = viewBinding.foldHingeSpacer ?: return
+		val master = viewBinding.containerMaster ?: return
+		val original = ConstraintLayout.LayoutParams(master.layoutParams as ConstraintLayout.LayoutParams)
 		lifecycleScope.launch {
 			WindowInfoTracker.getOrCreate(this@SettingsActivity)
 				.windowLayoutInfo(this@SettingsActivity)
 				.collect { layoutInfo ->
-					val hingeWidth = layoutInfo.displayFeatures
-						.filterIsInstance<FoldingFeature>()
+					val hinge = layoutInfo.displayFeatures.filterIsInstance<FoldingFeature>()
 						.firstOrNull { it.isSeparating && it.orientation == FoldingFeature.Orientation.VERTICAL }
 						?.bounds
-						?.width()
-						?: 0
-					spacer.isVisible = hingeWidth > 0
-					spacer.updateLayoutParams {
-						width = hingeWidth
+					viewBinding.root.doOnLayout { root ->
+						spacer.isVisible = hinge != null && hinge.width() > 0
+						spacer.updateLayoutParams { width = hinge?.width() ?: 0 }
+						master.layoutParams = ConstraintLayout.LayoutParams(original).apply {
+							if (hinge != null) {
+								width = if (root.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
+									root.width - hinge.right
+								} else hinge.left
+							}
+						}
 					}
 				}
 		}
@@ -242,6 +303,5 @@ class SettingsActivity :
 	companion object {
 
 		private const val HOST_ABOUT = "about"
-		const val ARG_PREF_KEY = "pref_key"
 	}
 }

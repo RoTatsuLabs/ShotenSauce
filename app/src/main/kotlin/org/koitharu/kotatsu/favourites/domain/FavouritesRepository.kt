@@ -3,9 +3,7 @@ package org.koitharu.kotatsu.favourites.domain
 import androidx.room.withTransaction
 import dagger.Reusable
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
@@ -15,6 +13,7 @@ import org.koitharu.kotatsu.core.db.TABLE_FAVOURITE_CATEGORIES
 import org.koitharu.kotatsu.core.db.entity.toEntities
 import org.koitharu.kotatsu.core.db.entity.toEntity
 import org.koitharu.kotatsu.core.db.entity.hasAllTags
+import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.db.entity.toMangaList
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.toMangaSources
@@ -43,7 +42,6 @@ import org.koitharu.kotatsu.scrobbling.autotrack.AutoTrackWorker
 @Reusable
 class FavouritesRepository @Inject constructor(
 	private val db: MangaDatabase,
-	private val localObserver: LocalFavoritesObserver,
 	private val settings: AppSettings,
 	private val autoTrackScheduler: Provider<AutoTrackWorker.Scheduler>,
 ) {
@@ -78,72 +76,27 @@ class FavouritesRepository @Inject constructor(
 		return entities.toMangaList()
 	}
 
-	fun observeAll(
-		order: ListSortOrder,
-		filterOptions: Set<ListFilterOption>,
-		limit: Int,
-		pinned: List<Long> = emptyList(),
-	): Flow<List<Manga>> {
-		if (ListFilterOption.Downloaded in filterOptions) {
-			// ponytail: pins not applied to the downloaded-only local list
-			return localObserver.observeAll(order, filterOptions, limit)
-		}
-		return db.getFavouritesDao().observeAll(order, filterOptions, limit, pinned)
-			.map { it.toMangaList() }
-	}
-
 	suspend fun getManga(categoryId: Long): List<Manga> {
 		val entities = db.getFavouritesDao().findAll(categoryId)
 		return entities.toMangaList()
 	}
 
-	fun observeAll(
-		categoryId: Long,
-		order: ListSortOrder,
-		filterOptions: Set<ListFilterOption>,
-		limit: Int,
-		pinned: List<Long> = emptyList(),
-	): Flow<List<Manga>> {
-		if (ListFilterOption.Downloaded in filterOptions) {
-			return localObserver.observeAll(categoryId, order, filterOptions, limit)
-		}
-		return db.getFavouritesDao().observeAll(categoryId, order, filterOptions, limit, pinned)
-			.map { it.toMangaList() }
-	}
+	fun observeIndex(categoryId: Long, order: ListSortOrder, filters: Set<ListFilterOption>, pinned: List<Long>) =
+		db.getFavouritesDao().observeIndex(categoryId, order, filters, pinned)
 
-	fun observeAll(
+	suspend fun findRandomManga(
 		categoryId: Long,
-		filterOptions: Set<ListFilterOption>,
-		limit: Int,
-		pinned: List<Long> = emptyList(),
-	): Flow<List<Manga>> {
-		return observeOrder(categoryId)
-			.flatMapLatest { order -> observeAll(categoryId, order, filterOptions, limit, pinned) }
+		filters: Set<ListFilterOption>,
+		maxProgress: Float?,
+		excludeId: Long?,
+	): Manga? {
+		val id = db.getFavouritesDao().findRandomId(categoryId, filters, maxProgress, excludeId) ?: return null
+		return db.getMangaDao().find(id)?.toManga()
 	}
 
 	fun observeMangaCount(): Flow<Int> {
 		return db.getFavouritesDao().observeMangaCount()
 			.distinctUntilChanged()
-	}
-
-	fun observeLibraryCategoryCounts(
-		skipNsfw: Boolean,
-		excludedSources: Set<String> = emptySet(),
-	): Flow<Map<Long, Int>> {
-		val dao = db.getFavouritesDao()
-		val skipMixed = excludedSources.isNotEmpty()
-		val sqlSources = if (skipMixed) excludedSources else listOf("")
-		return combine(
-			dao.observeLibraryCategoryCounts(skipNsfw, skipMixed, sqlSources),
-			dao.observeLibraryMangaCount(skipNsfw, skipMixed, sqlSources),
-		) { perCategory, total ->
-			buildMap(perCategory.size + 1) {
-				put(0L, total)
-				for (entry in perCategory) {
-					put(entry.categoryId, entry.count)
-				}
-			}
-		}.distinctUntilChanged()
 	}
 
 	fun observeCategories(): Flow<List<FavouriteCategory>> = observeCategories(onlyVisible = false)
@@ -474,13 +427,6 @@ class FavouritesRepository @Inject constructor(
 			db.getChaptersDao().gc()
 		}
 		return ReversibleHandle { recoverToCategory(categoryId, ids) }
-	}
-
-	private fun observeOrder(categoryId: Long): Flow<ListSortOrder> {
-		return db.getFavouriteCategoriesDao().observe(categoryId)
-			.filterNotNull()
-			.map { x -> ListSortOrder(x.order, ListSortOrder.NEWEST) }
-			.distinctUntilChanged()
 	}
 
 	suspend fun getCategories(): List<FavouriteCategory> {

@@ -11,14 +11,11 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.appcompat.view.ActionMode
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -28,8 +25,6 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewbinding.ViewBinding
 import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.alternatives.ui.AutoFixService
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
@@ -55,7 +50,6 @@ import org.koitharu.kotatsu.core.util.ext.toSet
 import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.list.ui.model.ExtensionFilter
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
-import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import javax.inject.Inject
@@ -82,8 +76,6 @@ class FavouritesListFragment :
 	val viewModel by viewModels<FavouritesListViewModel>()
 
 	private var selectionController: ListSelectionController? = null
-	private var lazyGridState: LazyGridState? = null
-	private var composeScope: CoroutineScope? = null
 
 	private val selectedIds = mutableStateOf(emptySet<Long>())
 	private val leftInsetPx = mutableIntStateOf(0)
@@ -124,13 +116,7 @@ class FavouritesListFragment :
 			val sortOrder by viewModel.sortOrder.collectAsState()
 			val gridScale by viewModel.gridScale.collectAsState()
 			val titleTapToRead by viewModel.isTitleTapToReadEnabled.collectAsState()
-			val gridState = rememberLazyGridState().also { lazyGridState = it }
-			val scope = rememberCoroutineScope().also { composeScope = it }
-			DisposableEffect(scope) {
-				onDispose {
-					if (composeScope === scope) composeScope = null
-				}
-			}
+			val gridState = rememberLazyGridState()
 
 			val density = LocalDensity.current
 			val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -172,14 +158,13 @@ class FavouritesListFragment :
 		// Standalone FavouritesActivity inflates its toolbar menu once on create before the Room query resolves.
 		viewModel.sortOrder.observe(viewLifecycleOwner, MenuInvalidator(requireActivity()))
 
-		var seenIds = emptySet<Long>()
 		viewModel.state.observe(viewLifecycleOwner) { pageState ->
-			if (pageState.isLoading) return@observe
-			val validIds = viewModel.allLoadedMangaIds().toSet()
+			if (pageState.isLoading || pageState.error != null) return@observe
 			val controller = selectionController
-			if (controller != null) {
-				controller.retainAll(validIds + controller.snapshot().filterNot { it in seenIds })
+			if (controller != null && controller.count > 0) {
+				controller.retainAll(pageState.validIds())
 				if (pendingSelectAll && selectedIds.value.isNotEmpty()) {
+					val validIds = pageState.allMangaModels().mapTo(HashSet()) { it.id }
 					val newlyLoaded = validIds - pendingSelectAllSeen
 					if (newlyLoaded.isNotEmpty()) {
 						controller.addAll(newlyLoaded)
@@ -187,11 +172,11 @@ class FavouritesListFragment :
 					pendingSelectAllSeen = pendingSelectAllSeen + validIds
 					if (!pageState.canLoadMore) {
 						pendingSelectAll = false
+						viewModel.retainSelection(selectedIds.value)
 						pendingSelectAllSeen = emptySet()
 					}
 				}
 			}
-			seenIds = seenIds + validIds
 		}
 
 		viewModel.onError.observeEvent(viewLifecycleOwner, SnackbarErrorObserver(binding.host.composeView, this))
@@ -200,8 +185,6 @@ class FavouritesListFragment :
 
 	override fun onDestroyView() {
 		selectionController = null
-		lazyGridState = null
-		composeScope = null
 		super.onDestroyView()
 	}
 
@@ -214,22 +197,6 @@ class FavouritesListFragment :
 		return insets.consumeAll(
 			WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout(),
 		)
-	}
-
-	fun scrollToTop(smooth: Boolean) {
-		(activity as? AppBarOwner)?.appBar?.setExpanded(true, smooth)
-		val state = lazyGridState ?: return
-		val scope = composeScope ?: return
-		scope.launch {
-			if (smooth) {
-				if (state.firstVisibleItemIndex > 24) {
-					state.scrollToItem(24)
-				}
-				state.animateScrollToItem(0)
-			} else {
-				state.scrollToItem(0)
-			}
-		}
 	}
 
 	// region FavouritesPageActions
@@ -288,10 +255,7 @@ class FavouritesListFragment :
 
 	override fun onTogglePinnedCollapsed() = viewModel.togglePinnedCollapsed()
 
-	override fun onRequestMoreItems() = viewModel.requestMoreItems()
-
-	override fun onRequestAllItems() = viewModel.requestAllItems()
-
+	override fun onVisible(first: Int, last: Int) = viewModel.onVisible(first, last)
 
 	// endregion
 
@@ -299,6 +263,7 @@ class FavouritesListFragment :
 
 	override fun onSelectionChanged(controller: ListSelectionController, count: Int) {
 		selectedIds.value = if (count == 0) emptySet() else controller.peekCheckedIds().toSet()
+		if (!pendingSelectAll || count == 0) viewModel.retainSelection(selectedIds.value)
 		if (count == 0) {
 			pendingSelectAll = false
 			pendingSelectAllSeen = emptySet()
@@ -325,6 +290,8 @@ class FavouritesListFragment :
 		menu.findItem(R.id.action_save)?.isVisible = hasNoLocal
 		menu.findItem(R.id.action_fix)?.isVisible = hasNoLocal
 		menu.findItem(R.id.action_edit_override)?.isVisible = isSingleSelection
+		menu.findItem(R.id.action_select_all)?.isVisible = !pendingSelectAll &&
+			(viewModel.state.value.canLoadMore || controller.count < viewModel.allLoadedMangaIds().size)
 		return super.onPrepareActionMode(controller, mode, menu)
 	}
 
@@ -406,9 +373,9 @@ class FavouritesListFragment :
 
 			R.id.action_select_all -> {
 				val loaded = viewModel.allLoadedMangaIds()
+				pendingSelectAll = viewModel.state.value.canLoadMore
 				controller.addAll(loaded)
-				if (viewModel.state.value.canLoadMore) {
-					pendingSelectAll = true
+				if (pendingSelectAll) {
 					pendingSelectAllSeen = loaded.toSet()
 					viewModel.requestAllItems()
 				}

@@ -1,19 +1,27 @@
 package org.koitharu.kotatsu.details.ui
 
 import android.app.assist.AssistContent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.viewModels
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
-import androidx.fragment.app.commit
 import androidx.fragment.app.commitNow
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -41,6 +49,7 @@ import org.koitharu.kotatsu.databinding.ActivityDetailsExpressiveBinding
 import org.koitharu.kotatsu.details.service.MangaPrefetchService
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.pager.ChaptersPagesSheet
+import org.koitharu.kotatsu.details.ui.pager.ChaptersPagesSheet.Companion.detailsSheetSurfaceColor
 import org.koitharu.kotatsu.download.ui.worker.DownloadStartedObserver
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
@@ -48,6 +57,8 @@ import org.koitharu.kotatsu.settings.compose.rememberDetailsBackdropBlurPref
 import coil3.ImageLoader
 import javax.inject.Inject
 import org.koitharu.kotatsu.core.model.isNsfw
+import com.google.android.material.R as materialR
+import kotlin.math.roundToInt
 
 /**
  * The Material 3 Expressive details screen, rendered entirely with Jetpack Compose. It shares
@@ -219,6 +230,37 @@ class DetailsExpressiveActivity :
 			},
 			onChaptersSheetAnchorMoved = { chaptersSheetTop = it },
 		)
+		val hasSharedBackdrop = viewBinding.composeViewBackdrop != null
+		viewBinding.composeViewBackdrop?.apply {
+			setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+			setContent {
+				org.koitharu.kotatsu.settings.compose.DropSauceTheme {
+					val details by viewModel.mangaDetails.collectAsStateWithLifecycle()
+					val coverRefreshes by viewModel.coverRefreshes.collectAsStateWithLifecycle()
+					val backdropUrl by viewModel.backdropUrl.collectAsStateWithLifecycle()
+					val isBackdropEnabled by rememberBooleanPref(AppSettings.KEY_DETAILS_BACKDROP, true)
+					val backdropBlurAmount by rememberDetailsBackdropBlurPref(AppSettings.KEY_DETAILS_BACKDROP_BLUR_AMOUNT, 2)
+					val surface = MaterialTheme.colorScheme.surface
+					Box(
+						modifier = Modifier
+							.fillMaxSize()
+							.background(surface),
+					) {
+						if (isBackdropEnabled && backdropUrl != null) {
+							ExpressiveBackdrop(
+								url = backdropUrl!!,
+								coverRefreshes = coverRefreshes,
+								manga = details?.toManga(),
+								imageLoader = coil,
+								surface = surface,
+								blurAmount = backdropBlurAmount,
+							)
+						}
+					}
+				}
+			}
+		}
+
 		viewBinding.composeView.setViewCompositionStrategy(
 			ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
 		)
@@ -261,6 +303,7 @@ class DetailsExpressiveActivity :
 					backdropUrl = backdropUrl,
 					isBackdropEnabled = isBackdropEnabled,
 					backdropBlurAmount = backdropBlurAmount,
+					showBackdrop = !hasSharedBackdrop,
 					style = settings.detailsUiMode,
 					topInset = with(density) { topInset.intValue.toDp() },
 					bottomContentPadding = with(density) { bottomInset.intValue.toDp() },
@@ -272,19 +315,57 @@ class DetailsExpressiveActivity :
 		}
 	}
 
-	/**
-	 * Wide screens get the chapters sheet embedded as a permanent right pane. After a rotation or resize
-	 * into the single-column layout the restored pane has no container any more, so it's dropped before
-	 * the fragment manager tries to create its view.
-	 */
+	// Transfer the open sheet when the window gains or loses the chapters pane.
 	private fun setupChaptersPane() {
 		val fm = supportFragmentManager
 		val pane = fm.findFragmentByTag(TAG_CHAPTERS_PANE)
-		if (viewBinding.containerChapters == null) {
-			if (pane != null) fm.commitNow { remove(pane) }
-		} else if (pane == null) {
-			fm.commit { add(R.id.container_chapters, ChaptersPagesSheet(), TAG_CHAPTERS_PANE) }
+		val popup = fm.fragments.filterIsInstance<ChaptersPagesSheet>().firstOrNull { it !== pane }
+		val container = viewBinding.containerChapters
+		if (container == null) {
+			if (pane == null) return
+			val reopen = pane.arguments?.getBoolean(RETURN_TO_SHEET) == true || viewModel.chaptersQuery.value.isNotEmpty()
+			val state = if (reopen) fm.saveFragmentInstanceState(pane) else null
+			fm.commitNow { remove(pane) }
+			if (reopen && popup == null) {
+				ChaptersPagesSheet().apply {
+					setInitialSavedState(state)
+					show(fm, javaClass.name)
+				}
+			}
+			return
 		}
+		styleFloatingChaptersSidebar(container)
+		if (pane != null && popup == null) return
+		val replacement = ChaptersPagesSheet()
+		if (popup != null) {
+			replacement.setInitialSavedState(fm.saveFragmentInstanceState(popup))
+			replacement.arguments = Bundle().apply { putBoolean(RETURN_TO_SHEET, true) }
+		}
+		fm.commitNow {
+			if (popup != null) remove(popup)
+			if (pane != null) remove(pane)
+			add(R.id.container_chapters, replacement, TAG_CHAPTERS_PANE)
+		}
+	}
+
+	private fun styleFloatingChaptersSidebar(container: View) {
+		val density = resources.displayMetrics.density
+		val radius = density * 28f
+		val strokePx = (density * 1f).roundToInt().coerceAtLeast(1)
+		val fillColor = detailsSheetSurfaceColor()
+		val borderColor = ColorUtils.setAlphaComponent(getThemeColor(materialR.attr.colorOutlineVariant), 115)
+		container.background = GradientDrawable().apply {
+			shape = GradientDrawable.RECTANGLE
+			cornerRadius = radius
+			setColor(fillColor)
+		}
+		container.foreground = GradientDrawable().apply {
+			shape = GradientDrawable.RECTANGLE
+			cornerRadius = radius
+			setColor(Color.TRANSPARENT)
+			setStroke(strokePx, borderColor)
+		}
+		container.clipToOutline = true
 	}
 
 	private fun setupSwipeRefresh() {
@@ -337,17 +418,34 @@ class DetailsExpressiveActivity :
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
 		val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+		val safe = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 		topInset.intValue = bars.top
 		bottomInset.intValue = bars.bottom
-		viewBinding.appbar.updatePadding(top = bars.top)
-		viewBinding.containerChapters?.updatePadding(top = bars.top)
-		// The refresh indicator rests just under the status bar, not below the whole top bar.
+		val rtl = v.layoutDirection == View.LAYOUT_DIRECTION_RTL
+		val split = viewBinding.containerChapters != null
+		val left = if (split && rtl) 0 else safe.left
+		val right = if (split && !rtl) 0 else safe.right
+		viewBinding.swipeRefreshLayout.updatePadding(left = left, right = right)
+		viewBinding.appbar.updatePadding(left = left, right = right, top = bars.top)
+		viewBinding.containerChapters?.let { sidebar ->
+			val gapPx = (resources.displayMetrics.density * 14f).roundToInt()
+			val endSafe = if (rtl) safe.left else safe.right
+			sidebar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+				topMargin = bars.top + gapPx
+				bottomMargin = bars.bottom + gapPx
+				marginStart = gapPx / 2
+				marginEnd = endSafe + gapPx
+			}
+		}
+		// Match the rest of the app: rest the refresh indicator just under the status bar (the same
+		// offset the old details screen used), not pushed down below the whole top bar.
 		viewBinding.swipeRefreshLayout.setProgressViewOffset(false, bars.top, bars.top + 180)
 		return insets
 	}
 
 	private companion object {
 		const val TAG_CHAPTERS_PANE = "chapters_pane"
+		const val RETURN_TO_SHEET = "return_to_sheet"
 	}
 
 	private class PrefetchObserver(

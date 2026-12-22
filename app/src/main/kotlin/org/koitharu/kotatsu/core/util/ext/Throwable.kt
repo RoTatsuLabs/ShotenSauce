@@ -12,10 +12,8 @@ import okhttp3.internal.http2.StreamResetException
 import okio.FileNotFoundException
 import okio.ProtocolException
 import org.jsoup.HttpStatusException
-import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.BadBackupFormatException
-import org.koitharu.kotatsu.core.exceptions.CaughtException
 import org.koitharu.kotatsu.core.exceptions.CloudFlareBlockedException
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.exceptions.EmptyHistoryException
@@ -30,7 +28,6 @@ import org.koitharu.kotatsu.core.exceptions.WrapperIOException
 import org.koitharu.kotatsu.core.logs.AppLogger
 import org.koitharu.kotatsu.core.logs.breadcrumb
 import org.koitharu.kotatsu.core.model.isExternalSource
-import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_BOTH_LOCALE_GENRES_NOT_SUPPORTED
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_BOTH_STATES_GENRES_NOT_SUPPORTED
 import org.koitharu.kotatsu.parsers.ErrorMessages.FILTER_MULTIPLE_GENRES_NOT_SUPPORTED
@@ -79,7 +76,6 @@ private fun Throwable.logShownError(displayMessage: String) {
 
 private fun Throwable.getDisplayMessageOrNull(resources: Resources): String? = when (this) {
     is CancellationException -> cause?.getDisplayMessageOrNull(resources) ?: message
-    is CaughtException -> cause.getDisplayMessageOrNull(resources)
     is WrapperIOException -> cause.getDisplayMessageOrNull(resources)
     is ScrobblerAuthRequiredException -> resources.getString(
         R.string.scrobbler_auth_required,
@@ -173,7 +169,6 @@ fun Throwable.getCauseUrl(): String? = when (this) {
     is ParseException -> url
     is NotFoundException -> url
     is TooManyRequestExceptions -> url
-    is CaughtException -> cause.getCauseUrl()
     is WrapperIOException -> cause.getCauseUrl()
     is NoDataReceivedException -> url
     is CloudFlareBlockedException -> url

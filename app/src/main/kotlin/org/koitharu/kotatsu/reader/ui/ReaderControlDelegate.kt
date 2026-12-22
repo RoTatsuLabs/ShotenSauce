@@ -82,7 +82,7 @@ class ReaderControlDelegate(
 		return true
 	}
 
-	fun onKeyUp(keyCode: Int, @Suppress("UNUSED_PARAMETER") event: KeyEvent?): Boolean {
+	fun onKeyUp(keyCode: Int): Boolean {
 		return (keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || keyCode == KeyEvent.KEYCODE_VOLUME_UP)
 			&& settings.isReaderVolumeButtonsEnabled
 	}
@@ -150,7 +150,7 @@ class ReaderControlDelegate(
 		/** Held on either translate button: the page swaps between its translation and the original. */
 		fun onTranslateHold(anchor: android.view.View)
 
-		fun onScrollTimerClick(isLongClick: Boolean)
+		fun onScrollTimerClick()
 
 		fun toggleScreenOrientation()
 

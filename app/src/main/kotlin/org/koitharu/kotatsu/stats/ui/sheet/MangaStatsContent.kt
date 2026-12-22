@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +27,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.settings.compose.asHero
 import org.koitharu.kotatsu.stats.domain.StatsBucket
 import org.koitharu.kotatsu.stats.domain.StatsBucketUnit
 import org.koitharu.kotatsu.stats.ui.StatTile
@@ -61,6 +62,7 @@ fun MangaStatsContent(
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
+			.verticalScroll(rememberScrollState())
 			.padding(start = 20.dp, end = 20.dp, top = 20.dp)
 			.padding(bottom = bottomInset + 20.dp),
 	) {
@@ -107,7 +109,8 @@ fun MangaStatsContent(
 			)
 			Text(
 				text = (bucket?.duration ?: buckets.sumOf { it.duration }).toString(),
-				style = MaterialTheme.typography.headlineMedium.asHero(tabularNumbers = true),
+				style = MaterialTheme.typography.headlineMedium.copy(fontFeatureSettings = "tnum"),
+				fontWeight = FontWeight.Bold,
 				color = MaterialTheme.colorScheme.onSurface,
 			)
 			Spacer(Modifier.height(14.dp))

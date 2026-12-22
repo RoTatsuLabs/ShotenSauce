@@ -25,7 +25,9 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -109,6 +111,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp as lerpFloat
 import androidx.lifecycle.Lifecycle
@@ -140,10 +144,8 @@ import org.koitharu.kotatsu.list.ui.compose.ExpressiveQuickFilterRow
 import org.koitharu.kotatsu.list.ui.compose.rememberFilterChipHeightPx
 import org.koitharu.kotatsu.list.ui.model.CategoryFilter
 import org.koitharu.kotatsu.list.ui.model.EmptyState
-import org.koitharu.kotatsu.list.ui.model.ErrorFooter
 import org.koitharu.kotatsu.list.ui.model.ErrorState
 import org.koitharu.kotatsu.list.ui.model.ListModel
-import org.koitharu.kotatsu.list.ui.model.LoadingFooter
 import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.list.ui.model.QuickFilter
 import org.koitharu.kotatsu.list.ui.model.TipModel
@@ -167,7 +169,7 @@ interface FeedActions {
 	fun onReadClick(item: FeedItem)
 	fun onSwipeMarkRead(item: FeedItem)
 	fun onSwipeRemove(item: FeedItem)
-	fun onRequestMoreItems()
+	fun onVisible(first: Int, last: Int)
 }
 
 private val OuterCorner = 24.dp
@@ -184,7 +186,6 @@ private val SwipeDisabledIconTint = Color(0xFFE0E0E0)
 
 private const val SWIPE_COMMIT_THRESHOLD = 0.38f
 private const val SWIPE_REJECT_RUBBER_LIMIT = 0.18f
-private const val PAGINATION_PREFETCH_DISTANCE = 4
 
 @Composable
 fun FeedScreen(
@@ -196,7 +197,6 @@ fun FeedScreen(
 	lastCheckTimeMillis: Long,
 	undoEpoch: Int,
 	isSwipeEnabled: Boolean,
-	canLoadMore: Boolean,
 	startInset: Dp,
 	endInset: Dp,
 	bottomInset: Dp,
@@ -227,39 +227,54 @@ fun FeedScreen(
 	val isSelecting = selectedIds.isNotEmpty()
 	val isTrackerRunning = workState.isRunning
 	var isFastScrolling by remember { mutableStateOf(false) }
+	var isSwipingRow by remember { mutableStateOf(false) }
 	var viewportHeightPx by remember { mutableIntStateOf(0) }
 
-	// Prevent PullToRefreshBox from pulling while selecting, fast-scrolling, or while the top bar is still collapsed.
-	val blockRefreshConnection = remember(host, isSelecting, isFastScrolling) {
+	// If a slightly diagonal row swipe nudged pull-to-refresh before horizontal lock kicked in,
+	// immediately snap the pull indicator back so lifting the finger can't trigger a refresh.
+	LaunchedEffect(isSwipingRow) {
+		if (isSwipingRow && !isTrackerRunning && pullRefreshState.distanceFraction > 0f) {
+			pullRefreshState.snapTo(0f)
+		}
+	}
+
+	// Prevent PullToRefreshBox from pulling while selecting, fast-scrolling, swiping a row, or while the top bar is still collapsed.
+	val blockRefreshConnection = remember(host, isSelecting, isFastScrolling, isSwipingRow) {
 		object : NestedScrollConnection {
+			override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+				if (isSwipingRow && source == NestedScrollSource.UserInput) {
+					return Offset(0f, available.y)
+				}
+				return Offset.Zero
+			}
+
 			override fun onPostScroll(
 				consumed: Offset,
 				available: Offset,
 				source: NestedScrollSource,
 			): Offset {
 				if (source == NestedScrollSource.UserInput && available.y > 0f) {
-					if (isSelecting || isFastScrolling || !host.isAppBarFullyExpanded()) {
+					if (isSelecting || isFastScrolling || isSwipingRow || !host.isAppBarFullyExpanded()) {
 						return Offset(0f, available.y)
 					}
 				}
 				return Offset.Zero
 			}
+
+			override suspend fun onPreFling(available: Velocity): Velocity {
+				if (isSwipingRow) {
+					return available
+				}
+				return Velocity.Zero
+			}
 		}
 	}
 
-	// Paging: load the next slice when within 4 items of the bottom, or if the list doesn't fill the screen yet.
-	val shouldLoadMore by remember(listState, items, canLoadMore) {
-		derivedStateOf {
-			if (!canLoadMore || items.isEmpty()) return@derivedStateOf false
-			val layoutInfo = listState.layoutInfo
-			val lastVisible = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: return@derivedStateOf false
-			lastVisible >= layoutInfo.totalItemsCount - 1 - PAGINATION_PREFETCH_DISTANCE || !listState.canScrollForward
-		}
-	}
-	LaunchedEffect(shouldLoadMore, items) {
-		if (shouldLoadMore) {
-			actions.onRequestMoreItems()
-		}
+	LaunchedEffect(listState, actions) {
+		snapshotFlow {
+			val visible = listState.layoutInfo.visibleItemsInfo
+			if (visible.isEmpty()) null else listState.firstVisibleItemIndex to visible.last().index
+		}.collect { bounds -> bounds?.let { actions.onVisible(it.first, it.second) } }
 	}
 
 	val startPad = startInset + listSpacingNormal
@@ -272,7 +287,7 @@ fun FeedScreen(
 		320.dp
 	}
 
-	val hasFeedEntries = remember(items) { items.any { it is FeedItem } }
+	val hasFeedEntries = remember(items) { items.any { it is FeedItem || it is FeedSlot } }
 
 	PullToRefreshBox(
 		isRefreshing = isTrackerRunning,
@@ -358,6 +373,11 @@ fun FeedScreen(
 							)
 						}
 
+						is FeedSlot -> Spacer(
+							Modifier.fillMaxWidth().padding(start = startPad, end = endPad, bottom = JoinedGap)
+								.height(80.dp).background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(OuterCorner)),
+						)
+
 						is FeedItem -> {
 							val prevItem = items.getOrNull(index - 1) as? FeedItem
 							val nextItem = items.getOrNull(index + 1) as? FeedItem
@@ -376,6 +396,7 @@ fun FeedScreen(
 								bottomGap = bottomGap,
 								isSelecting = isSelecting,
 								isSwipeEnabled = isSwipeEnabled && !isSelecting,
+								onSwipeDraggingChanged = { isSwipingRow = it },
 								undoEpoch = undoEpoch,
 								imageLoader = imageLoader,
 								actions = actions,
@@ -424,25 +445,6 @@ fun FeedScreen(
 								.defaultMinSize(minHeight = stateMinHeight)
 								.padding(start = startPad, end = endPad),
 						)
-
-						is LoadingFooter -> Box(
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(vertical = 16.dp),
-							contentAlignment = Alignment.Center,
-						) {
-							LoadingIndicator()
-						}
-
-						is ErrorFooter -> Text(
-							text = model.exception.getDisplayMessage(context.resources),
-							style = MaterialTheme.typography.bodyMedium,
-							color = MaterialTheme.colorScheme.error,
-							textAlign = TextAlign.Center,
-							modifier = Modifier
-								.fillMaxWidth()
-								.padding(horizontal = 24.dp, vertical = 12.dp),
-						)
 					}
 				}
 			}
@@ -469,11 +471,10 @@ private fun feedItemKey(model: ListModel, index: Int): Any = when (model) {
 	is FeedUpdatedBar -> "updated_pill"
 	is FeedSection -> "sec:${model.key}"
 	is FeedItem -> model.id
+	is FeedSlot -> model.id
 	is LoadingState -> "state_loading"
 	is EmptyState -> "state_empty"
 	is ErrorState -> "state_error"
-	is LoadingFooter -> "footer_loading"
-	is ErrorFooter -> "footer_error"
 	else -> "other:$index"
 }
 
@@ -484,7 +485,6 @@ private fun feedContentType(model: ListModel): String = when (model) {
 	is FeedSection -> "section"
 	is FeedItem -> "feed_item"
 	is LoadingState, is EmptyState, is ErrorState -> "state"
-	is LoadingFooter, is ErrorFooter -> "footer"
 	else -> "other"
 }
 
@@ -663,6 +663,7 @@ private fun FeedEntryRow(
 	bottomGap: Dp,
 	isSelecting: Boolean,
 	isSwipeEnabled: Boolean,
+	onSwipeDraggingChanged: (Boolean) -> Unit,
 	undoEpoch: Int,
 	imageLoader: ImageLoader,
 	actions: FeedActions,
@@ -676,6 +677,7 @@ private fun FeedEntryRow(
 	val scope = rememberCoroutineScope()
 	val currentItem by rememberUpdatedState(item)
 	val currentActions by rememberUpdatedState(actions)
+	val currentOnSwipeDraggingChanged by rememberUpdatedState(onSwipeDraggingChanged)
 
 	val errorDotColor = remember(context, LocalConfiguration.current.uiMode) {
 		Color(context.getThemeColor(appcompatR.attr.colorError))
@@ -695,6 +697,9 @@ private fun FeedEntryRow(
 
 	// Horizontal swipe state with crisp exit tween (zero spring-tail lag), cancel safety, and Undo slide-back
 	var rowWidthPx by remember { mutableIntStateOf(0) }
+	val swipeThreshold by remember(density) {
+		derivedStateOf { minOf(rowWidthPx * SWIPE_COMMIT_THRESHOLD, with(density) { 160.dp.toPx() }) }
+	}
 	val rawDragX = remember { Animatable(0f) }
 	var isDraggingSwipe by remember { mutableStateOf(false) }
 	var wasUnreadAtDragStart by remember { mutableStateOf(item.isNew) }
@@ -713,6 +718,14 @@ private fun FeedEntryRow(
 			if (isDismissed || rawDragX.value != 0f) {
 				isDismissed = false
 				rawDragX.animateTo(0f, swipeSettleSpec)
+			}
+		}
+	}
+
+	DisposableEffect(Unit) {
+		onDispose {
+			if (isDraggingSwipe) {
+				currentOnSwipeDraggingChanged(false)
 			}
 		}
 	}
@@ -747,7 +760,7 @@ private fun FeedEntryRow(
 					}
 				}
 			} else if (dx != 0f) {
-				val passed = abs(dx) >= SWIPE_COMMIT_THRESHOLD * width
+				val passed = abs(dx) >= swipeThreshold
 				if (passed && !confirmHapticFired) {
 					confirmHapticFired = true
 					view.hapticFeedback(HapticEffect.CONFIRM)
@@ -773,7 +786,7 @@ private fun FeedEntryRow(
 	val detachThresholdPx = with(density) { 44.dp.toPx() }
 	val detachFraction by remember(detachThresholdPx) {
 		derivedStateOf {
-			val dx = computeEffectiveDx(rawDragX.value, rowWidthPx, wasUnreadAtDragStart, isDismissed, rejectShake.value)
+			val dx = computeEffectiveDx(rawDragX.value, rowWidthPx, swipeThreshold, wasUnreadAtDragStart, isDismissed, rejectShake.value)
 			if (rowWidthPx > 0) (abs(dx) / detachThresholdPx).coerceIn(0f, 1f) else 0f
 		}
 	}
@@ -830,6 +843,7 @@ private fun FeedEntryRow(
 				val dx = computeEffectiveDx(
 					dx = rawDragX.value,
 					widthPx = rowWidthPx,
+					thresholdPx = swipeThreshold,
 					wasUnread = wasUnreadAtDragStart,
 					dismissed = isDismissed,
 					shake = rejectShake.value,
@@ -866,7 +880,7 @@ private fun FeedEntryRow(
 
 				val iconBasePx = 22.dp.toPx()
 				if (revealedWidth >= iconBasePx * 0.9f) {
-					val progress = (abs(dx) / (size.width * SWIPE_COMMIT_THRESHOLD)).coerceIn(0f, 1f)
+					val progress = (abs(dx) / swipeThreshold.coerceAtLeast(1f)).coerceIn(0f, 1f)
 					val pop = badgePop.value.coerceAtLeast(0f)
 					val cx = (left + right) / 2f
 					val cy = size.height / 2f
@@ -900,46 +914,91 @@ private fun FeedEntryRow(
 				if (isSwipeEnabled) {
 					Modifier.pointerInput(Unit) {
 						val velocityTracker = VelocityTracker()
-						detectHorizontalDragGestures(
-							onDragStart = {
-								if (isDismissed) return@detectHorizontalDragGestures
-								velocityTracker.resetTracking()
-								wasUnreadAtDragStart = currentItem.isNew
-								confirmHapticFired = false
-								rejectHapticFired = false
-								isDraggingSwipe = true
-								scope.launch {
-									badgePop.snapTo(0f)
-									rejectShake.snapTo(0f)
+						val touchSlop = viewConfiguration.touchSlop
+						awaitEachGesture {
+							val down = awaitFirstDown(requireUnconsumed = false)
+							if (isDismissed) return@awaitEachGesture
+							var totalDx = 0f
+							var totalDy = 0f
+							var lockedHorizontal = false
+							var cancelled = false
+							var lastPos = down.position
+							while (true) {
+								val event = awaitPointerEvent()
+								val change = event.changes.firstOrNull { it.id == down.id } ?: run {
+									cancelled = true
+									break
 								}
-							},
-							onHorizontalDrag = { change, dragAmount ->
-								if (isDismissed) return@detectHorizontalDragGestures
-								change.consume()
-								velocityTracker.addPosition(change.uptimeMillis, change.position)
-								scope.launch {
-									rawDragX.snapTo(rawDragX.value + dragAmount)
+								if (!change.pressed) {
+									break
 								}
-							},
-							onDragCancel = {
+								val step = change.position - lastPos
+								lastPos = change.position
+								totalDx += step.x
+								totalDy += step.y
+								val absX = abs(totalDx)
+								val absY = abs(totalDy)
+								if (absX >= touchSlop * 0.6f && absX > absY * 1.15f) {
+									lockedHorizontal = true
+									change.consume()
+									velocityTracker.resetTracking()
+									velocityTracker.addPosition(change.uptimeMillis, change.position)
+									wasUnreadAtDragStart = currentItem.isNew
+									confirmHapticFired = false
+									rejectHapticFired = false
+									isDraggingSwipe = true
+									currentOnSwipeDraggingChanged(true)
+									scope.launch {
+										badgePop.snapTo(0f)
+										rejectShake.snapTo(0f)
+										rawDragX.snapTo(rawDragX.value + totalDx)
+									}
+									break
+								} else if (absY >= touchSlop && absY >= absX) {
+									// Vertical scroll won: hand off cleanly to LazyColumn.
+									return@awaitEachGesture
+								}
+							}
+							if (!lockedHorizontal) return@awaitEachGesture
+							try {
+								while (true) {
+									val event = awaitPointerEvent()
+									val change = event.changes.firstOrNull { it.id == down.id } ?: run {
+										cancelled = true
+										break
+									}
+									if (!change.pressed) {
+										change.consume()
+										break
+									}
+									val dragAmount = change.position.x - lastPos.x
+									lastPos = change.position
+									change.consume()
+									velocityTracker.addPosition(change.uptimeMillis, change.position)
+									scope.launch {
+										rawDragX.snapTo(rawDragX.value + dragAmount)
+									}
+								}
+							} finally {
 								isDraggingSwipe = false
+								currentOnSwipeDraggingChanged(false)
+							}
+							if (cancelled) {
 								scope.launch {
 									launch { badgePop.animateTo(0f, spring(stiffness = 900f)) }
 									rawDragX.animateTo(0f, swipeSettleSpec)
 								}
-							},
-							onDragEnd = {
-								isDraggingSwipe = false
+							} else {
 								val width = rowWidthPx
 								val dx = rawDragX.value
 								val vx = velocityTracker.calculateVelocity().x.coerceIn(-5000f, 5000f)
-								if (width > 0 && dx <= -SWIPE_COMMIT_THRESHOLD * width && wasUnreadAtDragStart) {
+								if (width > 0 && dx <= -swipeThreshold && wasUnreadAtDragStart) {
 									currentActions.onSwipeMarkRead(currentItem)
 									scope.launch {
 										launch { badgePop.animateTo(0f, spring(stiffness = 700f)) }
 										rawDragX.animateTo(0f, swipeSettleSpec, initialVelocity = vx * 0.35f)
 									}
-								} else if (width > 0 && dx >= SWIPE_COMMIT_THRESHOLD * width) {
+								} else if (width > 0 && dx >= swipeThreshold) {
 									val remaining = (width - dx).coerceAtLeast(0f)
 									val speedPxPerSec = maxOf(vx, width * 4.2f)
 									val exitDurationMs = ((remaining / speedPxPerSec) * 1000f).roundToInt().coerceIn(70, 145)
@@ -959,8 +1018,8 @@ private fun FeedEntryRow(
 										rawDragX.animateTo(0f, swipeSettleSpec, initialVelocity = vx * 0.4f)
 									}
 								}
-							},
-						)
+							}
+						}
 					}
 				} else {
 					Modifier
@@ -978,6 +1037,7 @@ private fun FeedEntryRow(
 					translationX = computeEffectiveDx(
 						dx = rawDragX.value,
 						widthPx = rowWidthPx,
+						thresholdPx = swipeThreshold,
 						wasUnread = wasUnreadAtDragStart,
 						dismissed = isDismissed,
 						shake = rejectShake.value,
@@ -1312,7 +1372,11 @@ private fun FeedChaptersBlock(
 								onLongClick = onLongPress,
 							)
 							.drawBehind {
-								val x = 4.dp.toPx()
+								val x = if (layoutDirection == LayoutDirection.Rtl) {
+									size.width - 4.dp.toPx()
+								} else {
+									4.dp.toPx()
+								}
 								val strokeW = 2.dp.toPx()
 								drawLine(
 									color = railColor,
@@ -1609,6 +1673,7 @@ private fun FeedErrorState(
 private fun computeEffectiveDx(
 	dx: Float,
 	widthPx: Int,
+	thresholdPx: Float,
 	wasUnread: Boolean,
 	dismissed: Boolean,
 	shake: Float,
@@ -1621,7 +1686,6 @@ private fun computeEffectiveDx(
 	}
 
 	dx < 0f -> {
-		val thresholdPx = widthPx * SWIPE_COMMIT_THRESHOLD
 		val absDx = abs(dx)
 		if (absDx <= thresholdPx) {
 			dx

@@ -1,14 +1,7 @@
 package org.koitharu.kotatsu.core.model
 
 import android.content.Context
-import android.os.Build
-import android.text.SpannableStringBuilder
-import android.text.style.ImageSpan
-import android.widget.TextView
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
-import androidx.core.content.ContextCompat
-import androidx.core.text.inSpans
 import eu.kanade.tachiyomi.source.online.HttpSource
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
@@ -21,7 +14,6 @@ import org.koitharu.kotatsu.mihon.MihonExtensionManager
 import org.koitharu.kotatsu.mihon.model.MihonMangaSource
 import org.koitharu.kotatsu.parsers.model.ContentType
 import org.koitharu.kotatsu.parsers.model.MangaSource
-import java.util.Locale
 
 data object LocalMangaSource : MangaSource {
 	override val name = "LOCAL"
@@ -108,13 +100,6 @@ val MangaSource.homeUrl: String?
 		else -> null
 	}?.takeIf { it.isHttpUrl() }
 
-val MangaSource.isBroken: Boolean
-	get() = when (unwrap()) {
-		is MissingMangaSource -> true
-		UnknownMangaSource -> true
-		else -> false
-	}
-
 val MangaSource.isLocal: Boolean
 	get() = unwrap() == LocalMangaSource
 
@@ -157,13 +142,6 @@ tailrec fun MangaSource.unwrap(): MangaSource = if (this is MangaSourceInfo) {
 	mangaSource.unwrap()
 } else {
 	this
-}
-
-/** Returns null for "all" and other codes that are not a language. */
-fun MangaSource.getLocale(): Locale? {
-	val lang = (unwrap() as? MihonMangaSource)?.language ?: return null
-	if (lang == "all" || (lang.length > 3 && !lang.contains('-'))) return null
-	return Locale.forLanguageTag(lang).takeIf { it.language.length in 2..3 }
 }
 
 fun MangaSource.getSummary(context: Context): String? = when (val source = unwrap()) {
@@ -251,17 +229,4 @@ private fun MissingMangaSource.cachedDisplayNameOrNull(): String? {
 	if (!name.startsWith("MIHON_")) return null
 	val parts = name.removePrefix("MIHON_").split(':', limit = 2)
 	return parts.getOrNull(1)?.ifBlank { null }
-}
-
-fun SpannableStringBuilder.appendIcon(textView: TextView, @DrawableRes resId: Int): SpannableStringBuilder {
-	val icon = ContextCompat.getDrawable(textView.context, resId) ?: return this
-	icon.setTintList(textView.textColors)
-	val size = textView.lineHeight
-	icon.setBounds(0, 0, size, size)
-	val alignment = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-		ImageSpan.ALIGN_CENTER
-	} else {
-		ImageSpan.ALIGN_BOTTOM
-	}
-	return inSpans(ImageSpan(icon, alignment)) { append(' ') }
 }

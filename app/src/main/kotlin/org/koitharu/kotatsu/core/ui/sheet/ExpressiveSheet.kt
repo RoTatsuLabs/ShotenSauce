@@ -16,11 +16,13 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.lerp
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.list.ui.compose.dropSauceChipBorder
+import org.koitharu.kotatsu.list.ui.compose.dropSauceFilterChipShapes
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
 import org.koitharu.kotatsu.settings.compose.LocalSettingsItemColor
@@ -186,6 +190,8 @@ fun SheetChips(
 			FilterChip(
 				selected = chip.isChecked,
 				onClick = { onClick(index) },
+				shapes = dropSauceFilterChipShapes(),
+				border = dropSauceChipBorder(selected = chip.isChecked),
 				label = {
 					Text(
 						text = if (chip.count == null) {
@@ -232,6 +238,9 @@ class SheetAction(
 	@DrawableRes val icon: Int,
 	val label: String,
 	val checked: Boolean = false,
+	@DrawableRes val secondaryIcon: Int? = null,
+	val secondaryContentDescription: String? = null,
+	val onSecondaryClick: (() -> Unit)? = null,
 	val onClick: () -> Unit,
 )
 
@@ -331,25 +340,58 @@ private fun ActionTile(
 		contentColor = content,
 		interactionSource = interactionSource,
 	) {
-		Column(
-			modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
-			horizontalAlignment = Alignment.CenterHorizontally,
-			verticalArrangement = Arrangement.Center,
-		) {
-			Icon(
-				painter = painterResource(action.icon),
-				contentDescription = null,
-				tint = iconTint,
-				modifier = Modifier.size(26.dp),
-			)
-			Spacer(Modifier.height(6.dp))
-			Text(
-				text = action.label,
-				style = MaterialTheme.typography.labelMedium,
-				textAlign = TextAlign.Center,
-				maxLines = 2,
-				overflow = TextOverflow.Ellipsis,
-			)
+		Box(modifier = Modifier.fillMaxSize()) {
+			Column(
+				modifier = Modifier
+					.align(Alignment.Center)
+					.padding(horizontal = 8.dp, vertical = 14.dp),
+				horizontalAlignment = Alignment.CenterHorizontally,
+				verticalArrangement = Arrangement.Center,
+			) {
+				Icon(
+					painter = painterResource(action.icon),
+					contentDescription = null,
+					tint = iconTint,
+					modifier = Modifier.size(26.dp),
+				)
+				Spacer(Modifier.height(6.dp))
+				Text(
+					text = action.label,
+					style = MaterialTheme.typography.labelMedium,
+					textAlign = TextAlign.Center,
+					maxLines = 2,
+					overflow = TextOverflow.Ellipsis,
+				)
+			}
+			if (action.secondaryIcon != null && action.onSecondaryClick != null) {
+				val badgeContainer by animateColorAsState(
+					targetValue = if (action.checked) cs.onPrimary.copy(alpha = 0.2f) else cs.surfaceContainerHighest,
+					animationSpec = motion.fastEffectsSpec(),
+					label = "tileSecondaryContainer",
+				)
+				// Shift slightly inward as the tile corners round to 32dp so the badge never kisses the curved edge.
+				val badgeInset = lerp(7.dp, 11.dp, fraction.coerceIn(0f, 1f))
+				Box(
+					modifier = Modifier
+						.align(Alignment.TopEnd)
+						.padding(top = badgeInset, end = badgeInset)
+						.size(26.dp)
+						.clip(CircleShape)
+						.background(badgeContainer)
+						.clickable {
+							haptic(HapticEffect.CLICK)
+							action.onSecondaryClick.invoke()
+						},
+					contentAlignment = Alignment.Center,
+				) {
+					Icon(
+						painter = painterResource(action.secondaryIcon),
+						contentDescription = action.secondaryContentDescription,
+						tint = content,
+						modifier = Modifier.size(14.dp),
+					)
+				}
+			}
 		}
 	}
 }

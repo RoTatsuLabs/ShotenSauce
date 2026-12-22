@@ -51,9 +51,11 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.data.index.LocalMangaIndex
 import org.koitharu.kotatsu.local.domain.model.LocalManga
+import org.koitharu.kotatsu.mihon.ExtensionCrashGuard
 import org.koitharu.kotatsu.parsers.util.suspendlazy.getOrNull
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordRpcManager
 import org.koitharu.kotatsu.secret.SecretSpace
+import org.koitharu.kotatsu.settings.compose.DropSauceFonts
 import org.koitharu.kotatsu.settings.work.WorkScheduleManager
 import org.koitharu.kotatsu.widget.common.WidgetThemeWatcher
 import org.koitharu.kotatsu.scrobbling.smartcategories.SmartCategoriesController
@@ -115,6 +117,7 @@ open class BaseApp : Application(), Configuration.Provider {
 
 	override fun onCreate() {
 		super.onCreate()
+		DropSauceFonts.useSystemFont = settings.isSystemFontEnabled
 		PlatformRegistry.applicationContext = this // TODO replace with OkHttp.initialize
 		if (ACRA.isACRASenderServiceProcess() || SecretSpace.isRestartProcess) {
 			return
@@ -185,6 +188,7 @@ open class BaseApp : Application(), Configuration.Provider {
 				reportDialogClass = CrashDialogActivity::class.java
 			}
 		}
+		ExtensionCrashGuard.install()
 	}
 
 	/**

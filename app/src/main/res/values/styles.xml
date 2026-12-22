@@ -216,12 +216,6 @@
 
 	<style name="Widget.Kotatsu.Chip.Assist" parent="Widget.Material3.Chip.Assist" />
 
-	<style name="Widget.Kotatsu.Chip.Dropdown" parent="Widget.Material3.Chip.Assist">
-		<item name="closeIconVisible">true</item>
-		<item name="closeIcon">@drawable/ic_expand_more</item>
-		<item name="chipIconVisible">true</item>
-	</style>
-
 	<!-- Top bars blend with the window background instead of painting a lighter surface scrim /
 	     lift tint, which read as a jarring grey "overlay" when collapsing on the black theme. -->
 	<style name="Widget.Kotatsu.AppBarLayout" parent="Widget.Material3.AppBarLayout">
@@ -235,24 +229,24 @@
 		<item name="contentScrim">?android:attr/colorBackground</item>
 		<item name="statusBarScrim">?android:attr/colorBackground</item>
 		<item name="titleCollapseMode">scale</item>
-		<item name="expandedTitleTextAppearance">@style/TextAppearance.Kotatsu.ExpandedTitle</item>
-		<item name="collapsedTitleTextAppearance">@style/TextAppearance.Kotatsu.CollapsedTitle</item>
+		<item name="expandedTitleTextAppearance">?attr/textAppearanceExpandedTitle</item>
+		<item name="collapsedTitleTextAppearance">?attr/textAppearanceCollapsedTitle</item>
 	</style>
 
 	<style name="Widget.Kotatsu.CollapsingToolbar.Medium" parent="Widget.Material3.CollapsingToolbar.Medium">
 		<item name="contentScrim">?android:attr/colorBackground</item>
 		<item name="statusBarScrim">?android:attr/colorBackground</item>
 		<item name="titleCollapseMode">scale</item>
-		<item name="expandedTitleTextAppearance">@style/TextAppearance.Kotatsu.ExpandedTitle</item>
-		<item name="collapsedTitleTextAppearance">@style/TextAppearance.Kotatsu.CollapsedTitle</item>
+		<item name="expandedTitleTextAppearance">?attr/textAppearanceExpandedTitle</item>
+		<item name="collapsedTitleTextAppearance">?attr/textAppearanceCollapsedTitle</item>
 	</style>
 
 	<style name="Widget.Kotatsu.CollapsingToolbar.Large" parent="Widget.Material3.CollapsingToolbar.Large">
 		<item name="contentScrim">?android:attr/colorBackground</item>
 		<item name="statusBarScrim">?android:attr/colorBackground</item>
 		<item name="titleCollapseMode">scale</item>
-		<item name="expandedTitleTextAppearance">@style/TextAppearance.Kotatsu.ExpandedTitle.Large</item>
-		<item name="collapsedTitleTextAppearance">@style/TextAppearance.Kotatsu.CollapsedTitle</item>
+		<item name="expandedTitleTextAppearance">?attr/textAppearanceExpandedTitleLarge</item>
+		<item name="collapsedTitleTextAppearance">?attr/textAppearanceCollapsedTitle</item>
 	</style>
 
 	<!-- Top-bar header styles (expanded & collapsed). Both use the same baked static
@@ -289,34 +283,6 @@
 		<item name="android:minHeight">42dp</item>
 	</style>
 
-	<style name="Widget.Kotatsu.Button.ExtensionAction" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
-		<item name="backgroundTint">@color/bg_extension_action_button</item>
-		<item name="iconTint">?attr/colorTopBarIcon</item>
-	</style>
-
-	<style name="Widget.Kotatsu.ToggleButton" parent="Widget.Material3Expressive.Button.OutlinedButton">
-		<item name="android:checkable">true</item>
-		<item name="android:textAlignment">textStart</item>
-		<item name="iconPadding">16dp</item>
-	</style>
-
-	<style name="Widget.Kotatsu.ToggleButton.Vertical">
-		<item name="android:textAlignment">center</item>
-		<item name="iconPadding">2dp</item>
-		<item name="android:singleLine">false</item>
-		<item name="iconGravity">top</item>
-		<item name="android:paddingTop">12dp</item>
-		<item name="android:paddingBottom">10dp</item>
-		<item name="android:paddingStart">6dp</item>
-		<item name="android:paddingEnd">6dp</item>
-		<item name="android:elegantTextHeight">false</item>
-		<item name="shapeAppearance">?shapeAppearanceCornerMedium</item>
-		<!-- Accent-coloured selection instead of the default light/white fill -->
-		<item name="backgroundTint">@color/sel_toggle_button_bg</item>
-		<item name="android:textColor">@color/sel_toggle_button_fg</item>
-		<item name="iconTint">@color/sel_toggle_button_fg</item>
-	</style>
-
 	<!-- Voice picker dots: selection follows the app accent, like the rest of the reader panels -->
 	<style name="Widget.Kotatsu.TtsVoiceButton" parent="Widget.Material3.Button.OutlinedButton">
 		<item name="backgroundTint">@color/sel_tts_voice_bg</item>
@@ -327,10 +293,6 @@
 		<item name="android:minWidth">0dp</item>
 		<item name="android:paddingStart">0dp</item>
 		<item name="android:paddingEnd">0dp</item>
-	</style>
-
-	<style name="Widget.Kotatsu.MaterialButtonToggleGroup.RectEdges" parent="Widget.Material3Expressive.MaterialButtonToggleGroup">
-		<item name="shapeAppearance">@xml/kotatsu_m3e_button_group_outer_shape</item>
 	</style>
 
 	<style name="Widget.Kotatsu.ReaderFloatingToolbar" parent="Widget.Material3.FloatingToolbar">
@@ -385,19 +347,6 @@
 		<item name="android:paddingEnd">?android:listPreferredItemPaddingEnd</item>
 	</style>
 
-	<style name="Widget.Kotatsu.TwoLinesItemView" parent="">
-		<item name="backgroundFillColor">@color/list_item_background_color</item>
-		<item name="shapeAppearance">?attr/shapeAppearanceCornerLarge</item>
-		<item name="android:insetRight">6dp</item>
-		<item name="android:insetLeft">6dp</item>
-		<item name="android:insetTop">2dp</item>
-		<item name="android:insetBottom">2dp</item>
-		<item name="android:orientation">horizontal</item>
-		<item name="android:textColor">@color/list_item_text_color</item>
-		<item name="titleTextAppearance">?attr/textAppearanceTitleSmall</item>
-		<item name="subtitleTextAppearance">?attr/textAppearanceBodySmall</item>
-	</style>
-
 	<style name="Widget.Kotatsu.ImageView.Cover" parent="Widget.MaterialComponents.ShapeableImageView">
 		<item name="aspectRationHeight">18</item>
 		<item name="aspectRationWidth">13</item>
@@ -415,11 +364,6 @@
 		<item name="android:textColor">@color/kotatsu_onSurface</item>
 		<item name="android:textSize">11sp</item>
 		<item name="android:textStyle">bold</item>
-	</style>
-
-	<style name="ThemeOverlay.Kotatsu.ActionMode" parent="">
-		<item name="colorOnSurface">?attr/colorOnSurfaceVariant</item>
-		<item name="colorControlNormal">?attr/colorOnSurfaceVariant</item>
 	</style>
 
 	<!-- Toolbar treatment. The framework tints a toolbar's navigation ("back/close") and overflow
@@ -607,6 +551,109 @@
 		<item name="android:lineHeight" tools:targetApi="p">16sp</item>
 		<item name="lineHeight">16sp</item>
 		<item name="android:letterSpacing">0.04545</item>
+	</style>
+
+	<!-- System font variants (applied by ThemeOverlay.Kotatsu.SystemFont) — inherit directly
+	     from Material 3 defaults so both typeface and font sizes match the system scale. -->
+
+	<style name="TextAppearance.Kotatsu.SystemFont.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+		<item name="android:textFontWeight" tools:targetApi="p">700</item>
+		<item name="android:textStyle">bold</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+		<item name="android:textFontWeight" tools:targetApi="p">700</item>
+		<item name="android:textStyle">bold</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+		<item name="android:fontFamily">sans-serif-medium</item>
+		<item name="fontFamily">sans-serif-medium</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.TitleSmall" parent="TextAppearance.Material3.TitleSmall">
+		<item name="android:fontFamily">sans-serif-medium</item>
+		<item name="fontFamily">sans-serif-medium</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.BodySmall" parent="TextAppearance.Material3.BodySmall">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+		<item name="android:fontFamily">sans-serif-medium</item>
+		<item name="fontFamily">sans-serif-medium</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+		<item name="android:fontFamily">sans-serif-medium</item>
+		<item name="fontFamily">sans-serif-medium</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+		<item name="android:fontFamily">sans-serif-medium</item>
+		<item name="fontFamily">sans-serif-medium</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.ExpandedTitle" parent="TextAppearance.Material3.HeadlineSmall">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+		<item name="android:textFontWeight" tools:targetApi="p">700</item>
+		<item name="android:textStyle">bold</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.ExpandedTitle.Large" parent="TextAppearance.Material3.HeadlineMedium">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+		<item name="android:textFontWeight" tools:targetApi="p">700</item>
+		<item name="android:textStyle">bold</item>
+	</style>
+
+	<style name="TextAppearance.Kotatsu.SystemFont.CollapsedTitle" parent="TextAppearance.Material3.TitleLarge">
+		<item name="android:fontFamily">sans-serif</item>
+		<item name="fontFamily">sans-serif</item>
+		<item name="android:textFontWeight" tools:targetApi="p">700</item>
+		<item name="android:textStyle">bold</item>
 	</style>
 
 	<style name="TextAppearance.Kotatsu.GridTitle" parent="TextAppearance.Material3.TitleSmall" />

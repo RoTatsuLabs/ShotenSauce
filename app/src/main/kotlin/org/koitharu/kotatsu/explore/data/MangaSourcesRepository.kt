@@ -110,11 +110,6 @@ class MangaSourcesRepository @Inject constructor(
 		buildSortedSourceInfoList(mihon + ln)
 	}.distinctUntilChanged()
 
-	fun observeAll(): Flow<List<Pair<MangaSource, Boolean>>> =
-		combine(observeMihonSources(), observeLnSources()) { mihon, ln ->
-			(mihon + ln).map { it to true }
-		}
-
 	fun setIsPinned(sources: Collection<MangaSource>, isPinned: Boolean): ReversibleHandle {
 		val before = getPinnedSourceKeys()
 		val updated = before.toMutableList()
@@ -277,6 +272,26 @@ class MangaSourcesRepository @Inject constructor(
 		val activeLang = resolveActiveMihonLanguage(siblings.map { it.language }, stored, appLanguage)
 		val active = siblings.firstOrNull { it.language == activeLang } ?: mihon
 		return ResolvedSource(active, active.languageDisplayName)
+	}
+
+	/**
+	 * Returns all language variants of [source] (same package + source name), sorted alphabetically
+	 * by native display name. Empty for non-Mihon or single-language sources.
+	 */
+	fun getLanguageVariants(source: MangaSource): List<MihonMangaSource> {
+		val mihon = source.unwrapMihon() ?: return emptyList()
+		val manager = mihonExtensionManager ?: return emptyList()
+		manager.initialize()
+		val siblings = manager.getMihonMangaSources()
+			.filter { it.pkgName == mihon.pkgName && it.catalogueSource.name == mihon.catalogueSource.name }
+		return if (siblings.size > 1) siblings.sortedBy { it.languageDisplayName.lowercase() } else emptyList()
+	}
+
+	/** Persists [language] as the active variant for [source] and returns the resolved source. */
+	fun setActiveLanguage(source: MangaSource, language: String): ResolvedSource {
+		val mihon = source.unwrapMihon() ?: return ResolvedSource(source, null)
+		settings.setMihonActiveLang(mihon.pkgName, mihon.catalogueSource.name, language)
+		return resolveActiveSource(source)
 	}
 
 	/** Novel plugins mixed straight into Explore alongside manga sources. */

@@ -151,7 +151,6 @@ class ListConfigBottomSheet : BaseAdaptiveSheet<SheetListModeBinding>() {
 					modifier = Modifier.padding(top = 12.dp),
 					icon = R.drawable.ic_list_group,
 					shape = RoundedCornerShape(24.dp),
-					enabled = viewModel.isGroupingAvailable,
 				)
 			}
 
@@ -220,7 +219,7 @@ class ListConfigBottomSheet : BaseAdaptiveSheet<SheetListModeBinding>() {
 		/** Modes in display order, each with its label. */
 		val LIST_MODES = listOf(
 			ListMode.LIST to R.string.compact,
-			ListMode.DETAILED_LIST to R.string.details,
+			ListMode.DETAILED_LIST to R.string.detailed_list,
 			ListMode.GRID to R.string.grid,
 			ListMode.COVER_ONLY to R.string.cover_only,
 		)

@@ -10,7 +10,13 @@ import android.view.ViewGroup
 import androidx.activity.ComponentDialog
 import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -390,11 +396,21 @@ fun DialogCornerButton(
 				scaleY = scale
 			},
 	) {
-		Icon(
-			painter = action.icon,
-			contentDescription = action.label,
-			modifier = Modifier.size(CornerIconSize),
-		)
+		AnimatedContent(
+			targetState = action.label to action.icon,
+			contentKey = { it.first },
+			transitionSpec = {
+				(fadeIn(motion.fastEffectsSpec()) + scaleIn(initialScale = 0.8f, animationSpec = motion.fastSpatialSpec())) togetherWith
+					(fadeOut(motion.fastEffectsSpec()) + scaleOut(targetScale = 0.8f, animationSpec = motion.fastSpatialSpec()))
+			},
+			label = "cornerBtnIcon",
+		) { (label, icon) ->
+			Icon(
+				painter = icon,
+				contentDescription = label,
+				modifier = Modifier.size(CornerIconSize),
+			)
+		}
 	}
 }
 
@@ -697,19 +713,28 @@ fun showMultiChoiceDialog(
 ) {
 	showComposeDialog(context) { dismiss ->
 		var selection by remember { mutableStateOf(selectedIndices) }
+		val hasChanged = selection != selectedIndices
 		ExpressiveDialogCard(
 			icon = rememberAnyDrawablePainter(icon),
 			title = title,
 			message = message,
-			cornerAction = DialogCornerAction(
-				icon = painterResource(R.drawable.ic_check),
-				label = confirmLabel,
-				enabled = isValid(selection),
-				onClick = {
-					dismiss()
-					onConfirm(selection)
-				},
-			),
+			cornerAction = if (hasChanged) {
+				DialogCornerAction(
+					icon = painterResource(R.drawable.ic_check),
+					label = confirmLabel,
+					enabled = isValid(selection),
+					onClick = {
+						dismiss()
+						onConfirm(selection)
+					},
+				)
+			} else {
+				DialogCornerAction(
+					icon = painterResource(R.drawable.ic_close),
+					label = stringResource(android.R.string.cancel),
+					onClick = dismiss,
+				)
+			},
 		) {
 			val colors = MaterialTheme.colorScheme
 			options.forEachIndexed { index, option ->
@@ -809,14 +834,36 @@ fun showConfirmDialog(
 	@DrawableRes icon: Int,
 	title: String,
 	message: String? = null,
-	confirmLabel: String = context.getString(android.R.string.ok),
+	confirmLabel: String? = context.getString(android.R.string.ok),
 	destructive: Boolean = false,
 	secondaryLabel: String? = null,
 	onSecondary: (() -> Unit)? = null,
 	cancelable: Boolean = true,
 	onCancel: (() -> Unit)? = null,
-	onConfirm: () -> Unit,
+	onConfirm: () -> Unit = {},
 ): ComponentDialog = showComposeDialog(context, cancelable = cancelable, onCancel = onCancel) { dismiss ->
+	val buttons = listOfNotNull(
+		confirmLabel?.let {
+			DialogButtonSpec(
+				label = it,
+				primary = true,
+				destructive = destructive,
+				onClick = {
+					dismiss()
+					onConfirm()
+				},
+			)
+		},
+		secondaryLabel?.let {
+			DialogButtonSpec(
+				label = it,
+				onClick = {
+					dismiss()
+					onSecondary?.invoke()
+				},
+			)
+		},
+	)
 	ExpressiveDialogCard(
 		icon = rememberAnyDrawablePainter(icon),
 		title = title,
@@ -830,29 +877,10 @@ fun showConfirmDialog(
 				onCancel?.invoke()
 			},
 		),
-		footer = {
-			ExpressiveButtonGrid(
-				buttons = listOfNotNull(
-					DialogButtonSpec(
-						label = confirmLabel,
-						primary = true,
-						destructive = destructive,
-						onClick = {
-							dismiss()
-							onConfirm()
-						},
-					),
-					secondaryLabel?.let {
-						DialogButtonSpec(
-							label = it,
-							onClick = {
-								dismiss()
-								onSecondary?.invoke()
-							},
-						)
-					},
-				),
-			)
+		footer = if (buttons.isNotEmpty()) {
+			{ ExpressiveButtonGrid(buttons = buttons) }
+		} else {
+			null
 		},
 	)
 }

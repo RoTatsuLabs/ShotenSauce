@@ -46,6 +46,28 @@ class FavouritesContainerViewModel @Inject constructor(
 
 	val onActionDone = MutableEventFlow<ReversibleAction>()
 
+	@Volatile
+	private var lastRandomMangaId: Long? = null
+
+	/**
+	 * Picks a random title straight from [categoryId] (respecting active filters), skipping anything
+	 * already >= 90% read and avoiding immediate repeats. Falls back to any title in the tab if all
+	 * entries are already finished (e.g. a Completed category).
+	 */
+	suspend fun findRandomManga(categoryId: Long): Manga? {
+		val filters = pageControllerOrNull(categoryId)?.currentEffectiveFilters()
+			?: settings.effectiveContentFilterOptions(settings.contentFilter, settings.mixedSourceNames)
+		val lastId = lastRandomMangaId
+		val picked = favouritesRepository.findRandomManga(categoryId, filters, RANDOM_MAX_PROGRESS, lastId)
+			?: favouritesRepository.findRandomManga(categoryId, filters, RANDOM_MAX_PROGRESS, null)
+			?: favouritesRepository.findRandomManga(categoryId, filters, null, lastId)
+			?: favouritesRepository.findRandomManga(categoryId, filters, null, null)
+		if (picked != null) {
+			lastRandomMangaId = picked.id
+		}
+		return picked
+	}
+
 	private val pageCallbacks = object : FavouritesPageController.Callbacks {
 		override fun onActionDone(action: ReversibleAction) = onActionDone.call(action)
 		override fun onError(error: Throwable) = errorEvent.call(error)
@@ -64,26 +86,11 @@ class FavouritesContainerViewModel @Inject constructor(
 		.withErrorHandling()
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(0L), null)
 
-	private val categoryCountsFlow = combine(
-		settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
-		settings.observeAsFlow(AppSettings.KEY_MIXED_SOURCE_NAMES) { mixedSourceNames },
-	) { filter, mixedSources ->
-		val skipNsfw = filter < org.koitharu.kotatsu.core.model.ContentWarning.NSFW
-		val excluded = if (filter == org.koitharu.kotatsu.core.model.ContentWarning.SAFE) mixedSources else emptySet()
-		skipNsfw to excluded
-	}.flatMapLatest { (skipNsfw, excluded) ->
-		favouritesRepository.observeLibraryCategoryCounts(skipNsfw, excluded)
-	}
-		.withErrorHandling()
-		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.WhileSubscribed(0L), emptyMap())
-
 	val categories: StateFlow<List<FavouriteTabModel>> = combine(
 		categoriesStateFlow.filterNotNull(),
 		observeAllFavouritesVisibility(),
-		categoryCountsFlow,
-		settings.observeAsFlow(AppSettings.KEY_FAVOURITES_TAB_COUNTS) { isFavouritesTabCountsVisible },
-	) { list, showAll, counts, showCounts ->
-		list.toUi(showAll, if (showCounts) counts else emptyMap())
+	) { list, showAll ->
+		list.toUi(showAll)
 	}.onEach { tabs ->
 		val validIds = tabs.mapTo(HashSet(tabs.size)) { it.id }
 		if (tabs.isEmpty()) {
@@ -250,16 +257,15 @@ class FavouritesContainerViewModel @Inject constructor(
 
 	private fun List<FavouriteCategory>.toUi(
 		showAll: Boolean,
-		counts: Map<Long, Int>,
 	): List<FavouriteTabModel> {
 		if (isEmpty()) {
 			return emptyList()
 		}
 		val result = ArrayList<FavouriteTabModel>(if (showAll) size + 1 else size)
 		if (showAll) {
-			result.add(FavouriteTabModel(NO_ID, null, counts[NO_ID] ?: 0))
+			result.add(FavouriteTabModel(NO_ID, null))
 		}
-		mapTo(result) { FavouriteTabModel(it.id, it.title, counts[it.id] ?: 0) }
+		mapTo(result) { FavouriteTabModel(it.id, it.title) }
 		return result
 	}
 
@@ -267,4 +273,8 @@ class FavouritesContainerViewModel @Inject constructor(
 		key = AppSettings.KEY_ALL_FAVOURITES_VISIBLE,
 		valueProducer = { isAllFavouritesVisible },
 	)
+
+	private companion object {
+		const val RANDOM_MAX_PROGRESS = 0.9f
+	}
 }

@@ -9,16 +9,14 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import org.koitharu.kotatsu.core.ui.compose.InfoCard
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAuth
@@ -295,34 +294,30 @@ private val placeholderInfo = listOf(
 
 @Composable
 private fun PlaceholderInfo() {
-	Surface(
-		shape = MaterialTheme.shapes.extraLarge,
-		color = MaterialTheme.colorScheme.surfaceContainer,
-		modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-	) {
-		Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
-			Text(
-				text = stringResource(R.string.discord_placeholders_info),
-				style = MaterialTheme.typography.bodyMedium,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-			Spacer(Modifier.height(12.dp))
-			placeholderInfo.forEach { (key, description) ->
-				Row(modifier = Modifier.padding(vertical = 4.dp)) {
-					Text(
-						text = "{$key}",
-						style = MaterialTheme.typography.bodyMedium,
-						fontFamily = FontFamily.Monospace,
-						fontWeight = FontWeight.Medium,
-						color = MaterialTheme.colorScheme.primary,
-						modifier = Modifier.width(132.dp),
-					)
-					Text(
-						text = stringResource(description),
-						style = MaterialTheme.typography.bodyMedium,
-						color = MaterialTheme.colorScheme.onSurface,
-					)
-				}
+	InfoCard {
+		Text(
+			text = stringResource(R.string.discord_placeholders_info),
+			style = MaterialTheme.typography.bodyMedium,
+			color = MaterialTheme.colorScheme.onSurfaceVariant,
+		)
+		Spacer(Modifier.height(12.dp))
+		placeholderInfo.forEach { (key, description) ->
+			Row(modifier = Modifier.padding(vertical = 4.dp)) {
+				Text(
+					text = "{$key}",
+					style = MaterialTheme.typography.bodyMedium,
+					fontFamily = FontFamily.Monospace,
+					fontWeight = FontWeight.Medium,
+					color = MaterialTheme.colorScheme.primary,
+					softWrap = false,
+					modifier = Modifier.widthIn(min = 156.dp),
+				)
+				Text(
+					text = stringResource(description),
+					style = MaterialTheme.typography.bodyMedium,
+					color = MaterialTheme.colorScheme.onSurface,
+					modifier = Modifier.weight(1f),
+				)
 			}
 		}
 	}

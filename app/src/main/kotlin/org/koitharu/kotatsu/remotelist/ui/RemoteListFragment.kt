@@ -20,7 +20,6 @@ import org.koitharu.kotatsu.core.nav.router
 import androidx.core.view.isVisible
 import org.koitharu.kotatsu.core.ui.list.ListSelectionController
 import org.koitharu.kotatsu.core.ui.widgets.TipView
-import org.koitharu.kotatsu.core.ui.util.MenuInvalidator
 import org.koitharu.kotatsu.core.util.ext.addMenuProvider
 import org.koitharu.kotatsu.core.util.ext.getCauseUrl
 import org.koitharu.kotatsu.core.util.ext.isHttpUrl
@@ -29,6 +28,7 @@ import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.withArgs
 import org.koitharu.kotatsu.databinding.FragmentListBinding
+import org.koitharu.kotatsu.explore.ui.openRandomManga
 import org.koitharu.kotatsu.extensions.install.ExtensionUpdateInstaller
 import org.koitharu.kotatsu.filter.ui.FilterCoordinator
 import org.koitharu.kotatsu.list.ui.MangaListFragment
@@ -61,8 +61,6 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
         super.onViewBindingCreated(binding, savedInstanceState)
         addMenuProvider(RemoteListMenuProvider())
         addMenuProvider(MangaSearchMenuProvider(filterCoordinator, viewModel, activity))
-        viewModel.isRandomLoading.observe(viewLifecycleOwner, MenuInvalidator(requireActivity()))
-        viewModel.onOpenManga.observeEvent(viewLifecycleOwner) { router.openDetails(it) }
         viewModel.onBrokenSortFallback.observeEvent(viewLifecycleOwner) { showBrokenSortWarning() }
         viewModel.extensionUpdatePackage.observe(viewLifecycleOwner, ::onExtensionUpdateChanged)
         filterCoordinator.observe().distinctUntilChangedBy { it.listFilter.isEmpty() }
@@ -90,7 +88,7 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
         return super.onCreateActionMode(controller, menuInflater, menu)
     }
 
-    override fun onFilterClick(view: View?) {
+    fun onFilterClick(view: View?) {
         router.showFilterSheet()
     }
 
@@ -144,7 +142,6 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
         tip.setTitle(R.string.extension_update_available)
         tip.setText(R.string.extension_update_available_summary)
         tip.setPrimaryButtonText(R.string.update)
-        tip.setClosable(false)
         tip.onButtonClickListener = object : TipView.OnButtonClickListener {
             override fun onPrimaryButtonClick(tipView: TipView) = installExtensionUpdate(packageName)
 
@@ -199,7 +196,7 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
             }
 
             R.id.action_random -> {
-                viewModel.openRandom()
+                openRandomManga(viewModel::findRandomManga)
                 true
             }
 
@@ -218,7 +215,6 @@ class RemoteListFragment : MangaListFragment(), FilterCoordinator.Owner {
 
         override fun onPrepareMenu(menu: Menu) {
             super.onPrepareMenu(menu)
-            menu.findItem(R.id.action_random)?.isEnabled = !viewModel.isRandomLoading.value
             menu.findItem(R.id.action_filter_reset)?.isVisible = filterCoordinator.isFilterApplied
         }
     }

@@ -26,11 +26,7 @@ class TypedListSpacingDecoration(
 			ListItemType.entries.getOrNull(it)
 		}
 		when (itemType) {
-			ListItemType.FILTER_SORT,
 			ListItemType.FILTER_TAG,
-			ListItemType.FILTER_TAG_MULTI,
-			ListItemType.FILTER_STATE,
-			ListItemType.FILTER_LANGUAGE,
 			ListItemType.QUICK_FILTER,
 			ListItemType.MIHON_SORT_OPTION,
 			ListItemType.MIHON_SORT_SECTION,
@@ -60,11 +56,8 @@ class TypedListSpacingDecoration(
 			ListItemType.CATEGORY_SORT,
 			ListItemType.NAV_ITEM,
 			ListItemType.CHAPTER_LIST,
-			ListItemType.MISSING_CHAPTERS,
 			null,
 				-> outRect.set(0)
-
-			ListItemType.CHAPTER_GRID -> outRect.set(spacingSmall)
 
 			ListItemType.TIP -> outRect.set(0) // TODO
 		}
@@ -80,9 +73,6 @@ class TypedListSpacingDecoration(
 
 	private fun Rect.set(spacing: Int) = set(spacing, spacing, spacing, spacing)
 
-	private fun ListItemType?.isEdgeToEdge() = this == ListItemType.FILTER_SORT
-		|| this == ListItemType.FILTER_TAG
+	private fun ListItemType?.isEdgeToEdge() = this == ListItemType.FILTER_TAG
 		|| this == ListItemType.CHAPTER_LIST
-		|| this == ListItemType.CHAPTER_GRID
-		|| this == ListItemType.MISSING_CHAPTERS
 }

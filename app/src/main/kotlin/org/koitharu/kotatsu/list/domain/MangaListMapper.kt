@@ -30,6 +30,8 @@ import org.koitharu.kotatsu.local.data.index.LocalMangaIndex
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.tracker.domain.TrackingRepository
+import org.koitharu.kotatsu.core.db.dao.FeedIndexRow
+import org.koitharu.kotatsu.tracker.data.parseLogChapters
 import org.koitharu.kotatsu.tracker.domain.model.TrackingLogItem
 import org.koitharu.kotatsu.tracker.ui.feed.model.FeedItem
 import javax.inject.Inject
@@ -79,24 +81,27 @@ class MangaListMapper @Inject constructor(
 			emptyMap()
 		}
 		val needExtras = mode != ListMode.LIST
-		val progressMap = if (needExtras && options.isBadgeEnabled(PROGRESS)) {
-			val progressMode = settings.progressIndicatorMode
-			if (progressMode == ProgressIndicatorMode.NONE) {
-				emptyMap()
-			} else {
-				val rawProgress = db.getHistoryDao().findProgressMap(ids)
-				HashMap<Long, ReadingProgress>(rawProgress.size).apply {
-					for ((mangaId, row) in rawProgress) {
-						val fixedPercent = if (ReadingProgress.isCompleted(row.percent)) 1f else row.percent
-						val progress = ReadingProgress(
-							percent = fixedPercent,
-							totalChapters = row.chaptersCount,
-							mode = progressMode,
-						)
-						if (progress.isValid()) {
-							put(mangaId, progress)
-						}
+		val progressMode = settings.progressIndicatorMode
+		val isProgressEnabled = options.isBadgeEnabled(PROGRESS) && progressMode != ProgressIndicatorMode.NONE
+		val progressMap = if (isProgressEnabled) {
+			val rawProgress = db.getHistoryDao().findProgressMap(ids)
+			HashMap<Long, ReadingProgress>(rawProgress.size).apply {
+				for ((mangaId, row) in rawProgress) {
+					val fixedPercent = if (ReadingProgress.isCompleted(row.percent)) 1f else row.percent
+					val progress = ReadingProgress(
+						percent = fixedPercent,
+						totalChapters = row.chaptersCount,
+						mode = progressMode,
+					)
+					if (progress.isValid()) {
+						put(mangaId, progress)
 					}
+				}
+				if (mode == ListMode.LIST) {
+					// Compact rows also show titles that haven't been started, as "0 / N".
+					val unread = ids - rawProgress.keys
+					val counts = db.getChaptersDao().findCounts(unread)
+					unread.associateWithTo(this) { ReadingProgress(0f, counts[it] ?: 0, progressMode) }
 				}
 			}
 		} else {
@@ -130,9 +135,9 @@ class MangaListMapper @Inject constructor(
 					override = overrides[id],
 					subtitle = item.authors.joinToString(", "),
 					counter = counters[id] ?: 0,
+					progress = progressMap[id],
 				)
 				ListMode.DETAILED_LIST -> MangaDetailedListModel(
-					subtitle = item.altTitles.firstOrNull(),
 					manga = item,
 					override = overrides[id],
 					counter = counters[id] ?: 0,
@@ -186,46 +191,38 @@ class MangaListMapper @Inject constructor(
 		sameTitles = loadSameTitles(getOptions(flags)),
 	)
 
+	private suspend fun <T> resolveChapters(
+		rows: Collection<T>,
+		mangaId: (T) -> Long,
+		chapters: (T) -> List<TrackingLogItem.Chapter>,
+	): Map<T, List<TrackingLogItem.Chapter>> {
+		val history = db.getHistoryDao().findChapterIds(rows.mapTo(HashSet(), mangaId))
+		val entries = rows.associateWith(chapters)
+		if (history.isEmpty()) return entries
+		val needed = history.values.toHashSet()
+		for ((row, list) in entries) {
+			if (mangaId(row) in history) list.mapNotNullTo(needed) { it.id }
+		}
+		val indices = db.getChaptersDao().findIndices(history.keys, needed)
+		return entries.mapValues { (row, list) ->
+			val id = mangaId(row)
+			val byChapter = indices[id] ?: return@mapValues list
+			val read = history[id]?.let(byChapter::get) ?: return@mapValues list
+			list.map { chapter ->
+				val index = chapter.id?.let(byChapter::get)
+				chapter.copy(isNew = index == null || index > read)
+			}
+		}
+	}
+
+	suspend fun unreadRows(rows: List<FeedIndexRow>): List<FeedIndexRow> =
+		resolveChapters(rows, { it.mangaId }) { parseLogChapters(it.names.orEmpty(), it.chapterIds.orEmpty()) }
+			.filterValues { chapters -> chapters.any { it.isNew } }.keys.toList()
+
 	suspend fun toFeedItems(logItems: Collection<TrackingLogItem>): List<FeedItem> {
 		if (logItems.isEmpty()) return emptyList()
 		val overrides = dataRepository.getOverrides()
-		val mangaIds = logItems.mapTo(HashSet(logItems.size)) { it.manga.id }
-		val historyChapterIds = db.getHistoryDao().findChapterIds(mangaIds)
-		val neededChapterIds = if (historyChapterIds.isNotEmpty()) {
-			HashSet<Long>().apply {
-				for (logItem in logItems) {
-					val lastReadId = historyChapterIds[logItem.manga.id] ?: continue
-					add(lastReadId)
-					for (chapter in logItem.chapters) {
-						chapter.id?.let(::add)
-					}
-				}
-			}
-		} else {
-			emptySet()
-		}
-		val chapterIndices = if (historyChapterIds.isNotEmpty() && neededChapterIds.isNotEmpty()) {
-			db.getChaptersDao().findIndices(historyChapterIds.keys, neededChapterIds)
-		} else {
-			emptyMap()
-		}
-		return logItems.map { logItem ->
-			val historyChapterId = historyChapterIds[logItem.manga.id]
-			val chapters = if (historyChapterId != null) {
-				val indexByChapter = chapterIndices[logItem.manga.id]
-				val lastReadChapterIndex = indexByChapter?.get(historyChapterId)
-				if (lastReadChapterIndex != null) {
-					logItem.chapters.map { chapter ->
-						val chapterIndex = chapter.id?.let { indexByChapter[it] }
-						val isNew = chapterIndex == null || chapterIndex > lastReadChapterIndex
-						chapter.copy(isNew = isNew)
-					}
-				} else {
-					logItem.chapters
-				}
-			} else {
-				logItem.chapters
-			}
+		return resolveChapters(logItems, { it.manga.id }, { it.chapters }).map { (logItem, chapters) ->
 			val isNew = logItem.isNew && chapters.any { it.isNew }
 			FeedItem(
 				id = logItem.id,
@@ -253,7 +250,8 @@ class MangaListMapper @Inject constructor(
 		manga = manga,
 		override = override,
 		subtitle = manga.authors.joinToString(", "),
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id),
+		progress = getProgress(manga.id, options),
 	)
 
 	private suspend fun toDetailedListModel(
@@ -262,10 +260,9 @@ class MangaListMapper @Inject constructor(
 		override: MangaOverride?,
 		sameTitles: FavouriteTitleIndex.Snapshot,
 	) = MangaDetailedListModel(
-		subtitle = manga.altTitles.firstOrNull(),
 		manga = manga,
 		override = override,
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id),
 		progress = getProgress(manga.id, options),
 		isFavorite = isFavorite(manga.id, options),
 		isSaved = isSaved(manga.id, options),
@@ -282,7 +279,7 @@ class MangaListMapper @Inject constructor(
 	) = MangaGridModel(
 		manga = manga,
 		override = override,
-		counter = getCounter(manga.id, options),
+		counter = getCounter(manga.id),
 		progress = getProgress(manga.id, options),
 		isFavorite = isFavorite(manga.id, options),
 		isSaved = isSaved(manga.id, options),
@@ -330,7 +327,7 @@ class MangaListMapper @Inject constructor(
 		return sameTitles.find(manga.id, manga.title, manga.altTitles)?.let { MangaSource(it.sourceName) }
 	}
 
-	private suspend fun getCounter(mangaId: Long, @Options options: Int): Int {
+	private suspend fun getCounter(mangaId: Long): Int {
 		return if (settings.isTrackerEnabled) {
 			trackingRepository.getNewChaptersCount(mangaId)
 		} else {

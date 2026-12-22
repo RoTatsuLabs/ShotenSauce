@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.koitharu.kotatsu.settings.compose.asHero
 import org.koitharu.kotatsu.stats.domain.StatsBucket
 import kotlin.math.max
 
@@ -67,7 +66,7 @@ internal fun StatsCard(
 }
 
 @Composable
-internal fun StatsSectionHeader(title: String, trailing: String? = null) {
+internal fun StatsSectionHeader(title: String) {
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -81,13 +80,6 @@ internal fun StatsSectionHeader(title: String, trailing: String? = null) {
 			color = MaterialTheme.colorScheme.onSurface,
 			modifier = Modifier.weight(1f),
 		)
-		if (trailing != null) {
-			Text(
-				text = trailing,
-				style = MaterialTheme.typography.labelMedium,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-		}
 	}
 }
 
@@ -152,7 +144,8 @@ internal fun StatTile(
 			Spacer(Modifier.height(12.dp))
 			Text(
 				text = value,
-				style = MaterialTheme.typography.headlineSmall.asHero(tabularNumbers = true),
+				style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum"),
+				fontWeight = FontWeight.Bold,
 				color = MaterialTheme.colorScheme.onSurface,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,

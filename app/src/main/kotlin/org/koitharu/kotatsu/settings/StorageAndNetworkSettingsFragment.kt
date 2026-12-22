@@ -24,10 +24,8 @@ import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.network.DoHProvider
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.koitharu.kotatsu.core.util.FileSize
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.parsers.util.names
-import org.koitharu.kotatsu.settings.compose.CategoryPalette
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.EditTextSettingsItem
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
@@ -118,7 +116,6 @@ private fun StorageNetworkScreen(
 	onSslRestartHint: () -> Unit,
 ) {
 	val ctx = LocalContext.current
-	val colors = CategoryPalette.forKey("storage")
 
 	val networkPolicyEntries = remember {
 		ctx.resources.getStringArray(R.array.network_policy).toList()
@@ -143,16 +140,6 @@ private fun StorageNetworkScreen(
 	var sslBypass by rememberBooleanPref(AppSettings.KEY_SSL_BYPASS, false)
 	var noOffline by rememberBooleanPref(AppSettings.KEY_OFFLINE_DISABLED, false)
 	var adblock by rememberBooleanPref(AppSettings.KEY_ADBLOCK, false)
-
-	val storageSummary = usage?.let {
-		val used = it.savedManga.bytes + it.pagesCache.bytes + it.otherCache.bytes
-		val total = used + it.available.bytes
-		ctx.getString(
-			R.string.memory_usage_pattern,
-			FileSize.BYTES.format(ctx, used),
-			FileSize.BYTES.format(ctx, total),
-		)
-	}
 
 	SettingsScaffold {
 		// Inline storage chart + legend (segmented bar). Replaces the simple Info row.

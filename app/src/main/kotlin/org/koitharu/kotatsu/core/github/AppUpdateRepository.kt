@@ -42,9 +42,6 @@ class AppUpdateRepository @Inject constructor(
 	}
 	private val currentVersionName = BuildConfig.VERSION_NAME
 
-	val isUpdateAvailable: Boolean
-		get() = availableUpdate.value != null
-
 	fun observeAvailableUpdate() = availableUpdate.asStateFlow()
 
 	suspend fun getAvailableVersions(): List<AppVersion> {
@@ -65,6 +62,7 @@ class AppUpdateRepository @Inject constructor(
 				apkSize = asset.getLong("size"),
 				apkUrl = asset.getString("browser_download_url"),
 				description = json.getString("body"),
+				publishedAt = json.optString("published_at"),
 			)
 		}
 	}

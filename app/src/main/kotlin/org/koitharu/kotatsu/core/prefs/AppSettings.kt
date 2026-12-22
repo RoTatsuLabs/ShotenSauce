@@ -93,6 +93,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			}
 			if (!isUpdate) {
 				closeTip(TIP_QUICK_ADD)
+				prefs.edit { putString(KEY_LAST_SEEN_VERSION, BuildConfig.VERSION_NAME) } // a fresh install has no "what's new"
 			}
 		}
 		if (!prefs.getBoolean(KEY_PRELOAD_POLICIES_RESET, false)) {
@@ -121,6 +122,11 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 				putEnumValue(KEY_APP_ICON, AppIcon.STATIC)
 				putBoolean(KEY_APP_ICON_STATIC_RESET, true)
 			}
+		}
+		// The old full-access Discord account token is no longer used (also stripped from old backups,
+		// see SENSITIVE_BACKUP_KEYS): drop it from storage.
+		if (prefs.contains(KEY_DISCORD_TOKEN_LEGACY)) {
+			prefs.edit { remove(KEY_DISCORD_TOKEN_LEGACY) }
 		}
 	}
 	private val onboardingInstallId: String
@@ -244,6 +250,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getInt(KEY_UI_SCALE, 100)
 		set(value) = prefs.edit { putInt(KEY_UI_SCALE, value) }
 
+	var isSystemFontEnabled: Boolean
+		get() = prefs.getBoolean(KEY_USE_SYSTEM_FONT, false)
+		set(value) = prefs.edit { putBoolean(KEY_USE_SYSTEM_FONT, value) }
+
 	var isTitleOverCover: Boolean
 		get() = prefs.getBoolean(KEY_TITLE_OVER_COVER, true)
 		set(value) = prefs.edit { putBoolean(KEY_TITLE_OVER_COVER, value) }
@@ -333,10 +343,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	/** Adult manga are hidden wherever 18+ extensions are. */
 	val isNsfwContentDisabled: Boolean
 		get() = contentFilter < ContentWarning.NSFW
-
-	/** True in "SFW only" mode, where Mixed extensions and all their titles are also hidden. */
-	val isMixedContentDisabled: Boolean
-		get() = contentFilter == ContentWarning.SAFE
 
 	/** Global SFW SQL filter options matching the active [contentFilter] level. */
 	fun effectiveContentFilterOptions(
@@ -639,6 +645,16 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isReaderDoubleTapFill: Boolean
 		get() = prefs.getBoolean(KEY_READER_DOUBLE_TAP_FILL, false)
 
+	val isSpeechBubbleZoomEnabled: Boolean
+		get() = prefs.getBoolean(KEY_SPEECH_BUBBLE_ZOOM, true)
+
+	val speechBubbleSize: Int
+		get() = prefs.getInt(KEY_SPEECH_BUBBLE_SIZE, 1).coerceIn(0, 2)
+
+	var isGuidedReadingEnabled: Boolean
+		get() = prefs.getBoolean(KEY_GUIDED_READING, false)
+		set(value) = prefs.edit { putBoolean(KEY_GUIDED_READING, value) }
+
 	val isReaderZoomButtonsEnabled: Boolean
 		get() = prefs.getBoolean(KEY_READER_ZOOM_BUTTONS, false)
 
@@ -660,6 +676,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var isChapterJumpDialogEnabled: Boolean
 		get() = prefs.getBoolean(KEY_CHAPTER_JUMP_DIALOG, true)
 		set(value) = prefs.edit { putBoolean(KEY_CHAPTER_JUMP_DIALOG, value) }
+
+	var isChapterBlankPageEnabled: Boolean
+		get() = prefs.getBoolean(KEY_READER_CHAPTER_BLANK_PAGE, false)
+		set(value) = prefs.edit { putBoolean(KEY_READER_CHAPTER_BLANK_PAGE, value) }
 
 	/**
 	 * The reader bottom bar layout: every control in the user's order, paired with whether it is
@@ -724,10 +744,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var isAllFavouritesVisible: Boolean
 		get() = prefs.getBoolean(KEY_ALL_FAVOURITES_VISIBLE, true)
 		set(value) = prefs.edit { putBoolean(KEY_ALL_FAVOURITES_VISIBLE, value) }
-
-	var isFavouritesTabCountsVisible: Boolean
-		get() = prefs.getBoolean(KEY_FAVOURITES_TAB_COUNTS, true)
-		set(value) = prefs.edit { putBoolean(KEY_FAVOURITES_TAB_COUNTS, value) }
 
 	val isTrackerEnabled: Boolean
 		get() = prefs.getBoolean(KEY_TRACKER_ENABLED, true)
@@ -956,7 +972,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = safeBoolean(KEY_SHIZUKU_INSTALLER, false)
 		set(value) = prefs.edit {
 			putBoolean(KEY_SHIZUKU_INSTALLER, value)
-			if (!value) putBoolean(KEY_AUTO_UPDATE_EXTENSIONS, false)
 			if (value) putBoolean(KEY_PRIVATE_INSTALLER, false)
 		}
 
@@ -967,9 +982,30 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			if (value) putBoolean(KEY_SHIZUKU_INSTALLER, false)
 		}
 
+	/** Always on, except in the F-Droid version: F-Droid only allows it when the user asks for it. */
 	var isAutoUpdateExtensionsEnabled: Boolean
-		get() = safeBoolean(KEY_AUTO_UPDATE_EXTENSIONS, false)
+		get() = BuildConfig.FLAVOR != "fdroid" || safeBoolean(KEY_AUTO_UPDATE_EXTENSIONS, false)
 		set(value) = prefs.edit { putBoolean(KEY_AUTO_UPDATE_EXTENSIONS, value) }
+
+	/** The F-Droid version is updated by F-Droid only. */
+	val isAppAutoUpdateEnabled: Boolean
+		get() = BuildConfig.FLAVOR != "fdroid" && prefs.getBoolean(KEY_APP_AUTO_UPDATE, true)
+
+	/** Turning it on also retries a version the user was asked about before. */
+	fun setAppAutoUpdateEnabled(isEnabled: Boolean) = prefs.edit {
+		putBoolean(KEY_APP_AUTO_UPDATE, isEnabled)
+		if (isEnabled) remove(KEY_APP_UPDATE_PROMPTED)
+	}
+
+	/** App update the user was already asked to install, because it can't install by itself here. */
+	var promptedUpdateVersion: String?
+		get() = prefs.getString(KEY_APP_UPDATE_PROMPTED, null)
+		set(value) = prefs.edit { putString(KEY_APP_UPDATE_PROMPTED, value) }
+
+	/** Newest version whose "what's new" was opened or dismissed; null when updating from before it existed. */
+	var lastSeenVersion: String?
+		get() = prefs.getString(KEY_LAST_SEEN_VERSION, null)
+		set(value) = prefs.edit { putString(KEY_LAST_SEEN_VERSION, value) }
 
 	/**
 	 * Last computed "extension updates available" result, persisted like Mihon's extension update
@@ -1020,6 +1056,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		} else {
 			0
 		}
+
+	var hasSeenReaderPillHint: Boolean
+		get() = prefs.getBoolean(KEY_READER_PILL_HINT, false)
+		set(value) = prefs.edit { putBoolean(KEY_READER_PILL_HINT, value) }
+
+	var lastEpubMenuTab: Int
+		get() = prefs.getInt(KEY_EPUB_LAST_TAB, 0).coerceIn(0, 2)
+		set(value) = prefs.edit { putInt(KEY_EPUB_LAST_TAB, value) }
 
 	var lastDetailsTab: Int
 		get() = prefs.getInt(KEY_DETAILS_LAST_TAB, 0)
@@ -1148,9 +1192,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var isExtensionStoreMigrationComplete: Boolean
 		get() = prefs.getBoolean(KEY_EXTENSION_STORE_MIGRATED, false)
 		set(value) = prefs.edit { putBoolean(KEY_EXTENSION_STORE_MIGRATED, value) }
-
-	fun getExtensionStoreLabel(packageName: String, signatures: Collection<String>): String? =
-		getExtensionStoreLabel(packageName) { signatures }
 
 	internal fun getExtensionStoreLabel(
 		packageName: String,
@@ -1418,6 +1459,13 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val defaultWebtoonZoomOut: Float
 		get() = prefs.getInt(KEY_WEBTOON_ZOOM_OUT, 0).coerceIn(0, 50) / 100f
 
+	fun isAutoscrollEnabled(isEpub: Boolean): Boolean =
+		prefs.getBoolean(if (isEpub) KEY_EPUB_AUTOSCROLL else KEY_MANGA_AUTOSCROLL, false)
+
+	fun setAutoscrollEnabled(isEpub: Boolean, enabled: Boolean) = prefs.edit {
+		putBoolean(if (isEpub) KEY_EPUB_AUTOSCROLL else KEY_MANGA_AUTOSCROLL, enabled)
+	}
+
 	@get:FloatRange(from = 0.0, to = 1.0)
 	var readerAutoscrollSpeed: Float
 		// 0 is unreachable from the slider and used to mean "never configured", which left the
@@ -1437,10 +1485,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getInt(KEY_READER_AUTOSCROLL_PAGE_DELAY, DEFAULT_AUTOSCROLL_PAGE_DELAY)
 			.coerceIn(1, 10)
 		set(value) = prefs.edit { putInt(KEY_READER_AUTOSCROLL_PAGE_DELAY, value.coerceIn(1, 10)) }
-
-	var isReaderAutoscrollFabVisible: Boolean
-		get() = prefs.getBoolean(KEY_READER_AUTOSCROLL_FAB, true)
-		set(value) = prefs.edit { putBoolean(KEY_READER_AUTOSCROLL_FAB, value) }
 
 	/**
 	 * Sticky "the reader wants text-to-speech" flag. Set when TTS is started, cleared only when it is
@@ -1888,6 +1932,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_UPDATES_FEED_CLEAR = "updates_feed_clear"
 		const val KEY_GRID_SIZE = "grid_size"
 		const val KEY_UI_SCALE = "ui_scale"
+		const val KEY_USE_SYSTEM_FONT = "use_system_font"
 		// Bumped from "ui_scale_migrated": that pass skipped wide screens, so the reset has to run once
 		// more to reach the phones it left alone.
 		const val KEY_UI_SCALE_RESET = "ui_scale_reset_v2"
@@ -1964,6 +2009,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_READER_WIDE_SPLIT = "reader_wide_split"
 		const val KEY_READER_WIDE_SPLIT_MANUAL = "reader_wide_split_manual"
 		const val KEY_READER_DOUBLE_TAP_FILL = "reader_double_tap_fill"
+		const val KEY_SPEECH_BUBBLE_ZOOM = "speech_bubble_zoom_enabled"
+		const val KEY_SPEECH_BUBBLE_SIZE = "speech_bubble_size"
+		const val KEY_GUIDED_READING = "guided_reading_enabled"
 		const val KEY_PROTECT_APP = "protect_app"
 		const val KEY_PROTECT_APP_TIMEOUT = "protect_app_timeout"
 		const val KEY_APP_PASSWORD = "app_password"
@@ -2005,7 +2053,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DOWNLOADS_NEXT_CHAPTER_WIFI_ONLY = "downloads_next_chapter_wifi_only"
 		const val KEY_DOWNLOADS_NEXT_CHAPTER_COUNT = "downloads_next_chapter_count"
 		const val KEY_ALL_FAVOURITES_VISIBLE = "all_favourites_visible"
-		const val KEY_FAVOURITES_TAB_COUNTS = "favourites_tab_counts"
 		const val KEY_DOH = "doh"
 		const val KEY_MIHON_USER_AGENT = "mihon_user_agent"
 		const val KEY_EXIT_CONFIRM = "exit_confirm"
@@ -2013,6 +2060,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_READER_MULTITASK = "reader_multitask"
 		const val KEY_READER_BAR = "reader_bar"
 		const val KEY_CHAPTER_JUMP_DIALOG = "chapter_jump_dialog"
+		const val KEY_READER_CHAPTER_BLANK_PAGE = "reader_chapter_blank_page"
 		const val KEY_READER_BACKGROUND = "reader_background"
 		const val KEY_READER_SCREEN_ON = "reader_screen_on"
 		const val KEY_SHORTCUTS = "dynamic_shortcuts"
@@ -2046,9 +2094,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val DEFAULT_AUTOSCROLL_SPEED = 0.5f
 		const val DEFAULT_AUTOSCROLL_PAGE_DELAY = 5
 
+		private const val KEY_EPUB_AUTOSCROLL = "epub_autoscroll_enabled"
+		private const val KEY_MANGA_AUTOSCROLL = "manga_autoscroll_enabled"
 		const val KEY_READER_AUTOSCROLL_SPEED = "as_speed"
 		const val KEY_READER_AUTOSCROLL_PAGE_DELAY = "as_page_delay"
-		const val KEY_READER_AUTOSCROLL_FAB = "as_fab"
 		const val KEY_READER_TTS_FAB = "tts_fab"
 		const val KEY_PROXY_TYPE = "proxy_type_2"
 		const val KEY_PROXY_ADDRESS = "proxy_address"
@@ -2092,6 +2141,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_CF_BOOK = "cf_book"
 		const val KEY_PAGES_TAB = "pages_tab"
 		const val KEY_DETAILS_TAB = "details_tab"
+		private const val KEY_READER_PILL_HINT = "reader_pill_swipe_preview"
+		private const val KEY_EPUB_LAST_TAB = "epub_last_tab"
 		const val KEY_DETAILS_LAST_TAB = "details_last_tab"
 		const val KEY_DETAILS_BACKDROP = "details_backdrop"
 		const val KEY_DETAILS_BACKDROP_BLUR_AMOUNT = "details_backdrop_blur_amount"
@@ -2121,6 +2172,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_SEARCH_LOCAL_ONLY = "search_local_only"
 		const val KEY_SHIZUKU_INSTALLER = "shizuku_installer"
 		const val KEY_PRIVATE_INSTALLER = "private_installer"
+		const val KEY_APP_AUTO_UPDATE = "app_auto_update"
+		const val KEY_APP_UPDATE_PROMPTED = "app_update_prompted"
+		const val KEY_LAST_SEEN_VERSION = "last_seen_version"
 		const val KEY_AUTO_UPDATE_EXTENSIONS = "auto_update_extensions"
 		const val KEY_EXTENSION_UPDATE_NOTIFICATIONS = "extension_update_notifications"
 		const val KEY_EXTENSION_UPDATES_AVAILABLE = "extension_updates_available"
@@ -2209,6 +2263,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			KEY_EXTENSION_UPDATES_AVAILABLE,
 			KEY_LAST_EXTENSION_UPDATE_NOTIFICATION_TIME,
 			KEY_APP_VERSION,
+			KEY_APP_UPDATE_PROMPTED,
+			KEY_LAST_SEEN_VERSION,
+			KEY_READER_PILL_HINT,
 		)
 
 		/**
@@ -2261,8 +2318,12 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			KEY_NOVEL_SOURCE_IDS,
 			KEY_MIXED_SOURCE_NAMES,
 			KEY_DETAILS_LAST_TAB,
+			KEY_EPUB_LAST_TAB,
 			KEY_APP_VERSION,
 			KEY_UPDATE_PROMPT_DISMISSED,
+			KEY_APP_UPDATE_PROMPTED,
+			KEY_LAST_SEEN_VERSION,
+			KEY_READER_PILL_HINT,
 			KEY_PRELOAD_POLICIES_RESET,
 		)
 

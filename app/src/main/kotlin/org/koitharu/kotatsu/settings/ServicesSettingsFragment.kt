@@ -62,9 +62,6 @@ import javax.inject.Inject
 class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) {
 
 	@Inject
-	lateinit var settings: AppSettings
-
-	@Inject
 	lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 
 	private val scrobblerSummary = MutableStateFlow<Map<ScrobblerService, String?>>(emptyMap())

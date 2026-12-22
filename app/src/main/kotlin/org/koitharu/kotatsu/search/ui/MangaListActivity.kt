@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.search.ui
 
+import android.graphics.Typeface
 import android.os.Bundle
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -15,6 +16,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePaddingRelative
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.commit
+import androidx.fragment.app.commitNow
 import com.google.android.material.appbar.AppBarLayout
 import com.google.android.material.appbar.CollapsingToolbarLayout
 import dagger.hilt.android.AndroidEntryPoint
@@ -30,6 +32,8 @@ import org.koitharu.kotatsu.core.model.parcelable.ParcelableMangaListFilter
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.BaseActivity
+import org.koitharu.kotatsu.core.ui.menu.MenuPopup
+import org.koitharu.kotatsu.core.ui.menu.setMenuOption
 import org.koitharu.kotatsu.core.ui.model.titleRes
 import org.koitharu.kotatsu.core.util.ViewBadge
 import org.koitharu.kotatsu.core.util.ext.bindExpandedSearchTitle
@@ -46,6 +50,7 @@ import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
 import org.koitharu.kotatsu.filter.ui.FilterCoordinator
 import org.koitharu.kotatsu.filter.ui.FilterHeaderFragment
 import org.koitharu.kotatsu.mihon.MihonFilterMapper
+import org.koitharu.kotatsu.mihon.model.MihonMangaSource
 import org.koitharu.kotatsu.list.ui.preview.PreviewFragment
 import org.koitharu.kotatsu.local.ui.LocalListFragment
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
@@ -54,6 +59,7 @@ import org.koitharu.kotatsu.parsers.model.MangaListFilter
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.model.SortOrder
 import org.koitharu.kotatsu.remotelist.ui.RemoteListFragment
+import org.koitharu.kotatsu.settings.compose.DropSauceFonts
 import kotlin.math.roundToInt
 
 private const val SORT_BUTTON_MAX_WIDTH_FRACTION = 0.45f
@@ -98,7 +104,7 @@ class MangaListActivity :
 		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
 		viewBinding.buttonOrder.setOnClickListener(this)
 		viewBinding.buttonLanguage.setOnClickListener {
-			router.openSourceSettings(source, scrollToLanguage = true)
+			showLanguageMenu(it)
 		}
 		configureSortButton()
 		applyTitle()
@@ -152,7 +158,11 @@ class MangaListActivity :
 		val row = button.parent as View
 		val titlePaint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
 			// The toolbar loads its title font async (default font until the first frame), so measure with the real one.
-			typeface = ResourcesCompat.getFont(this@MangaListActivity, R.font.gflex_topbar)
+			typeface = if (DropSauceFonts.useSystemFont) {
+				Typeface.DEFAULT_BOLD
+			} else {
+				ResourcesCompat.getFont(this@MangaListActivity, R.font.gflex_topbar)
+			}
 			textSize = ctl.expandedTitleTextSize
 		}
 		// Wrap the name exactly like the expanded title does (up to two lines), so the button goes
@@ -203,19 +213,39 @@ class MangaListActivity :
 		val button = viewBinding.buttonOrder
 		button.maxLines = 1
 		button.ellipsize = TextUtils.TruncateAt.END
-		button.doOnLayout {
-			val maxWidth = (viewBinding.root.width * SORT_BUTTON_MAX_WIDTH_FRACTION).roundToInt()
-			button.maxWidth = maxWidth
-			val ctl = viewBinding.collapsingToolbarLayout
-			ctl.expandedTitleMarginEnd = maxWidth +
-				resources.getDimensionPixelOffset(R.dimen.toolbar_button_margin) * 2
-			// The button is bottom-gravity in the parallax row, but its own vertical padding and
-			// insets leave its label sitting above the expanded title's baseline. Nudge it down so
-			// both baselines land on the same line (applyLanguage reuses it for the language button).
-			button.translationY = (button.height - button.baseline - titleBaseMarginBottom)
-				.toFloat().coerceAtLeast(0f)
-			viewBinding.buttonLanguage.translationY = button.translationY
+		val updateSortLayout = {
+			val rootWidth = viewBinding.root.width
+			if (rootWidth > 0) {
+				val maxWidth = (rootWidth * SORT_BUTTON_MAX_WIDTH_FRACTION).roundToInt()
+				if (button.maxWidth != maxWidth) {
+					button.maxWidth = maxWidth
+				}
+				val ctl = viewBinding.collapsingToolbarLayout
+				// Reserve only the sort button's actual width (capped at maxWidth), not the full 45% ceiling,
+				// so short labels like "Popular" or "Relevance" don't force short titles onto two lines.
+				val buttonWidth = if (button.isVisible) button.width.coerceAtMost(maxWidth) else 0
+				val newMarginEnd = buttonWidth +
+					resources.getDimensionPixelOffset(R.dimen.toolbar_button_margin) * 2
+				if (ctl.expandedTitleMarginEnd != newMarginEnd) {
+					ctl.expandedTitleMarginEnd = newMarginEnd
+					if (ctl.isInLayout) {
+						ctl.post { ctl.requestLayout() }
+					}
+					val lang = activeLanguageName
+					if (!lang.isNullOrEmpty() && ctl.width > 0) {
+						applyLanguage(ctl, source.getTitle(this), lang)
+					}
+				}
+				// The button is bottom-gravity in the parallax row, but its own vertical padding and
+				// insets leave its label sitting above the expanded title's baseline. Nudge it down so
+				// both baselines land on the same line (applyLanguage reuses it for the language button).
+				button.translationY = (button.height - button.baseline - titleBaseMarginBottom)
+					.toFloat().coerceAtLeast(0f)
+				viewBinding.buttonLanguage.translationY = button.translationY
+			}
 		}
+		button.doOnLayout { updateSortLayout() }
+		button.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSortLayout() }
 	}
 
 	/**
@@ -224,6 +254,7 @@ class MangaListActivity :
 	 * fragment, so only the title would change while the content stayed on the old language.
 	 */
 	private fun reloadList(newSource: MangaSource) {
+		hidePreview()
 		supportFragmentManager.commit {
 			setReorderingAllowed(true)
 			replace(R.id.container, RemoteListFragment.newInstance(newSource))
@@ -234,11 +265,19 @@ class MangaListActivity :
 		}
 	}
 
+	private fun switchToLanguage(variant: MihonMangaSource) {
+		val resolved = sourcesRepository.setActiveLanguage(source, variant.language)
+		source = resolved.source
+		activeLanguageName = resolved.languageSubtitle
+		applyTitle()
+		reloadList(source)
+	}
+
 	override fun isNsfwContent(): Flow<Boolean> =
 		flowOf(MangaSource(intent.getStringExtra(AppRouter.KEY_SOURCE)).isNsfw())
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-		val barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+		val barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
 		viewBinding.cardSide?.updateLayoutParams<ViewGroup.MarginLayoutParams> {
 			marginEnd = barsInsets.end(v) + resources.getDimensionPixelOffset(R.dimen.side_card_offset)
 			topMargin = barsInsets.top + resources.getDimensionPixelOffset(R.dimen.grid_spacing_outer_double)
@@ -260,6 +299,25 @@ class MangaListActivity :
 		when (v.id) {
 			R.id.button_order -> router.showSortSheet()
 		}
+	}
+
+	private fun showLanguageMenu(anchor: View) {
+		val variants = sourcesRepository.getLanguageVariants(source)
+		if (variants.size <= 1) return
+		val popup = MenuPopup(anchor, preferBelow = true)
+		variants.forEachIndexed { index, variant ->
+			val isSelected = variant.name == source.name
+			popup.menu.add(0, index, index, variant.languageDisplayName)
+				.setMenuOption(if (isSelected) R.drawable.ic_check else 0, keepOpen = false)
+		}
+		popup.setOnMenuItemClickListener { item ->
+			val picked = variants.getOrNull(item.itemId) ?: return@setOnMenuItemClickListener false
+			if (picked.name != source.name) {
+				switchToLanguage(picked)
+			}
+			true
+		}
+		popup.show()
 	}
 
 	fun showPreview(manga: Manga): Boolean = setSideFragment(
@@ -289,7 +347,16 @@ class MangaListActivity :
 	private fun initList(source: MangaSource, filter: MangaListFilter?, sortOrder: SortOrder?) {
 		val fm = supportFragmentManager
 		val existingFragment = fm.findFragmentById(R.id.container)
-		if (existingFragment is FilterCoordinator.Owner) {
+		fm.findFragmentById(R.id.container_side)?.let { preview ->
+			val card = viewBinding.cardSide
+			if (card != null) card.isVisible = true else fm.commitNow { remove(preview) }
+		}
+		if (existingFragment is RemoteListFragment &&
+			existingFragment.arguments?.getString(RemoteListFragment.ARG_SOURCE) != source.name
+		) {
+			// The language can change while this activity is being recreated in the background.
+			reloadList(source)
+		} else if (existingFragment is FilterCoordinator.Owner) {
 			initFilter(existingFragment)
 		} else {
 			fm.commit {

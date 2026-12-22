@@ -1,11 +1,7 @@
 package org.koitharu.kotatsu.settings
 
-import android.content.Intent
 import android.content.SharedPreferences
-import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.provider.Settings as SystemSettings
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -75,6 +71,7 @@ import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.utils.TagsAutoCompleteProvider
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ColorSchemePickerRow
+import org.koitharu.kotatsu.settings.compose.DropSauceFonts
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
@@ -141,6 +138,10 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 			AppSettings.KEY_UI_SCALE -> {
 				activityRecreationHandle.recreateAll()
 			}
+			AppSettings.KEY_USE_SYSTEM_FONT -> {
+				DropSauceFonts.useSystemFont = settings.isSystemFontEnabled
+				activityRecreationHandle.recreateAll()
+			}
 			AppSettings.KEY_APP_LOCALE -> {
 				AppCompatDelegate.setApplicationLocales(settings.appLocales)
 			}
@@ -195,7 +196,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 					tagsProvider = tagsCompletionProvider,
 					dynamicShortcutsAvailable = appShortcutManager.isDynamicShortcutsAvailable(),
 					onThemeChoiceSelected = ::onThemeChoiceSelected,
-					onOpenLocaleSettings = ::openSystemLocaleSettings,
 					onOpenDetailsAppearance = {
 						(activity as? SettingsActivity)?.openFragment(
 							PreviewSettingsFragment::class.java,
@@ -234,17 +234,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 			pendingProtectState = null
 		}
 		super.onDestroyView()
-	}
-
-
-	private fun openSystemLocaleSettings() {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-			val intent = Intent(
-				SystemSettings.ACTION_APP_LOCALE_SETTINGS,
-				Uri.fromParts("package", requireContext().packageName, null),
-			)
-			startActivity(intent)
-		}
 	}
 
 	private fun isAuthenticationSupported(): Boolean {
@@ -308,7 +297,6 @@ private fun AppearanceScreen(
 	tagsProvider: TagsAutoCompleteProvider,
 	dynamicShortcutsAvailable: Boolean,
 	onThemeChoiceSelected: (ThemeModeChoice) -> Unit,
-	onOpenLocaleSettings: () -> Unit,
 	onOpenDetailsAppearance: () -> Unit,
 	onOpenFonts: () -> Unit,
 	onOpenNavConfig: () -> Unit,
@@ -336,6 +324,7 @@ private fun AppearanceScreen(
 	var blurCovers by rememberBooleanPref(AppSettings.KEY_BLUR_SENSITIVE_COVERS, false)
 	var blurGenres by rememberStringPref(AppSettings.KEY_BLUR_COVER_GENRES, "")
 	var showBlurGenres by remember { mutableStateOf(false) }
+	var useSystemFont by rememberBooleanPref(AppSettings.KEY_USE_SYSTEM_FONT, false)
 	var hapticFeedback by rememberBooleanPref(AppSettings.KEY_HAPTIC_FEEDBACK, true)
 	var hideStatusBar by rememberBooleanPref(AppSettings.KEY_HIDE_STATUS_BAR, false)
 	var locale by rememberStringPref(AppSettings.KEY_APP_LOCALE, "")
@@ -553,7 +542,7 @@ private fun AppearanceScreen(
 		item {
 			// Same names as the display options sheet on the lists themselves.
 			val listModeEntries = remember {
-				listOf(R.string.compact, R.string.details, R.string.grid, R.string.cover_only).map(ctx::getString)
+				listOf(R.string.compact, R.string.detailed_list, R.string.grid, R.string.cover_only).map(ctx::getString)
 			}
 			val listModeValues = remember { ListMode.entries.names().toList() }
 			val gridWidth = remember { GridColumns.referenceWidth(ctx.resources) }
@@ -917,6 +906,21 @@ private fun AppearanceScreen(
 						onValueChange = { screenshotsPolicy = it },
 						icon = R.drawable.ic_eye,
 						
+						shape = pos.shape,
+					)
+				}
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		item {
+			SettingsGroup(title = stringResource(R.string.advanced)) {
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.use_system_font),
+						subtitle = stringResource(R.string.use_system_font_summary),
+						checked = useSystemFont,
+						onCheckedChange = { useSystemFont = it },
+						icon = R.drawable.ic_system_font,
 						shape = pos.shape,
 					)
 				}

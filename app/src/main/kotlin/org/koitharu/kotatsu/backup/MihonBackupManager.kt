@@ -68,7 +68,6 @@ import org.koitharu.kotatsu.core.model.isNsfw
 class MihonBackupManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val db: MangaDatabase,
-    private val settings: AppSettings,
     private val mihonExtensionManager: MihonExtensionManager,
     private val mihonExtensionLoader: MihonExtensionLoader,
     private val extensionStoreRegistry: ExtensionStoreRegistry,
@@ -98,7 +97,6 @@ class MihonBackupManager @Inject constructor(
 
   data class RestoreReport(
     val restoredMangaCount: Int,
-    val restoredTrackingCount: Int,
     val missingSources: List<String>,
     val missingTrackers: List<Int>,
   )
@@ -110,11 +108,9 @@ class MihonBackupManager @Inject constructor(
     val missingSources = missingSources.toMutableSet()
     val missingTrackers = missingTrackers.toMutableSet()
     var restoredMangaCount = 0
-    var restoredTrackingCount = 0
 
     fun toReport() = RestoreReport(
       restoredMangaCount = restoredMangaCount,
-      restoredTrackingCount = restoredTrackingCount,
       missingSources = missingSources.sorted(),
       missingTrackers = missingTrackers.sorted(),
     )
@@ -215,7 +211,7 @@ class MihonBackupManager @Inject constructor(
                     restorePreferences(backup.backupPreferences)
                 }
                 if (options.sourceSettings) {
-                    restoreSourcePreferences(backup.backupSourcePreferences, diagnostics)
+                    restoreSourcePreferences(backup.backupSourcePreferences)
                 }
                 if (options.extensionRepoSettings) {
                     restoreExtensionRepo(backup.backupExtensionRepo)
@@ -312,7 +308,7 @@ class MihonBackupManager @Inject constructor(
 
         val pending = backup.backupManga.map { item ->
             onProgress?.invoke(Progress(doneSteps++, totalSteps))
-            val sourceName = resolveStoredSourceName(item.source, backup.backupSources)
+            val sourceName = resolveStoredSourceName(item.source)
             // Use the same identities as the live Mihon adapter. Otherwise the first network
             // refresh replaces every restored chapter ID, losing the reading branch/checkpoint.
             val mangaId = mihonMangaId(sourceName, item.url)
@@ -534,7 +530,6 @@ class MihonBackupManager @Inject constructor(
         pending.forEach { item ->
             item.scrobblings.forEach {
                 db.getScrobblingDao().upsert(it)
-                diagnostics.restoredTrackingCount += 1
             }
         }
 
@@ -570,11 +565,11 @@ class MihonBackupManager @Inject constructor(
         }
     }
 
-    private fun restoreSourcePreferences(preferences: List<MihonBackupSourcePreferences>, @Suppress("UNUSED_PARAMETER") diagnostics: RestoreAccumulator) {
+    private fun restoreSourcePreferences(preferences: List<MihonBackupSourcePreferences>) {
         preferences.forEach { sourcePreferences ->
             val sourceId = parseSourceIdFromPreferenceKey(sourcePreferences.sourceKey)
                 ?: return@forEach
-            val sourceName = resolveStoredSourceName(sourceId, emptyList())
+            val sourceName = resolveStoredSourceName(sourceId)
             val prefs = context.getSharedPreferences(SourceSettings.getStorageName(sourceName), Context.MODE_PRIVATE)
             prefs.edit {
                 sourcePreferences.prefs.forEach { pref ->
@@ -612,7 +607,7 @@ class MihonBackupManager @Inject constructor(
         )
     }
 
-    private fun resolveStoredSourceName(sourceId: Long, backupSources: List<MihonBackupSource>): String {
+    private fun resolveStoredSourceName(sourceId: Long): String {
         val source = mihonExtensionManager.getMihonMangaSourceById(sourceId)
         if (source != null) {
             return source.name

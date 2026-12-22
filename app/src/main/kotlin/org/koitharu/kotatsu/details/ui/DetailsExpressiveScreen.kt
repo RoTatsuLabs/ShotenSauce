@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.luminance
 import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,6 +96,7 @@ fun DetailsExpressiveScreen(
 	backdropUrl: String?,
 	isBackdropEnabled: Boolean,
 	backdropBlurAmount: Int,
+	showBackdrop: Boolean = true,
 	style: DetailsUiMode,
 	topInset: Dp,
 	bottomContentPadding: Dp,
@@ -128,18 +130,18 @@ fun DetailsExpressiveScreen(
 		onAccentChanged(accentColor.toArgb(), scheme.surfaceContainerHigh.toArgb())
 	}
 	val scrollState = rememberScrollState()
-	val centered = style != DetailsUiMode.COMPACT
 
 	LaunchedEffect(scrollState) {
 		snapshotFlow { scrollState.value }.collect(onScroll)
 	}
 
-	Box(
+	BoxWithConstraints(
 		modifier = Modifier
 			.fillMaxSize()
-			.background(scheme.surface),
+			.then(if (showBackdrop) Modifier.background(scheme.surface) else Modifier),
 	) {
-		if (isBackdropEnabled && backdropUrl != null) {
+		val centered = style != DetailsUiMode.COMPACT || maxWidth < 320.dp
+		if (showBackdrop && isBackdropEnabled && backdropUrl != null) {
 			ExpressiveBackdrop(
 				url = backdropUrl,
 				coverRefreshes = coverRefreshes,
@@ -254,7 +256,7 @@ fun DetailsExpressiveScreen(
 }
 
 @Composable
-private fun ExpressiveBackdrop(
+internal fun ExpressiveBackdrop(
 	url: String,
 	/** Changes when a pull-to-refresh saved a new copy of the cover, so it is loaded again. */
 	coverRefreshes: Int,

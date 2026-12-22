@@ -8,7 +8,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.DragInteraction
@@ -22,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -85,9 +83,9 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.AppFont
-import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
+import org.koitharu.kotatsu.settings.compose.DropSauceFonts
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -138,21 +136,23 @@ private data class TabSlotMetrics(
 )
 
 /**
- * Flat, unrounded, ungrouped scrollable category tabs with inline favourite counts, animated
- * variable-weight labels (regular unselected → bold selected), smooth pager-synced underline
- * indicator and swipe transitions, long-press/right-click tab menus, and subtle drop-target feedback.
+ * Flat, unrounded, ungrouped scrollable category tabs with animated variable-weight labels
+ * (regular unselected → bold selected), smooth pager-synced underline indicator and swipe
+ * transitions, long-press/right-click tab menus, and subtle drop-target feedback.
  */
 @Composable
 fun FavouritesCategoryTabStrip(
 	tabs: List<FavouriteTabModel>,
 	pagerState: PagerState,
-	isSelecting: Boolean,
-	dragController: FavouritesDragController,
-	startInset: Dp,
-	endInset: Dp,
+	isSelecting: Boolean = false,
+	dragController: FavouritesDragController? = null,
+	startInset: Dp = 0.dp,
+	endInset: Dp = 0.dp,
 	onTabSelected: (index: Int, reselected: Boolean) -> Unit,
-	onTabLongClick: (tab: FavouriteTabModel, boundsInWindow: AndroidRect) -> Unit,
+	onTabLongClick: ((tab: FavouriteTabModel, boundsInWindow: AndroidRect) -> Unit)? = null,
 	modifier: Modifier = Modifier,
+	dividerBefore: Int = -1,
+	tabLeading: (@Composable (index: Int) -> Unit)? = null,
 ) {
 	if (tabs.isEmpty()) return
 
@@ -243,7 +243,7 @@ fun FavouritesCategoryTabStrip(
 	// Like TabLayout: the strip scrolls along with the swipe (same position as the underline) instead of
 	// sliding over on its own after the pager settles.
 	fun followPager() {
-		if (dragController.isDragging || tabs.isEmpty()) return
+		if (dragController?.isDragging == true || tabs.isEmpty()) return
 		val position = if (jumpTargetIndex != null) {
 			jumpIndicatorPos.value
 		} else {
@@ -266,9 +266,9 @@ fun FavouritesCategoryTabStrip(
 	}
 
 	DisposableEffect(dragController, view) {
-		dragController.setGeometryProvider(::computeLiveGeometry)
+		dragController?.setGeometryProvider(::computeLiveGeometry)
 		onDispose {
-			dragController.setGeometryProvider(null)
+			dragController?.setGeometryProvider(null)
 		}
 	}
 
@@ -297,7 +297,7 @@ fun FavouritesCategoryTabStrip(
 	}
 
 	// Auto-scroll the tab strip horizontally when dragging selected titles near either edge.
-	val isDragging = dragController.isDragging
+	val isDragging = dragController?.isDragging == true
 	LaunchedEffect(isDragging, isRtl) {
 		if (!isDragging) return@LaunchedEffect
 		val edgePx = with(density) { AutoScrollEdgeZone.toPx() }
@@ -388,7 +388,7 @@ fun FavouritesCategoryTabStrip(
 			tabs.forEachIndexed { index, tab ->
 				key(tab.id) {
 					val isSelected = index == activeTabIndex
-					val isValidDropTarget = dragController.isValidTarget(tab.id)
+					val isValidDropTarget = dragController?.isValidTarget(tab.id) == true
 					val isDropHovered = isDragging && dragController.hoveredTab?.id == tab.id
 					val tabEnabled = !isSelecting && !isDragging
 
@@ -421,7 +421,8 @@ fun FavouritesCategoryTabStrip(
 						animationSpec = TabWeightSpec,
 						label = "tabWeight",
 					)
-					val animatedFamily = if (!usesCustomFont && weightProgress > 0.01f && weightProgress < 0.99f) {
+					val useSystemFont = DropSauceFonts.useSystemFont
+					val animatedFamily = if (!usesCustomFont && !useSystemFont && weightProgress > 0.01f && weightProgress < 0.99f) {
 						TabWeightFontFamilies[
 							(weightProgress * TabWeightFontFamilies.lastIndex).roundToInt()
 								.coerceIn(0, TabWeightFontFamilies.lastIndex),
@@ -433,26 +434,15 @@ fun FavouritesCategoryTabStrip(
 						animatedFamily != null -> FontWeight.Normal
 						// A user font keeps its own family while the weight eases, so it never flashes the default face.
 						usesCustomFont -> FontWeight((500 + 200 * weightProgress).roundToInt())
+						useSystemFont -> if (weightProgress >= 0.5f) FontWeight.Bold else FontWeight.Medium
 						weightProgress >= 0.99f -> FontWeight.Bold
 						else -> FontWeight.Medium
 					}
-					val countColor = labelColor.copy(alpha = if (isSelected || isDropHovered) 0.9f else 0.7f)
-					// Same count pill as Explore's Manga / Novel switcher. Both colours opaque: fading from a solid
-					// one to a see-through tint passes through a half-transparent dark mix that blinks.
-					val countBg by animateColorAsState(
-						targetValue = if (isEmphasized) {
-							colors.secondaryContainer
-						} else {
-							colors.surfaceContainerHighest
-						},
-						animationSpec = motion.fastEffectsSpec(),
-						label = "tabCountBg",
-					)
 					val title = tab.title ?: stringResource(R.string.all_favourites)
 
 					fun openTabMenu() {
 						val liveRect = computeLiveGeometry()?.tabWindowBounds?.get(tab.id) ?: return
-						onTabLongClick(
+						onTabLongClick?.invoke(
 							tab,
 							AndroidRect(
 								liveRect.left.roundToInt(),
@@ -479,6 +469,11 @@ fun FavouritesCategoryTabStrip(
 							}
 							.alpha(tabAlpha)
 							.drawBehind {
+								if (index == dividerBefore) {
+									val x = if (isRtl) size.width else 0f
+									val half = 10.dp.toPx()
+									drawLine(colors.outlineVariant, Offset(x, center.y - half), Offset(x, center.y + half), 1.dp.toPx())
+								}
 								val h = hoverProgress.coerceIn(0f, 1f)
 								if (h > 0.01f) {
 									// Soft bottom-anchored wash instead of a boxy tinted rectangle.
@@ -512,7 +507,7 @@ fun FavouritesCategoryTabStrip(
 								selected = isSelected
 							}
 							.pointerInput(tab.id, tabEnabled) {
-								if (!tabEnabled) return@pointerInput
+								if (!tabEnabled || onTabLongClick == null) return@pointerInput
 								awaitPointerEventScope {
 									while (true) {
 										val event = awaitPointerEvent()
@@ -579,12 +574,13 @@ fun FavouritesCategoryTabStrip(
 										}
 									}
 								},
-								onLongClick = ::openTabMenu,
+								onLongClick = if (onTabLongClick == null) null else ::openTabMenu,
 							)
 							.padding(horizontal = TabHorizontalPadding),
 						verticalAlignment = Alignment.CenterVertically,
 						horizontalArrangement = Arrangement.spacedBy(5.dp),
 					) {
+						tabLeading?.invoke(index)
 						// Reserve the selected bold width with an invisible copy so neighbouring tabs
 						// never shift horizontally as the variable font weight animates.
 						Box(
@@ -611,17 +607,6 @@ fun FavouritesCategoryTabStrip(
 								maxLines = 1,
 								softWrap = false,
 								overflow = TextOverflow.Ellipsis,
-							)
-						}
-						if (tab.count > 0) {
-							RollingNumber(
-								value = tab.count,
-								style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
-								fontWeight = if (isEmphasized) FontWeight.SemiBold else FontWeight.Medium,
-								color = countColor,
-								modifier = Modifier
-									.background(countBg, CircleShape)
-									.padding(horizontal = 6.dp, vertical = 1.dp),
 							)
 						}
 					}

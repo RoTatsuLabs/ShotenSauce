@@ -10,10 +10,10 @@ import android.view.ViewGroup
 import androidx.annotation.CallSuper
 import androidx.appcompat.view.ActionMode
 import androidx.core.view.WindowInsetsCompat
+import androidx.recyclerview.widget.AsyncListDiffer.ListListener
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
-import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
@@ -55,7 +55,6 @@ import org.koitharu.kotatsu.list.ui.model.layoutModeOf
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.size.DynamicItemSizeResolver
 import org.koitharu.kotatsu.parsers.model.Manga
-import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.search.ui.MangaListActivity
 import javax.inject.Inject
 
@@ -70,13 +69,11 @@ abstract class MangaListFragment :
 	FastScroller.FastScrollListener {
 
 	@Inject
-	lateinit var coil: ImageLoader
-
-	@Inject
 	lateinit var settings: AppSettings
 
 	protected var listAdapter: MangaListAdapter? = null
 		private set
+	private var listModeListener: ListListener<ListModel>? = null
 	private var paginationListener: PaginationScrollListener? = null
 	protected var selectionController: ListSelectionController? = null
 		private set
@@ -105,7 +102,11 @@ abstract class MangaListFragment :
 		super.onViewBindingCreated(binding, savedInstanceState)
 		listAdapter = onCreateAdapter().also { adapter ->
 			// Swap the layout together with the remapped rows, never before them (see layoutModeOf).
-			adapter.addListListener { _, current -> applyListMode(layoutModeOf(current, viewModel.listMode.value)) }
+			val listener = ListListener<ListModel> { _, current ->
+				applyListMode(layoutModeOf(current, viewModel.listMode.value))
+			}
+			listModeListener = listener
+			adapter.addListListener(listener)
 		}
 		spanResolver = GridSpanResolver(binding.root.resources)
 		selectionController = ListSelectionController(
@@ -164,6 +165,8 @@ abstract class MangaListFragment :
 	}
 
 	override fun onDestroyView() {
+		listModeListener?.let { listAdapter?.removeListListener(it) }
+		listModeListener = null
 		listAdapter = null
 		paginationListener = null
 		selectionController = null
@@ -190,18 +193,6 @@ abstract class MangaListFragment :
 		return selectionController?.onItemContextClick(view, item.id) == true
 	}
 
-	override fun onReadClick(manga: Manga, view: View) {
-		if (selectionController?.onItemClick(view, manga.id) != true) {
-			router.openReader(manga)
-		}
-	}
-
-	override fun onTagClick(manga: Manga, tag: MangaTag, view: View) {
-		if (selectionController?.onItemClick(view, manga.id) != true) {
-			router.showTagDialog(tag)
-		}
-	}
-
 	@CallSuper
 	override fun onRefresh() {
 		requireViewBinding().swipeRefreshLayout.isRefreshing = true
@@ -214,6 +205,7 @@ abstract class MangaListFragment :
 		viewBinding?.recyclerView?.let {
 			paginationListener?.postInvalidate(it)
 		}
+		selectionController?.invalidate()
 	}
 
 	private fun resolveException(e: Throwable) {
@@ -240,7 +232,7 @@ abstract class MangaListFragment :
 	protected open fun onCreateAdapter(): MangaListAdapter {
 		return MangaListAdapter(
 			listener = this,
-			sizeResolver = DynamicItemSizeResolver(resources, viewLifecycleOwner, settings, adjustWidth = false),
+			sizeResolver = DynamicItemSizeResolver(resources, viewLifecycleOwner, settings),
 		)
 	}
 
@@ -262,8 +254,6 @@ abstract class MangaListFragment :
 		}
 	}
 
-	override fun onFilterClick(view: View?) = Unit
-
 	override fun onEmptyActionClick() = Unit
 
 	override fun onListHeaderClick(item: ListHeader, view: View) = Unit
@@ -282,10 +272,11 @@ abstract class MangaListFragment :
 	}
 
 	private fun applyListMode(mode: ListMode) {
+		val recyclerView = viewBinding?.recyclerView ?: return
 		if (mode == appliedListMode) return
 		appliedListMode = mode
 		spanSizeLookup.invalidateCache()
-		with(requireViewBinding().recyclerView) {
+		with(recyclerView) {
 			removeOnLayoutChangeListener(spanResolver)
 			if (mode == ListMode.GRID || mode == ListMode.COVER_ONLY) {
 				// Align the rounded cut with the outer covers: list padding + the item's own margin.
@@ -325,6 +316,9 @@ abstract class MangaListFragment :
 		menu.findItem(R.id.action_save)?.isVisible = hasNoLocal
 		menu.findItem(R.id.action_fix)?.isVisible = hasNoLocal
 		menu.findItem(R.id.action_edit_override)?.isVisible = isSingleSelection
+		menu.findItem(R.id.action_select_all)?.isVisible = controller.peekCheckedIds().let { checked ->
+			listAdapter?.items.orEmpty().any { it is MangaListModel && it.id !in checked }
+		}
 		return super.onPrepareActionMode(controller, mode, menu)
 	}
 

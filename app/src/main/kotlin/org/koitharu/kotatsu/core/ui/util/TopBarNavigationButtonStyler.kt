@@ -6,16 +6,19 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.PathInterpolator
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.view.menu.MenuBuilder
 import androidx.appcompat.widget.ActionMenuView
 import androidx.appcompat.widget.LinearLayoutCompat
+import androidx.appcompat.widget.SearchView
 import androidx.appcompat.widget.Toolbar
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
@@ -23,6 +26,7 @@ import androidx.core.view.doOnPreDraw
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.menu.showExpressiveMenu
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import com.google.android.material.R as materialR
 import kotlin.math.roundToInt
 
@@ -134,10 +138,85 @@ fun ViewGroup.applyTonalActionMenuStyle() {
 		setTag(R.id.tag_tonal_action_menu, true)
 		addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
 			(view as? ViewGroup)?.applyTonalActionMenuStyleNow()
+			(view as? Toolbar)?.animateInlineSearchTransitionIfNeeded()
 		}
 	}
 	applyTonalActionMenuStyleNow()
 	doOnPreDraw { applyTonalActionMenuStyleNow() }
+}
+
+private val INLINE_SEARCH_INTERPOLATOR = PathInterpolator(0.2f, 0f, 0f, 1f)
+private const val INLINE_SEARCH_ENTER_MS = 280L
+private const val INLINE_SEARCH_EXIT_MS = 220L
+private const val INLINE_SEARCH_SLIDE_DP = 36f
+
+/**
+ * Adds a fast slide + fade whenever an inline [SearchView] expands or collapses inside a [Toolbar],
+ * without altering the search view's appearance.
+ */
+private fun Toolbar.animateInlineSearchTransitionIfNeeded() {
+	val expanded = hasExpandedActionView()
+	val previous = getTag(R.id.tag_toolbar_search_expanded) as? Boolean
+	if (previous == expanded) return
+	setTag(R.id.tag_toolbar_search_expanded, expanded)
+	if (previous == null || !context.isAnimationsEnabled) return
+	val dir = if (layoutDirection == View.LAYOUT_DIRECTION_RTL) -1f else 1f
+	val slidePx = resources.displayMetrics.density * INLINE_SEARCH_SLIDE_DP
+	if (expanded) {
+		val searchView = children.firstOrNull { it is SearchView } ?: return
+		searchView.animate().cancel()
+		searchView.alpha = 0f
+		searchView.translationX = slidePx * dir
+		searchView.animate()
+			.alpha(1f)
+			.translationX(0f)
+			.setDuration(INLINE_SEARCH_ENTER_MS)
+			.setInterpolator(INLINE_SEARCH_INTERPOLATOR)
+			.start()
+		// Toolbars without a permanent nav button (e.g. chapters sheet) gain a collapse button on expand.
+		if (navigationIcon == null) {
+			findNavigationButton()?.let { btn ->
+				btn.animate().cancel()
+				btn.alpha = 0f
+				btn.scaleX = 0.85f
+				btn.scaleY = 0.85f
+				btn.animate()
+					.alpha(1f)
+					.scaleX(1f)
+					.scaleY(1f)
+					.setDuration(INLINE_SEARCH_ENTER_MS)
+					.setInterpolator(INLINE_SEARCH_INTERPOLATOR)
+					.start()
+			}
+		}
+	} else {
+		findActionMenuView()?.let { menuView ->
+			menuView.animate().cancel()
+			menuView.alpha = 0f
+			menuView.translationX = -slidePx * 0.4f * dir
+			menuView.animate()
+				.alpha(1f)
+				.translationX(0f)
+				.setDuration(INLINE_SEARCH_EXIT_MS)
+				.setInterpolator(INLINE_SEARCH_INTERPOLATOR)
+				.start()
+		}
+		// Custom content inside the toolbar (e.g. tabs in the chapters sheet) returns when search closes.
+		children.filter {
+			it.visibility == View.VISIBLE &&
+				it !is ActionMenuView &&
+				it !is ImageButton &&
+				it.javaClass != View::class.java
+		}.forEach { content ->
+			content.animate().cancel()
+			content.alpha = 0f
+			content.animate()
+				.alpha(1f)
+				.setDuration(INLINE_SEARCH_EXIT_MS)
+				.setInterpolator(INLINE_SEARCH_INTERPOLATOR)
+				.start()
+		}
+	}
 }
 
 internal fun ViewGroup.applyTonalActionMenuStyleNow() {
@@ -156,13 +235,19 @@ private fun ActionMenuView.applyTonalPillStyle() {
 		background = null
 		clipToOutline = false
 		gravity = Gravity.CENTER_VERTICAL
-		// The gap between segments has to be a divider, not a child margin: ActionMenuView.onMeasure
-		// resets every child's left/right margin to 0 whenever it is measured with a non-EXACTLY width
-		// spec — which is always the case inside a Toolbar — so margins are wiped on each pass and the
-		// segments end up touching. The LinearLayoutCompat divider it inherits is untouched by that.
-		dividerDrawable = spacerDrawable(metrics.segmentSpacing)
-		showDividers = LinearLayoutCompat.SHOW_DIVIDER_MIDDLE
-		dividerPadding = 0
+		// Gaps between segments are baked into each cell's InsetDrawable rather than LinearLayoutCompat
+		// dividers, because AppCompat's LinearLayoutCompat.layoutHorizontal misplaces SHOW_DIVIDER_MIDDLE
+		// in RTL (putting the gap outside the last child and leaving adjacent cells touching).
+		dividerDrawable = null
+		showDividers = LinearLayoutCompat.SHOW_DIVIDER_NONE
+		addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+			val menuView = view as? ActionMenuView ?: return@addOnLayoutChangeListener
+			if (menuView.isInLayout) {
+				menuView.post { menuView.applyTonalPillStyle() }
+			} else {
+				menuView.applyTonalPillStyle()
+			}
+		}
 	}
 
 	// Pin the container to exactly the navigation-button height, center it vertically, push it to the
@@ -177,7 +262,11 @@ private fun ActionMenuView.applyTonalPillStyle() {
 
 	// Only the icon-only items form the connected group, so first/last are computed over those alone.
 	val segments = children.filter { it.isPillActionItem() }.toList()
-	val isRtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+	val isRtl = if (isAttachedToWindow) {
+		layoutDirection == View.LAYOUT_DIRECTION_RTL
+	} else {
+		resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+	}
 	segments.forEachIndexed { index, child ->
 		val isFirst = index == 0
 		val isLast = index == segments.lastIndex
@@ -230,17 +319,19 @@ private fun View.applyTonalActionCell(
 		minimumWidth = 0
 		minimumHeight = 0
 	}
+	val insetLeft = if (!roundLeft) metrics.segmentSpacing / 2 else 0
+	val insetRight = if (!roundRight) metrics.segmentSpacing - metrics.segmentSpacing / 2 else 0
 	// The shape depends on the segment's position, which changes whenever the menu is rebound, so
 	// rebuild the background only when that position actually changed.
 	val shapeKey = (if (roundLeft) 1 else 0) or (if (roundRight) 2 else 0)
 	if (getTag(R.id.tag_tonal_action_shape) != shapeKey) {
 		setTag(R.id.tag_tonal_action_shape, shapeKey)
-		background = context.createSegmentBackground(metrics, roundLeft, roundRight)
+		background = context.createSegmentBackground(metrics, roundLeft, roundRight, insetLeft, insetRight)
 	}
 	// A lone action has both outer edges rounded, so give it the navigation button's full width: it
 	// then renders as an identical circle instead of a slightly squashed stadium.
 	val isOnlySegment = roundLeft && roundRight
-	val width = if (isOnlySegment) metrics.cellSize else metrics.segmentWidth
+	val width = (if (isOnlySegment) metrics.cellSize else metrics.segmentWidth) + insetLeft + insetRight
 	val insetX = if (isOnlySegment) metrics.iconInset else metrics.segmentIconInsetX
 	updateLayoutSize(width, metrics.cellSize)
 	when (this) {
@@ -249,14 +340,14 @@ private fun View.applyTonalActionCell(
 			if (scaleType != ImageView.ScaleType.FIT_CENTER) {
 				scaleType = ImageView.ScaleType.FIT_CENTER
 			}
-			updatePaddingTo(insetX, metrics.segmentIconInsetY)
+			updatePaddingTo(insetX + insetLeft, metrics.segmentIconInsetY, insetX + insetRight, metrics.segmentIconInsetY)
 			forceImageIconTint(metrics)
 		}
 		// Icon-only ActionMenuItemView: the icon is a *left compound drawable*, which a TextView always
 		// draws at paddingLeft (gravity centers the text, not the drawable). So symmetric padding —
 		// not gravity — is what actually centers the icon in the cell.
 		is TextView -> {
-			updatePaddingTo(insetX, metrics.segmentIconInsetY)
+			updatePaddingTo(insetX + insetLeft, metrics.segmentIconInsetY, insetX + insetRight, metrics.segmentIconInsetY)
 			if (gravity != Gravity.CENTER) {
 				gravity = Gravity.CENTER
 			}
@@ -335,11 +426,14 @@ private fun ImageView.forceImageIconTint(metrics: TonalBarMetrics) {
 
 // region small idempotent view helpers
 
-private fun View.updatePaddingTo(horizontal: Int, vertical: Int = horizontal) {
-	if (paddingLeft != horizontal || paddingTop != vertical ||
-		paddingRight != horizontal || paddingBottom != vertical
-	) {
-		setPadding(horizontal, vertical, horizontal, vertical)
+private fun View.updatePaddingTo(
+	left: Int,
+	top: Int = left,
+	right: Int = left,
+	bottom: Int = top,
+) {
+	if (paddingLeft != left || paddingTop != top || paddingRight != right || paddingBottom != bottom) {
+		setPadding(left, top, right, bottom)
 	}
 }
 
@@ -435,23 +529,23 @@ private fun Context.createSegmentBackground(
 	metrics: TonalBarMetrics,
 	roundLeft: Boolean,
 	roundRight: Boolean,
-): RippleDrawable {
+	insetLeft: Int,
+	insetRight: Int,
+): Drawable {
 	val left = if (roundLeft) metrics.outerCornerRadius else metrics.innerCornerRadius
 	val right = if (roundRight) metrics.outerCornerRadius else metrics.innerCornerRadius
 	// topLeft, topRight, bottomRight, bottomLeft — each as an x/y pair.
 	val radii = floatArrayOf(left, left, right, right, right, right, left, left)
-	return RippleDrawable(
+	val ripple = RippleDrawable(
 		ColorStateList.valueOf(getThemeColor(android.R.attr.colorControlHighlight)),
 		roundRect(tonalSurfaceColor(), radii),
 		roundRect(Color.WHITE, radii),
 	)
-}
-
-/** A transparent, fixed-width divider used purely as the gap between two segments. */
-private fun spacerDrawable(widthPx: Int): Drawable = GradientDrawable().apply {
-	shape = GradientDrawable.RECTANGLE
-	setColor(Color.TRANSPARENT)
-	setSize(widthPx, 1)
+	return if (insetLeft > 0 || insetRight > 0) {
+		InsetDrawable(ripple, insetLeft, 0, insetRight, 0)
+	} else {
+		ripple
+	}
 }
 
 private fun roundRect(color: Int, radii: FloatArray): GradientDrawable = GradientDrawable().apply {

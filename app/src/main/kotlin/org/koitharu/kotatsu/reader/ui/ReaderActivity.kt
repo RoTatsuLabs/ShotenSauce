@@ -1,10 +1,20 @@
 package org.koitharu.kotatsu.reader.ui
 
+import android.animation.ObjectAnimator
 import android.app.assist.AssistContent
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.os.Build
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ReplacementSpan
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -17,6 +27,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import android.view.WindowManager
 import android.view.animation.AccelerateDecelerateInterpolator
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
 import androidx.core.net.toUri
 import org.koitharu.kotatsu.core.ui.menu.MenuPopup
@@ -26,6 +37,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
+import androidx.core.view.marginBottom
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
@@ -83,9 +95,9 @@ import org.koitharu.kotatsu.core.util.ShareHelper
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.isPdfUri
+import org.koitharu.kotatsu.core.util.ext.isRtl
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
-import org.koitharu.kotatsu.core.util.ext.getThemeDimensionPixelOffset
 import org.koitharu.kotatsu.core.util.ext.hasGlobalPoint
 import org.koitharu.kotatsu.core.util.ext.toPdfUri
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
@@ -110,15 +122,16 @@ import org.koitharu.kotatsu.reader.ui.upscale.UpscalePreviewDialog
 import org.koitharu.kotatsu.reader.ui.config.ReaderConfigSheet
 import org.koitharu.kotatsu.reader.ui.epub.EpubReaderFragment
 import org.koitharu.kotatsu.reader.ui.tts.ReaderTts
+import org.koitharu.kotatsu.reader.ui.tts.showTtsSettingsDialog
 import org.koitharu.kotatsu.reader.ui.tts.ReaderTtsService
 import org.koitharu.kotatsu.reader.ui.pager.PdfPageLayer
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
+import org.koitharu.kotatsu.reader.ui.pager.SpeechBubbleZoom
 import org.koitharu.kotatsu.reader.ui.tapgrid.TapGridDispatcher
 import java.io.File
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
-import androidx.appcompat.R as appcompatR
 
 @AndroidEntryPoint
 class ReaderActivity :
@@ -130,7 +143,6 @@ class ReaderActivity :
     IdlingDetector.Callback,
     ZoomControl.ZoomControlListener,
     View.OnClickListener,
-    ScrollTimerControlView.OnVisibilityChangeListener,
     PdfPageLayer.Host {
 
     @Inject
@@ -165,10 +177,15 @@ class ReaderActivity :
     lateinit var httpClient: OkHttpClient
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
+    private var bubbleZoom: SpeechBubbleZoom? = null
+    private var guide: SpeechBubbleZoom.Guide? = null
+    private var bubbleJob: Job? = null
     private lateinit var controlDelegate: ReaderControlDelegate
     private var gestureInsets: Insets = Insets.NONE
     private var dockedToolbarHeight = 0
     private var isPanelOffsetAnimating = false
+    private var touchingReaderPill = false
+    private var isTtsPillPickMode = false
     // Set when a long-press action consumed the gesture; the remainder of the touch stream is
     // delivered to the content as ACTION_CANCEL so the pager doesn't scroll under the opened sheet.
     private var isTouchCancelled = false
@@ -181,9 +198,16 @@ class ReaderActivity :
     private var isScrollPausedByEyeReminder = false
     private var isTtsPausedByEyeReminder = false
     private var isTimerFabShown = false
+    private var cornerBottomMargin = 0
+    private var spreadButtonShift = 0
 
     // Tracks whether the foldable device is in an unfolded state (half-opened or flat)
     private var isFoldUnfolded: Boolean = false
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_SCROLL_RUNNING, scrollTimer.isActive.value)
+        super.onSaveInstanceState(outState)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -198,42 +222,60 @@ class ReaderActivity :
         controlDelegate = ReaderControlDelegate(resources, settings, tapGridSettings, this)
         viewBinding.zoomControl.listener = this
         viewBinding.actionsView.listener = this
-        listOfNotNull(
-            viewBinding.buttonTimerFab, viewBinding.buttonTtsPrevious, viewBinding.buttonTtsPlay, viewBinding.buttonTtsNext,
-        ).forEach { it.setOnClickListener(this) }
+        onBackPressedDispatcher.addCallback(this, closeSpeedPanel)
+        with(viewBinding.groupTimerFab) {
+            root.onFold = { setSpeedPanelVisible(false) }
+            scrollSpeed.iconTint?.let { viewBinding.scrollSpeedPanel.speedValue.setTextColor(it) }
+            scrollSpeed.setOnClickListener {
+                it.hapticFeedback(HapticEffect.BUBBLE_POP)
+                setSpeedPanelVisible(!closeSpeedPanel.isEnabled)
+            }
+            listOf(buttonTimerFab, buttonTtsPrevious, buttonTtsPlay, buttonTtsNext)
+        }.forEach { it.setOnClickListener(this) }
         viewBinding.spreadControl.root.setOnClickListener { readerManager.currentReader?.toggleWholeSpread() }
         viewBinding.spreadControl.root.magnifyWhilePressed()
+        // Fires on every layout pass, so it also follows a pill that appears, hides or grows.
+        viewBinding.root.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateSpreadButtonPosition() }
         idlingDetector.bindToLifecycle(this)
         screenOrientationHelper.applySettings()
         viewModel.isBookmarkAdded.observe(this) { viewBinding.actionsView.isBookmarkAdded = it }
         viewModel.isHighlightPicking.observe(this) {
             viewBinding.actionsView.isHighlightPicking = it
-            if (it) viewBinding.toastView.show(R.string.tap_sentence_to_highlight) else viewBinding.toastView.hide()
+            if (it) {
+                if (isTtsPillPickMode) setTtsPillPickMode(false)
+                viewBinding.toastView.show(R.string.tap_sentence_to_highlight)
+            } else if (isTtsPillPickMode) {
+                viewBinding.toastView.show(R.string.tts_tap_hint)
+            } else {
+                viewBinding.toastView.hidePersistent()
+            }
         }
-        scrollTimer.isActive.observe(this) {
+        // Only rotation retains the enabled flag here. A fresh reader restores it later, paused.
+        if (viewModel.isAutoscrollEnabled.value && savedInstanceState?.getBoolean(STATE_SCROLL_RUNNING) == true) {
+            scrollTimer.setActive(true)
+        }
+        scrollTimer.isActive.observe(this) { updateScrollTimerButton() }
+        settings.observeAsFlow(AppSettings.KEY_EPUB_READING_MODE) { epubReadingMode }.observe(this) {
             updateScrollTimerButton()
-            viewBinding.actionsView.setTimerActive(it)
         }
-        viewBinding.timerControl.onVisibilityChangeListener = this
-        viewBinding.timerControl.attach(scrollTimer, this)
-        viewBinding.ttsControl.onVisibilityChangeListener = this
-        viewBinding.ttsControl.attach(tts, this)
-        // position also flips on stop() while paused, which isPlaying alone misses
-        tts.position.observe(this) { updateScrollTimerButton() }
+        settings.observeAsFlow(AppSettings.KEY_GUIDED_READING) { isGuidedReadingEnabled }.observe(this) {
+            syncGuidedReading(resetMode = true)
+        }
+        settings.observeAsFlow(AppSettings.KEY_READER_TTS_FAB) { isReaderTtsFabVisible }.observe(this) { enabled ->
+            syncTtsEnabled(enabled)
+        }
+        tts.position.observe(this) {
+            if (!isTtsFab() && isTtsPillPickMode) {
+                setTtsPillPickMode(false)
+            } else {
+                updateScrollTimerButton()
+            }
+        }
         tts.isPlaying.observe(this) {
             updateScrollTimerButton()
-            viewBinding.buttonTtsPlay?.run {
-                setIconResource(if (it) R.drawable.ic_pause else R.drawable.ic_play)
-                contentDescription = getString(if (it) R.string.pause else R.string.resume)
-            }
             if (it) {
-                scrollTimer.setActive(false)
+                disableAutoscroll()
                 ReaderTtsService.start(this, viewModel.getMangaOrNull())
-            }
-        }
-        if (resources.getBoolean(R.bool.is_tablet)) {
-            viewBinding.timerControl.updateLayoutParams<CoordinatorLayout.LayoutParams> {
-                topMargin = marginEnd + getThemeDimensionPixelOffset(appcompatR.attr.actionBarSize)
             }
         }
 
@@ -286,17 +328,7 @@ class ReaderActivity :
         viewModel.readerSettingsProducer.observe(this) {
             viewBinding.infoBar.applyColorScheme(isBlackOnWhite = it.background.isLight(this))
         }
-        viewModel.isZoomControlsEnabled.observe(this) {
-            viewBinding.zoomControl.isVisible = it
-            // The spread button shares the corner: it goes above the zoom buttons.
-            viewBinding.spreadControl.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                bottomMargin = resources.getDimensionPixelOffset(R.dimen.reader_corner_margin) + if (it) {
-                    viewBinding.zoomControl.measureHeight() + resources.getDimensionPixelOffset(R.dimen.margin_small)
-                } else {
-                    0
-                }
-            }
-        }
+        viewModel.isZoomControlsEnabled.observe(this) { viewBinding.zoomControl.isVisible = it }
         viewModel.pageSpread.observe(this, ::onPageSpreadChanged)
         addMenuProvider(
             ReaderMenuProvider(
@@ -368,6 +400,8 @@ class ReaderActivity :
                         isTtsPausedByEyeReminder = tts.isPlaying.value
                         scrollTimer.setActive(false)
                         tts.pause()
+                        touchHelper.cancelHold()
+                        dismissBubble(animate = false)
                         viewModel.isEyeReminderVisible.value = true
                     }
                 } finally {
@@ -379,7 +413,7 @@ class ReaderActivity :
 
     private fun dismissEyeReminder() {
         viewModel.isEyeReminderVisible.value = false
-        if (isScrollPausedByEyeReminder) scrollTimer.setActive(true)
+        if (isScrollPausedByEyeReminder && viewModel.isAutoscrollEnabled.value) scrollTimer.setActive(true)
         if (isTtsPausedByEyeReminder) tts.play()
         isScrollPausedByEyeReminder = false
         isTtsPausedByEyeReminder = false
@@ -392,9 +426,7 @@ class ReaderActivity :
 
     override fun onUserInteraction() {
         super.onUserInteraction()
-        if (!viewBinding.timerControl.isVisible) {
-            scrollTimer.onUserInteraction()
-        }
+        if (!touchingReaderPill) scrollTimer.onUserInteraction()
         idlingDetector.onUserInteraction()
     }
 
@@ -404,6 +436,9 @@ class ReaderActivity :
     }
 
     override fun onPause() {
+        touchHelper.cancelHold()
+        guide?.overview()
+        dismissBubble(animate = false)
         super.onPause()
         viewModel.onPause()
     }
@@ -414,6 +449,9 @@ class ReaderActivity :
     }
 
     override fun onDestroy() {
+        viewBinding.root.removeCallbacks(pillHint)
+        guide?.close()
+        guide = null
         // Backgrounding the reader keeps speaking; leaving it does not. A rotation is neither.
         if (isFinishing) {
             tts.stop()
@@ -433,14 +471,6 @@ class ReaderActivity :
         viewModel.saveCurrentState(readerManager.currentReader?.getCurrentState())
     }
 
-    override fun onVisibilityChanged(v: View, visibility: Int) {
-        // Set the offset before the panel's own slide captures its end value, so it slides in at
-        // the right height instead of appearing at the bottom edge and jumping up afterwards.
-        updateTimerPanelOffset(animate = false)
-        updateScrollTimerButton()
-        (readerManager.currentReader as? EpubReaderFragment)?.setTtsPickMode(viewBinding.ttsControl.isVisible)
-    }
-
     override fun onZoomIn() {
         readerManager.currentReader?.onZoomIn()
     }
@@ -451,15 +481,87 @@ class ReaderActivity :
 
     override fun onClick(v: View) {
         when (v.id) {
-            // One floating button for both: whichever of the two is running owns it.
-            R.id.button_timer_fab -> if (isTtsFab()) {
-                onTextToSpeechClick()
-            } else {
-                onScrollTimerClick(isLongClick = false)
+            R.id.button_timer_fab -> {
+                v.hapticFeedback(HapticEffect.BUBBLE_POP)
+                setTtsPillPickMode(!isTtsPillPickMode)
             }
-            R.id.button_tts_play -> tts.toggle()
-            R.id.button_tts_previous -> tts.skip(-1)
-            R.id.button_tts_next -> tts.skip(1)
+            R.id.button_tts_play -> {
+                v.hapticFeedback(HapticEffect.BUBBLE_POP)
+                if (isTtsFab()) toggleOrStartTts()
+                else if (viewModel.isAutoscrollEnabled.value) scrollTimer.setActive(!scrollTimer.isActive.value)
+            }
+            R.id.button_tts_previous -> {
+                v.hapticFeedback(HapticEffect.BUBBLE_POP)
+                tts.skip(-1)
+            }
+            R.id.button_tts_next -> {
+                v.hapticFeedback(HapticEffect.BUBBLE_POP)
+                tts.skip(1)
+            }
+        }
+    }
+
+    private fun setTtsPillPickMode(enabled: Boolean) {
+        val active = enabled && isTtsFab()
+        if (isTtsPillPickMode == active) return
+        isTtsPillPickMode = active
+        if (active) {
+            if (viewModel.isHighlightPicking.value) viewModel.isHighlightPicking.value = false
+            viewBinding.toastView.show(R.string.tts_tap_hint)
+        } else if (!viewModel.isHighlightPicking.value) {
+            viewBinding.toastView.hide()
+        }
+        updateScrollTimerButton()
+        syncTtsPickMode()
+    }
+
+    private fun syncTtsPickMode() {
+        val active = isTtsFab() && isTtsPillPickMode
+        (readerManager.currentReader as? EpubReaderFragment)?.setTtsPickMode(active)
+    }
+
+    private fun syncTtsEnabled(enabled: Boolean) {
+        if (enabled) {
+            if (readerManager.isEpub) disableAutoscroll()
+        } else {
+            setTtsPillPickMode(false)
+            tts.stop()
+            ReaderTtsService.stop(this)
+        }
+        updateScrollTimerButton()
+    }
+
+    private fun toggleOrStartTts() {
+        if (tts.isAttached) {
+            tts.toggle()
+        } else {
+            val reader = readerManager.currentReader as? EpubReaderFragment ?: return
+            settings.isReaderTtsFabVisible = true
+            reader.startTts()
+        }
+    }
+
+    /** The spread button shares the corner: it sits beside a pill, or above the zoom buttons when there is none. */
+    private fun updateSpreadButtonPosition() {
+        val button = viewBinding.spreadControl.root
+        val gap = resources.getDimensionPixelOffset(R.dimen.margin_small)
+        val pill = listOf(viewBinding.groupTimerFab.root, viewBinding.guidedReading.root).firstOrNull { it.isVisible }
+        val bottom = cornerBottomMargin + when {
+            pill != null -> (pill.height - button.measureHeight()) / 2
+            viewBinding.zoomControl.isVisible -> viewBinding.zoomControl.measureHeight() + gap
+            else -> 0
+        }
+        if (button.marginBottom != bottom) {
+            // Posted: a layout can't be requested from within a layout pass.
+            button.post { button.updateLayoutParams<ViewGroup.MarginLayoutParams> { bottomMargin = bottom } }
+        }
+        val shift = if (pill == null) 0 else (pill.width + gap) * if (button.isRtl) 1 else -1
+        if (shift == spreadButtonShift) return
+        spreadButtonShift = shift
+        ObjectAnimator.ofFloat(button, View.TRANSLATION_X, shift.toFloat()).apply {
+            setAutoCancel(true)
+            duration = if (isAnimationsEnabled && button.isVisible) FAB_FADE_DURATION else 0L
+            start()
         }
     }
 
@@ -478,11 +580,15 @@ class ReaderActivity :
             return
         }
         readerManager.isEpub = viewModel.getMangaOrNull()?.isEpub == true
-        viewBinding.timerControl.setEpubReader(readerManager.isEpub)
-        updateScrollTimerButton()
+        if (settings.isAutoscrollEnabled(readerManager.isEpub) && !isTtsFab()) {
+            viewModel.isAutoscrollEnabled.value = true
+        } else {
+            disableAutoscroll()
+        }
         if (readerManager.currentMode != mode) {
             readerManager.replace(mode)
         }
+        syncGuidedReading(resetMode = true)
         invalidateOptionsMenu()
         if (viewBinding.appbarTop.isVisible) {
             lifecycle.postDelayed(TimeUnit.SECONDS.toMillis(1), hideUiRunnable)
@@ -490,7 +596,38 @@ class ReaderActivity :
         viewBinding.actionsView.setSliderReversed(
             if (readerManager.isEpub) settings.isEpubRtl else mode == ReaderMode.REVERSED,
         )
-        viewBinding.timerControl.onReaderModeChanged(mode)
+    }
+
+    /**
+     * Keeps Guided Reading strictly driven by the persisted app-wide toggle.
+     * On EPUB/PDF pages it simply stays dormant without flipping the user's setting off.
+     */
+    private fun syncGuidedReading(resetMode: Boolean = false) {
+        val mode = readerMode
+        val isPdf = viewModel.getCurrentPage()?.url?.toUri()?.isPdfUri() == true
+        val active = settings.isGuidedReadingEnabled && !readerManager.isEpub && mode != null && mode != ReaderMode.WEBTOON && !isPdf
+        if (active) {
+            val current = guide
+            if (current == null) {
+                disableAutoscroll()
+                dismissBubble(false)
+                viewBinding.guidedReading.root.resetExpanded()
+                guide = zoomController().Guide(
+                    viewBinding.guidedReading,
+                    lifecycleScope,
+                    { settings.speechBubbleSize },
+                    ::switchPageBy,
+                ).apply { reset(viewModel.uiState.value?.chapter?.id, mode, viewModel.getMangaOrNull()?.tags) }
+                updateTimerPanelOffset(animate = false)
+                schedulePillHint()
+            } else if (resetMode) {
+                current.reset(viewModel.uiState.value?.chapter?.id, mode, viewModel.getMangaOrNull()?.tags)
+            }
+        } else {
+            guide?.close()
+            guide = null
+        }
+        updateScrollTimerButton()
     }
 
     private fun onLoadingStateChanged(value: Pair<Boolean, Boolean>) {
@@ -502,13 +639,45 @@ class ReaderActivity :
             viewBinding.layoutLoading.isVisible = showLoadingLayout
         }
         if (isLoading && hasPages) {
-            viewBinding.toastView.show(R.string.loading_)
+            if (!viewBinding.toastView.isShowingTemporary) {
+                viewBinding.toastView.show(R.string.loading_)
+            }
         } else if (viewModel.isHighlightPicking.value) {
             viewBinding.toastView.show(R.string.tap_sentence_to_highlight)
+        } else if (isTtsPillPickMode) {
+            viewBinding.toastView.show(R.string.tts_tap_hint)
         } else {
-            viewBinding.toastView.hide()
+            viewBinding.toastView.hidePersistent()
         }
         invalidateOptionsMenu()
+    }
+
+    private fun zoomController() = bubbleZoom ?: SpeechBubbleZoom(viewBinding.root, viewBinding.container).also {
+        onBackPressedDispatcher.addCallback(this, it)
+        bubbleZoom = it
+    }
+
+    override fun onBubbleHold(rawX: Float, rawY: Float, showAt: Long): Boolean {
+        if (readerMode == null || readerManager.isEpub || !isReaderResumed() || !settings.isSpeechBubbleZoomEnabled) return false
+        if (pdfLayerAt(rawX, rawY) != null || viewModel.getCurrentPage()?.url?.toUri()?.isPdfUri() == true) return false
+        val zoom = zoomController()
+        bubbleJob = lifecycleScope.launch {
+            if (zoom.show(rawX, rawY, showAt, settings.speechBubbleSize)) {
+                viewBinding.root.hapticFeedback(HapticEffect.LONG_PRESS)
+            }
+        }
+        // A miss must not fall through to a tap zone or its long-press action.
+        return true
+    }
+
+    override fun onBubbleCancel() {
+        dismissBubble()
+    }
+
+    private fun dismissBubble(animate: Boolean = true) {
+        bubbleJob?.cancel()
+        bubbleJob = null
+        bubbleZoom?.dismiss(animate)
     }
 
     override fun onGridTouch(area: TapGridArea, horizontalFraction: Float): Boolean {
@@ -532,6 +701,7 @@ class ReaderActivity :
     }
 
     override fun onGridLongTouch(area: TapGridArea): Boolean {
+        if (settings.isSpeechBubbleZoomEnabled) return false
         val handled = !readerManager.isEpub && isReaderResumed() && controlDelegate.onGridLongTouch(area)
         // The finger is still down when the long-press action fires (e.g. the config sheet opens),
         // and the ongoing gesture keeps feeding the pager underneath — any drift after the
@@ -543,6 +713,9 @@ class ReaderActivity :
     }
 
     override fun onProcessTouch(rawX: Int, rawY: Int): Boolean {
+        if (touchingReaderPill || viewBinding.guidedReading.root.hasGlobalPoint(rawX, rawY)) return false
+        // Guided Reading keeps its place on this page: the next arrow continues after the last stop.
+        dismissBubble()
         // the gesture insets are window-relative, raw coordinates are screen-relative (split-screen)
         val location = IntArray(2)
         viewBinding.root.getLocationOnScreen(location)
@@ -554,9 +727,7 @@ class ReaderActivity :
             x >= viewBinding.root.width - gestureInsets.right ||
             y >= viewBinding.root.height - gestureInsets.bottom ||
             viewBinding.appbarTop.hasGlobalPoint(rawX, rawY) ||
-            viewBinding.toolbarDocked?.hasGlobalPoint(rawX, rawY) == true ||
-            viewBinding.ttsControl.hasGlobalPoint(rawX, rawY) ||
-            viewBinding.timerControl.hasGlobalPoint(rawX, rawY)
+            viewBinding.toolbarDocked?.hasGlobalPoint(rawX, rawY) == true
         ) {
             false
         } else {
@@ -570,11 +741,20 @@ class ReaderActivity :
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         if (viewModel.isEyeReminderVisible.value) return super.dispatchTouchEvent(ev)
         if (dispatchPdfHandleDrag(ev)) return true
-        touchHelper.dispatchTouchEvent(ev)
-        if (!viewBinding.timerControl.hasGlobalPoint(ev.rawX.toInt(), ev.rawY.toInt())) {
-            scrollTimer.onTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_DOWN) {
+            val x = ev.rawX.toInt()
+            val y = ev.rawY.toInt()
+            val panel = viewBinding.scrollSpeedPanel.root
+            touchingReaderPill = viewBinding.groupTimerFab.root.hasGlobalPoint(x, y) || panel.hasGlobalPoint(x, y)
+            if (!touchingReaderPill && panel.isVisible) setSpeedPanelVisible(false)
+            removePillCaption()
+        } else if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            touchingReaderPill = false
         }
-        if (isTouchCancelled) {
+        val held = touchHelper.dispatchTouchEvent(ev, bubbleZoom?.isEnabled == true)
+        if (!touchingReaderPill) scrollTimer.onTouchEvent(ev)
+        if (held && ev.actionMasked == MotionEvent.ACTION_MOVE) return true
+        if (held || isTouchCancelled) {
             if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
                 isTouchCancelled = false
             }
@@ -617,7 +797,11 @@ class ReaderActivity :
             return true
         }
         if (!isReaderResumed()) return false
+        val wasPillPicking = isTtsPillPickMode
         if ((readerManager.currentReader as? EpubReaderFragment)?.onContentTap(rawX, rawY) == true) {
+            if (wasPillPicking) {
+                setTtsPillPickMode(false)
+            }
             return true
         }
         return pdfLayerAt(rawX, rawY)?.onTap(rawX, rawY) == true
@@ -724,7 +908,7 @@ class ReaderActivity :
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent?): Boolean {
-        return controlDelegate.onKeyUp(keyCode, event) || super.onKeyUp(keyCode, event)
+        return controlDelegate.onKeyUp(keyCode) || super.onKeyUp(keyCode, event)
     }
 
     override fun onChapterSelected(chapter: MangaChapter): Boolean {
@@ -846,7 +1030,6 @@ class ReaderActivity :
     override fun onReaderModeChanged(mode: ReaderMode) {
         viewModel.saveCurrentState(readerManager.currentReader?.getCurrentState())
         viewModel.switchMode(mode)
-        viewBinding.timerControl.onReaderModeChanged(mode)
     }
 
     private fun applyDoubleModeAuto() {
@@ -912,8 +1095,19 @@ class ReaderActivity :
 
     override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
         gestureInsets = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
-        val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+        val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
         val tappableInsets = insets.getInsets(WindowInsetsCompat.Type.tappableElement())
+        val screenPadding = resources.getDimensionPixelSize(R.dimen.screen_padding)
+        cornerBottomMargin = tappableInsets.bottom + screenPadding
+        for (pill in arrayOf(viewBinding.groupTimerFab.root, viewBinding.guidedReading.root)) {
+            pill.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = cornerBottomMargin
+                marginEnd = systemBars.right + screenPadding
+            }
+        }
+        viewBinding.spreadControl.root.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+            marginEnd = systemBars.right + screenPadding
+        }
         viewBinding.toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
             topMargin = systemBars.top
             rightMargin = systemBars.right
@@ -924,19 +1118,9 @@ class ReaderActivity :
             bottomMargin = tappableInsets.bottom + dockedMargin
             rightMargin = systemBars.right + dockedMargin
             leftMargin = systemBars.left + dockedMargin
-        } ?: viewBinding.actionsView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-            bottomMargin = tappableInsets.bottom
-            rightMargin = systemBars.right
-            leftMargin = systemBars.left
         }
         viewBinding.toolbarDocked?.let { docked ->
             dockedToolbarHeight = maxOf(dockedToolbarHeight, docked.height)
-            val panelMargin = tappableInsets.bottom + resources.getDimensionPixelSize(R.dimen.screen_padding)
-            viewBinding.timerControl.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                if (bottomMargin != panelMargin) {
-                    bottomMargin = panelMargin
-                }
-            }
             updateTimerPanelOffset(animate = false)
         }
         // The info bar must hug the real top edge: BaseActivity inflates the top inset with the
@@ -1020,23 +1204,30 @@ class ReaderActivity :
         viewModel.shareCurrentPage(pageSaveHelper)
     }
 
-    override fun onScrollTimerClick(isLongClick: Boolean) {
-        viewBinding.ttsControl.hide()
-        if (isLongClick) {
-            scrollTimer.setActive(!scrollTimer.isActive.value)
-        } else {
-            viewBinding.timerControl.showOrHide()
+    override fun onScrollTimerClick() {
+        if (viewModel.isAutoscrollEnabled.value) return disableAutoscroll()
+        if (isTtsFab()) {
+            settings.isReaderTtsFabVisible = false
+            syncTtsEnabled(false)
+        } else if (!readerManager.isEpub && settings.isGuidedReadingEnabled) {
+            settings.isGuidedReadingEnabled = false
+            syncGuidedReading()
         }
+        settings.setAutoscrollEnabled(readerManager.isEpub, true)
+        viewModel.isAutoscrollEnabled.value = true
+        updateScrollTimerButton()
     }
 
-    override fun onTextToSpeechClick() {
-        val reader = readerManager.currentReader as? EpubReaderFragment ?: return
-        settings.isReaderTtsFabVisible = true
-        viewBinding.timerControl.hide()
-        viewBinding.ttsControl.show()
-        if (!tts.isAttached) {
-            reader.startTts()
-        }
+    private fun disableAutoscroll() {
+        if (!viewModel.isAutoscrollEnabled.value) return
+        settings.setAutoscrollEnabled(readerManager.isEpub, false)
+        viewModel.isAutoscrollEnabled.value = false
+        scrollTimer.setActive(false)
+        updateScrollTimerButton()
+    }
+
+    override fun onTextToSpeechSettingsClick() {
+        if (readerManager.currentReader is EpubReaderFragment) showTtsSettingsDialog(this, tts, settings)
     }
 
 	private fun openBookSearch() {
@@ -1147,12 +1338,33 @@ class ReaderActivity :
         return true
     }
 
+    private fun buildPeekSubtitle(chapterTitle: String): CharSequence {
+        val label = getString(R.string.peek_mode)
+        val density = resources.displayMetrics.density
+        val span = PeekBadgeSpan(
+            backgroundColor = getThemeColor(androidx.appcompat.R.attr.colorPrimary),
+            textColor = getThemeColor(materialR.attr.colorOnPrimary),
+            horizontalPaddingPx = 7f * density,
+            trailingGapPx = if (chapterTitle.isNotEmpty()) 6f * density else 0f,
+            isRtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+        )
+        return SpannableStringBuilder(label).apply {
+            setSpan(span, 0, label.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            if (chapterTitle.isNotEmpty()) {
+                append(chapterTitle)
+            }
+        }
+    }
+
     private fun onReaderBarChanged(isBarEnabled: Boolean) {
         viewBinding.infoBar.isVisible = isBarEnabled && viewBinding.appbarTop.isGone
     }
 
     private fun onUiStateChanged(pair: Pair<ReaderUiState?, ReaderUiState?>) {
         val (previous: ReaderUiState?, uiState: ReaderUiState?) = pair
+        if (previous?.currentPage != uiState?.currentPage || previous?.chapter?.id != uiState?.chapter?.id) {
+            syncGuidedReading(resetMode = true)
+        }
         title = uiState?.mangaName ?: getString(R.string.loading_)
         viewBinding.infoBar.update(uiState)
         if (uiState == null) {
@@ -1169,13 +1381,21 @@ class ReaderActivity :
         viewBinding.actionsView.isScrubPreviewEnabled = uiState.isSliderAvailable() &&
             getPageAt(uiState.currentPage) != null
         val chapterTitle = uiState.getChapterTitle(resources)
-        supportActionBar?.subtitle = when {
-            uiState.incognito -> getString(R.string.incognito_mode)
-            uiState.isPeek -> getString(R.string.peek_mode)
-            else -> chapterTitle
+        val prevChapterTitle = previous?.getChapterTitle(resources)
+        if (
+            previous == null ||
+            previous.incognito != uiState.incognito ||
+            previous.isPeek != uiState.isPeek ||
+            chapterTitle != prevChapterTitle
+        ) {
+            supportActionBar?.subtitle = when {
+                uiState.incognito -> getString(R.string.incognito_mode)
+                uiState.isPeek -> buildPeekSubtitle(chapterTitle)
+                else -> chapterTitle
+            }
         }
         if (
-            chapterTitle != previous?.getChapterTitle(resources) &&
+            chapterTitle != prevChapterTitle &&
             chapterTitle.isNotEmpty()
         ) {
             viewBinding.toastView.showTemporary(chapterTitle, TOAST_DURATION)
@@ -1203,10 +1423,9 @@ class ReaderActivity :
         // Tablet layouts anchor the panel to the top app bar, so there is nothing to dodge.
         if (viewBinding.toolbarDocked == null) return
         // The floating button rides along: with the dock up it would otherwise sit behind it.
-        val panels = listOfNotNull<View>(
-            viewBinding.timerControl,
-            viewBinding.ttsControl,
-            viewBinding.groupTimerFab,
+        val panels = listOf<View>(
+            viewBinding.groupTimerFab.root,
+            viewBinding.guidedReading.root,
             viewBinding.spreadControl.root,
         )
         // Hiding the system bars makes insets settle over several frames, and every one of those
@@ -1220,7 +1439,7 @@ class ReaderActivity :
         }
         panels.forEach { it.animate().cancel() }
         // That cancel also drops the floating button's fade, which left it stuck see-through: finish it.
-        viewBinding.groupTimerFab?.run {
+        viewBinding.groupTimerFab.root.run {
             alpha = 1f
             isVisible = isTimerFabShown
         }
@@ -1241,23 +1460,109 @@ class ReaderActivity :
         }
     }
 
+    private val closeSpeedPanel = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            setSpeedPanelVisible(false)
+        }
+    }
+
+    private fun setSpeedPanelVisible(visible: Boolean) {
+        if (visible == closeSpeedPanel.isEnabled) return
+        viewBinding.scrollSpeedPanel.root.isVisible = visible
+        closeSpeedPanel.isEnabled = visible
+        if (!visible && !settings.hasSeenReaderPillHint) schedulePillHint()
+    }
+
+    // The previous manga fragment can still be attached while a mode change is pending.
+    private fun isContinuousScroll() =
+        if (readerManager.isEpub) settings.epubReadingMode == EPUB_MODE_SCROLL else viewModel.readerMode.value == ReaderMode.WEBTOON
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) schedulePillHint()
+    }
+
+    private var pillCaption: View? = null
+
+    private fun removePillCaption() {
+        pillCaption?.let { viewBinding.root.removeView(it) }
+        pillCaption = null
+    }
+
+    private val pillHint = Runnable {
+        if (!hasWindowFocus() || settings.hasSeenReaderPillHint) return@Runnable
+        val pill = when {
+            guide != null -> viewBinding.guidedReading.root
+            isTimerFabShown -> viewBinding.groupTimerFab.root
+            else -> return@Runnable
+        }
+        if (!pill.isShown || closeSpeedPanel.isEnabled) return@Runnable
+        settings.hasSeenReaderPillHint = true
+        pill.previewFold()
+        val caption = layoutInflater.inflate(R.layout.view_pill_hint, viewBinding.root, false)
+        (caption.layoutParams as CoordinatorLayout.LayoutParams).anchorId = pill.id
+        viewBinding.root.addView(caption)
+        pillCaption = caption
+        caption.postDelayed(::removePillCaption, 3800L)
+    }
+
+    private fun schedulePillHint() {
+        if (settings.hasSeenReaderPillHint || (guide == null && !isTimerFabShown)) return
+        viewBinding.root.removeCallbacks(pillHint)
+        viewBinding.root.postDelayed(pillHint, 400L)
+    }
+
     private fun updateScrollTimerButton() {
-        val button = viewBinding.groupTimerFab ?: return
+        val button = viewBinding.groupTimerFab.root
         val isTts = isTtsFab()
-        val isButtonVisible = (scrollTimer.isActive.value || isTts)
-            && settings.isReaderAutoscrollFabVisible
-            && !viewBinding.timerControl.isVisible
-            && !viewBinding.ttsControl.isVisible
-        viewBinding.buttonTimerFab?.setIconResource(if (isTts) R.drawable.ic_voice_over else R.drawable.ic_timelapse)
-        // Expands into a pill with the playback buttons while speech is loaded.
-        listOfNotNull(viewBinding.buttonTtsPrevious, viewBinding.buttonTtsPlay, viewBinding.buttonTtsNext)
-            .forEach { it.isVisible = tts.isAttached }
+        val scrolling = viewModel.isAutoscrollEnabled.value
+        val isButtonVisible = isTts || scrolling
+        if (isButtonVisible && (!isTimerFabShown || viewBinding.groupTimerFab.buttonTimerFab.isVisible != isTts)) {
+            button.resetExpanded()
+        }
+        viewBinding.actionsView.setTimerActive(scrolling)
+        viewBinding.groupTimerFab.buttonTimerFab.run {
+            isVisible = isTts
+            setContentDescriptionAndTooltip(R.string.tts_pick_position)
+            val pickActive = isTts && isTtsPillPickMode
+            isActivated = pickActive
+            backgroundTintList = ColorStateList.valueOf(
+                if (pickActive) getThemeColor(materialR.attr.colorSecondaryContainer) else Color.TRANSPARENT,
+            )
+            iconTint = ColorStateList.valueOf(
+                getThemeColor(
+                    if (pickActive) materialR.attr.colorOnSecondaryContainer else materialR.attr.colorOnSurfaceVariant,
+                ),
+            )
+        }
+        with(viewBinding.groupTimerFab) {
+            val playing = if (isTts) tts.isPlaying.value else scrollTimer.isActive.value
+            buttonTtsPlay.setIconResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play)
+            buttonTtsPlay.setContentDescriptionAndTooltip(if (playing) R.string.pause else R.string.resume)
+            scrollSpeed.isVisible = scrolling
+            if (scrolling) {
+                val continuous = isContinuousScroll()
+                scrollSpeed.setContentDescriptionAndTooltip(if (continuous) R.string.speed else R.string.interval)
+                with(viewBinding.scrollSpeedPanel) {
+                    ruler.bind(speedValue, settings, scrollTimer, continuous)
+                }
+            } else {
+                setSpeedPanelVisible(false)
+            }
+            foldPill.setIconResource(if (isTts) R.drawable.ic_voice_over else R.drawable.ic_timer)
+            listOf(buttonTtsPrevious, buttonTtsNext).forEach {
+                it.isVisible = isTts
+                it.isEnabled = tts.isAttached
+                it.alpha = if (tts.isAttached) 1f else 0.38f
+            }
+        }
         // Compare against where the button is heading, not isVisible: mid fade-out it is still
         // visible, so a "show" arriving then was dropped and the fade finished hiding it for good.
         if (isTimerFabShown == isButtonVisible) {
             return
         }
         isTimerFabShown = isButtonVisible
+        if (isButtonVisible) schedulePillHint()
         // Nothing to fade before the view is attached: ViewPropertyAnimator would never run its
         // end action, leaving the button stuck at whatever the layout started it as.
         if (!isAnimationsEnabled || !button.isAttachedToWindow) {
@@ -1295,7 +1600,8 @@ class ReaderActivity :
         WindowInfoTracker.getOrCreate(this)
             .windowLayoutInfo(this)
             .onEach { info ->
-                val fold = info.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
+                val fold = info.displayFeatures.filterIsInstance<FoldingFeature>()
+                    .firstOrNull { it.orientation == FoldingFeature.Orientation.VERTICAL }
                 val unfolded = when (fold?.state) {
                     FoldingFeature.State.HALF_OPENED, FoldingFeature.State.FLAT -> true
                     else -> false
@@ -1320,12 +1626,80 @@ class ReaderActivity :
 
         private const val SMART_STATUS_GATHER_MS = 700L
 
-        private const val TOAST_DURATION = 2000L
+        private const val STATE_SCROLL_RUNNING = "scroll_running"
+        private const val TOAST_DURATION = 3500L
         private const val FAB_FADE_DURATION = 200L
         // matches androidx.transition's default duration, so the panel and the toolbar move together
         private const val PANEL_SLIDE_DURATION = 300L
 		private const val EPUB_MODE_SCROLL = "scroll"
 
         private const val TOP_READER_BAR_ALPHA = 0.7f
+    }
+
+    private class PeekBadgeSpan(
+        private val backgroundColor: Int,
+        private val textColor: Int,
+        private val horizontalPaddingPx: Float,
+        private val trailingGapPx: Float,
+        private val isRtl: Boolean,
+    ) : ReplacementSpan() {
+
+        private val rect = RectF()
+        private val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+        private fun prepareTextPaint(source: Paint) {
+            badgePaint.set(source)
+            badgePaint.color = textColor
+            badgePaint.textSize = source.textSize * 0.78f
+            badgePaint.typeface = Typeface.create(source.typeface, Typeface.BOLD)
+        }
+
+        override fun getSize(
+            paint: Paint,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            fm: Paint.FontMetricsInt?,
+        ): Int {
+            prepareTextPaint(paint)
+            val textWidth = badgePaint.measureText(text, start, end)
+            return kotlin.math.ceil(textWidth + horizontalPaddingPx * 2f + trailingGapPx).toInt()
+        }
+
+        override fun draw(
+            canvas: Canvas,
+            text: CharSequence,
+            start: Int,
+            end: Int,
+            x: Float,
+            top: Int,
+            y: Int,
+            bottom: Int,
+            paint: Paint,
+        ) {
+            prepareTextPaint(paint)
+            val textWidth = badgePaint.measureText(text, start, end)
+            val pillWidth = textWidth + horizontalPaddingPx * 2f
+            val lineFm = paint.fontMetrics
+            val safeTop = top.toFloat() + 0.5f
+            val safeBottom = bottom.toFloat() - 0.5f
+            val centerY = (y + (lineFm.ascent + lineFm.descent) / 2f).coerceIn(safeTop, safeBottom)
+            val badgeHeight = badgePaint.descent() - badgePaint.ascent()
+            val maxHalfHeight = minOf(centerY - safeTop, safeBottom - centerY).coerceAtLeast(0f)
+            val halfHeight = minOf(badgeHeight * 0.62f, maxHalfHeight)
+            val pillLeft = if (isRtl) x + trailingGapPx else x
+            rect.set(pillLeft, centerY - halfHeight, pillLeft + pillWidth, centerY + halfHeight)
+
+            val savedColor = paint.color
+            val savedStyle = paint.style
+            paint.color = backgroundColor
+            paint.style = Paint.Style.FILL
+            canvas.drawRoundRect(rect, halfHeight, halfHeight, paint)
+            paint.color = savedColor
+            paint.style = savedStyle
+
+            val textBaseline = centerY - (badgePaint.ascent() + badgePaint.descent()) / 2f
+            canvas.drawText(text, start, end, pillLeft + horizontalPaddingPx, textBaseline, badgePaint)
+        }
     }
 }

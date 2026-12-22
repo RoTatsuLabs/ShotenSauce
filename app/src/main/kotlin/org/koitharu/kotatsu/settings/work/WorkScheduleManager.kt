@@ -11,6 +11,7 @@ import org.koitharu.kotatsu.core.util.ext.processLifecycleScope
 import org.koitharu.kotatsu.extensions.install.ExtensionUpdateWorker
 import org.koitharu.kotatsu.lnreader.LnPluginManager
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoPauseWorker
+import org.koitharu.kotatsu.settings.about.AppUpdateWorker
 import org.koitharu.kotatsu.suggestions.ui.SuggestionsWorker
 import org.koitharu.kotatsu.tracker.work.TrackWorker
 import javax.inject.Inject
@@ -25,6 +26,7 @@ class WorkScheduleManager @Inject constructor(
 	private val extensionUpdateScheduler: ExtensionUpdateWorker.Scheduler,
 	private val autoPauseScheduler: AutoPauseWorker.Scheduler,
 	@ApplicationContext private val context: Context,
+	private val appUpdateScheduler: AppUpdateWorker.Scheduler,
 ) : SharedPreferences.OnSharedPreferenceChangeListener {
 
 	override fun onSharedPreferenceChanged(sharedPreferences: SharedPreferences?, key: String?) {
@@ -58,6 +60,12 @@ class WorkScheduleManager @Inject constructor(
 			AppSettings.KEY_AUTO_PAUSE_STALE -> updateWorker(
 				scheduler = autoPauseScheduler,
 				isEnabled = settings.isAutoPauseStale,
+				force = false,
+			)
+
+			AppSettings.KEY_APP_AUTO_UPDATE -> updateWorker(
+				scheduler = appUpdateScheduler,
+				isEnabled = appUpdateScheduler.isEnabled,
 				force = false,
 			)
 
@@ -96,21 +104,17 @@ class WorkScheduleManager @Inject constructor(
 				force = false,
 			)
 			val extensionUpdatesEnabled = isExtensionUpdateWorkerNeeded()
-			updateWorkerImpl(extensionUpdateScheduler, extensionUpdatesEnabled, force = false)
+			updateWorkerImpl(appUpdateScheduler, appUpdateScheduler.isEnabled, force = false)
+			// Forced, so the older once-a-day schedule is replaced.
+			updateWorkerImpl(extensionUpdateScheduler, extensionUpdatesEnabled, force = true)
 			if (extensionUpdatesEnabled) {
 				extensionUpdateScheduler.startNow()
 			}
 		}
 	}
 
-	// The worker checks for updates when either auto-install (Shizuku) or the update notification
-	// is turned on — either one needs the periodic repo check to run. Installed novel plugins need it
-	// unconditionally: updating them is just writing a file, so there is nothing to opt into.
 	private fun isExtensionUpdateWorkerNeeded(): Boolean =
-		settings.isPrivateInstallEnabled ||
-			(settings.isAutoUpdateExtensionsEnabled && settings.isShizukuInstallerEnabled) ||
-			settings.isExtensionUpdateNotificationsEnabled ||
-			LnPluginManager.hasInstalledPlugins(context)
+		settings.isAutoUpdateExtensionsEnabled || settings.isExtensionUpdateNotificationsEnabled
 
 	private fun updateWorker(scheduler: PeriodicWorkScheduler, isEnabled: Boolean, force: Boolean) {
 		processLifecycleScope.launch(Dispatchers.Default) {

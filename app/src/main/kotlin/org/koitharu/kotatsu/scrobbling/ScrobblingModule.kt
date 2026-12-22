@@ -133,7 +133,6 @@ object ScrobblingModule {
 	@Provides
 	@Singleton
 	fun provideKitsuRepository(
-		@ApplicationContext context: Context,
 		@ScrobblerType(ScrobblerService.KITSU) storage: ScrobblerStorage,
 		database: MangaDatabase,
 		authenticator: KitsuAuthenticator,
@@ -151,7 +150,7 @@ object ScrobblingModule {
 				addInterceptor(CurlLoggingInterceptor())
 			}
 		}.build()
-		return KitsuRepository(context, okHttp, storage, database, settings)
+		return KitsuRepository(okHttp, storage, database, settings)
 	}
 
 	@Provides

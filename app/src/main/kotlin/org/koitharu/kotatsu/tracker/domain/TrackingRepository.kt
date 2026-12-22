@@ -1,7 +1,6 @@
 package org.koitharu.kotatsu.tracker.domain
 
 import android.content.Context
-import androidx.annotation.VisibleForTesting
 import androidx.room.withTransaction
 import dagger.Reusable
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -158,25 +157,11 @@ class TrackingRepository @Inject constructor(
 		)
 	}
 
-	fun observeTrackingLog(limit: Int, filterOptions: Set<ListFilterOption>): Flow<List<TrackingLogItem>> {
-		return db.getTrackLogsDao().observeAll(limit, filterOptions)
-			.mapItems { it.toTrackingLogItem() }
-			.onStart { gcIfNotCalled() }
-	}
+	fun observeFeedIndex(filters: Set<ListFilterOption>) =
+		db.getTrackLogsDao().observeIndex(filters).onStart { gcIfNotCalled() }
 
-	fun observeAllTracks(limit: Int, filterOptions: Set<ListFilterOption>): Flow<List<MangaTracking>> {
-		return db.getTracksDao().observeAllTracks(limit, filterOptions)
-			.mapItems {
-				MangaTracking(
-					manga = it.manga.toManga(it.tags.toMangaTags(), null),
-					lastChapterId = it.track.lastChapterId,
-					lastCheck = it.track.lastCheckTime.toInstantOrNull(),
-					lastChapterDate = it.track.lastChapterDate.toInstantOrNull(),
-					newChapters = it.track.newChapters,
-				)
-			}.distinctUntilChanged()
-			.onStart { gcIfNotCalled() }
-	}
+	suspend fun loadFeedRows(ids: List<Long>): List<TrackingLogItem> =
+		if (ids.isEmpty()) emptyList() else db.getTrackLogsDao().findRows(ids).map { it.toTrackingLogItem() }
 
 	suspend fun getLogsCount() = db.getTrackLogsDao().count()
 

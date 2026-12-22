@@ -67,6 +67,8 @@ class MainNavigationDelegate(
 	}
 
 	var onExploreReselected: (() -> Unit)? = null
+	var onNavRailExpandedChanged: (() -> Unit)? = null
+	private var isSyncingSelection = false
 
 	// Tabs are kept alive (see [setPrimaryFragment]); the "primary" one is whichever tab fragment
 	// is currently shown (not hidden). All others stay added but hidden + capped to STARTED.
@@ -92,6 +94,10 @@ class MainNavigationDelegate(
 	}
 
 	override fun onNavigationItemSelected(item: MenuItem): Boolean {
+		if (isSyncingSelection) {
+			item.isChecked = true
+			return true
+		}
 		return if (onNavigationItemSelected(item.itemId)) {
 			item.isChecked = true
 			navBar.hapticFeedback(HapticEffect.CONFIRM)
@@ -102,6 +108,7 @@ class MainNavigationDelegate(
 	}
 
 	override fun onNavigationItemReselected(item: MenuItem) {
+		if (isSyncingSelection) return
 		if (item.itemId == R.id.nav_explore) {
 			onExploreReselected?.invoke()
 			return
@@ -140,10 +147,7 @@ class MainNavigationDelegate(
 		if (fragment != null) {
 			normalizeFragmentLifecycles(fragment)
 			onFragmentChanged(fragment, fromUser = false)
-			val itemId = getItemId(fragment)
-			if (navBar.selectedItemId != itemId) {
-				navBar.selectedItemId = itemId
-			}
+			selectNavItemSilently(getItemId(fragment))
 		} else {
 			val itemId = if (savedInstanceState == null) {
 				firstItem()?.itemId ?: navBar.selectedItemId
@@ -171,9 +175,16 @@ class MainNavigationDelegate(
 	fun syncSelectedItem() {
 		val fragment = primaryFragment ?: return
 		onFragmentChanged(fragment, fromUser = false)
-		val itemId = getItemId(fragment)
-		if (navBar.selectedItemId != itemId) {
+		selectNavItemSilently(getItemId(fragment))
+	}
+
+	private fun selectNavItemSilently(@IdRes itemId: Int) {
+		if (navBar.selectedItemId == itemId) return
+		isSyncingSelection = true
+		try {
 			navBar.selectedItemId = itemId
+		} finally {
+			isSyncingSelection = false
 		}
 	}
 
@@ -467,6 +478,7 @@ class MainNavigationDelegate(
 				root.setPadding(horizontalPadding, 0, horizontalPadding, 0)
 			}
 		}
+		onNavRailExpandedChanged?.invoke()
 	}
 
 	/** Direction the content moves in on a tab switch; [slideX]/[slideY] are that direction as a unit vector. */

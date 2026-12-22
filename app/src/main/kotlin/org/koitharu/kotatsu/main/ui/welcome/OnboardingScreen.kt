@@ -119,6 +119,7 @@ fun OnboardingScreen(
     syncStepDone: Int,
     actions: OnboardingActions,
 ) {
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp < 480
     val slides = remember { if (SecretSpace.isActive) SECRET_SLIDES else NORMAL_SLIDES }
     val pagerState = rememberPagerState(pageCount = { slides.size })
     val scope = rememberCoroutineScope()
@@ -197,7 +198,7 @@ fun OnboardingScreen(
                     // Push content below the status bar (notch-safe)
                     .windowInsetsPadding(WindowInsets.statusBars)
                     .padding(
-                        top = 32.dp,
+                        top = if (compact) 8.dp else 32.dp,
                         start = SCREEN_PADDING,
                         end = SCREEN_PADDING,
                         bottom = 24.dp,
@@ -208,7 +209,7 @@ fun OnboardingScreen(
                 Surface(
                     shape = RoundedCornerShape(28.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(96.dp),
+                    modifier = Modifier.size(if (compact) 56.dp else 96.dp),
                 ) {
                     Icon(
                         painter = painterResource(iconRes),
@@ -216,17 +217,17 @@ fun OnboardingScreen(
                         tint = MaterialTheme.colorScheme.onPrimaryContainer,
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(22.dp),
+                            .padding(if (compact) 12.dp else 22.dp),
                     )
                 }
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else 20.dp))
                 Text(
                     text = stringResource(titleRes),
                     style = MaterialTheme.typography.headlineMedium.asHero(),
                     textAlign = TextAlign.Center,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(20.dp))
+                Spacer(Modifier.height(if (compact) 8.dp else 20.dp))
                 when (slide) {
                     Slide.SECRET_SETTINGS -> SecretSettingsSlide(
                         copyMain = copyMainSettings,

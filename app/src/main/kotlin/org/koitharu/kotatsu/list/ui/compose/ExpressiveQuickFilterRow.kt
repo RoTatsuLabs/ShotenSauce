@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -25,6 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ChipShapes
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +44,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -71,6 +77,7 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
@@ -124,6 +131,28 @@ private fun measureFilterChipHeightPx(context: Context): Int {
 	return probe.measuredHeight
 }
 
+/**
+ * Official M3 Expressive [FilterChip] morphing shapes (`12dp` unselected -> `8dp` pressed -> pill selected)
+ * matching M3E's `ChipsTokens`, unaffected by DropSauce's `16dp` `Shapes.medium`.
+ */
+@Composable
+fun dropSauceFilterChipShapes(): ChipShapes = FilterChipDefaults.shapes(
+	shape = RoundedCornerShape(UnselectedCorner),
+	selectedShape = CircleShape,
+	pressedShape = RoundedCornerShape(PressedCorner),
+)
+
+@Composable
+fun dropSauceChipBorder(
+	selected: Boolean,
+	enabled: Boolean = true,
+): BorderStroke = FilterChipDefaults.filterChipBorder(
+	enabled = enabled,
+	selected = selected,
+	borderColor = MaterialTheme.colorScheme.outlineVariant,
+	selectedBorderWidth = 0.dp,
+)
+
 @Composable
 fun rememberFilterChipHeightPx(): Int {
 	val context = LocalContext.current
@@ -146,6 +175,7 @@ fun ExpressiveQuickFilterRow(
 	modifier: Modifier = Modifier,
 	onExtensionFilterClick: ((ExtensionFilter, AndroidRect) -> Unit)? = null,
 	onCategoryFilterClick: ((CategoryFilter, AndroidRect) -> Unit)? = null,
+	onOtherChipClick: ((ChipsView.ChipModel, AndroidRect) -> Unit)? = null,
 	startPadding: Dp = dimensionResource(R.dimen.grid_spacing_outer),
 	endPadding: Dp = startPadding,
 	topPadding: Dp = 2.dp,
@@ -191,7 +221,7 @@ fun ExpressiveQuickFilterRow(
 					}
 					pulses[key] = pulse
 					QuickFilterChip(
-						model = pending[key] ?: chip,
+						model = pending[key]?.takeIf { chip.isEnabled } ?: chip,
 						chipHeight = chipHeight,
 						pulse = pulse,
 						imageLoader = imageLoader,
@@ -206,8 +236,12 @@ fun ExpressiveQuickFilterRow(
 							}
 
 							is ListFilterOption -> {
+								val currentShown = pending[key] ?: chip
+								if (data is ListFilterOption.Branch && currentShown.isChecked) {
+									return@QuickFilterChip
+								}
 								val updated = pending.toMutableMap()
-								val next = nextChipModel(updated[key] ?: chip)
+								val next = nextChipModel(currentShown)
 								updated[key] = next
 								if (next.isChecked) {
 									chips.forEach { other ->
@@ -221,6 +255,8 @@ fun ExpressiveQuickFilterRow(
 								pending = updated
 								onFilterOptionClick(data)
 							}
+
+							else -> onOtherChipClick?.invoke(chip, chipBounds)
 						}
 					}
 				}
@@ -314,11 +350,14 @@ private fun nextChipModel(chip: ChipsView.ChipModel): ChipsView.ChipModel = when
 		else -> ListFilterOption.Macro.COMPLETED.toChipModel(isChecked = false).copy(isCheckedIconVisible = false)
 	}
 
+	is ListFilterOption.Branch -> chip.copy(isChecked = true)
+
 	else -> chip.copy(isChecked = !chip.isChecked)
 }
 
 private fun conflictsWith(other: Any?, applied: Any?): Boolean =
-	(applied is ListFilterOption.Inverted && other == applied.option) ||
+	(applied is ListFilterOption.Branch && other is ListFilterOption.Branch) ||
+		(applied is ListFilterOption.Inverted && other == applied.option) ||
 		(other is ListFilterOption.Inverted && other.option == applied)
 
 private const val PENDING_SETTLE_MS = 400L
@@ -332,7 +371,8 @@ private const val KEY_CATEGORY_FILTER = "category_filter"
 private val MinChipWidth = 48.dp
 private val IconOnlyRestWidth = 32.dp
 private val ChipSpacing = 8.dp
-private val SquareCorner = 8.dp
+private val UnselectedCorner = 12.dp
+private val PressedCorner = 8.dp
 private val LeadingSlot = 24.dp
 private val ClickExpandWidth = 12.dp
 
@@ -355,7 +395,8 @@ private fun QuickFilterChip(
 ) {
 	val colors = MaterialTheme.colorScheme
 	val haptic = rememberHapticEffect()
-	val isPopupChip = model.data is ExtensionFilter || model.data is CategoryFilter
+	val isPopupChip = model.isDropdown || model.data is ExtensionFilter || model.data is CategoryFilter
+	val isSingleChoiceChip = model.data is ListFilterOption.Branch
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
 	val coordsHolder = remember { arrayOf<LayoutCoordinates?>(null) }
@@ -397,10 +438,17 @@ private fun QuickFilterChip(
 		}
 	}
 
+	val isEnabled = model.isEnabled
 	val isChecked = model.isChecked
+	val isLockedSelected = isSingleChoiceChip && isChecked
 	val showCheck = isChecked && model.isCheckedIconVisible && !model.isDropdown
 	val hasIcon = model.isLoading || model.iconData != null || model.icon != 0
 	val pulseValue = pulse.value
+	val chipAlpha by animateFloatAsState(
+		targetValue = if (isEnabled) 1f else 0.38f,
+		animationSpec = morphSpring(),
+		label = "alpha",
+	)
 	val check by animateFloatAsState(
 		targetValue = if (showCheck) 1f else 0f,
 		animationSpec = morphSpring(),
@@ -409,15 +457,15 @@ private fun QuickFilterChip(
 	val pillCorner = chipHeight / 2
 	val corner by animateDpAsState(
 		targetValue = when {
+			isPressed -> PressedCorner
 			isChecked -> pillCorner
-			isPressed -> (SquareCorner + pillCorner) / 2
-			else -> SquareCorner
+			else -> UnselectedCorner
 		},
 		animationSpec = morphSpring(),
 		label = "corner",
 	)
 	val tint = if (model.tint != 0) colorResource(model.tint) else null
-	val baseOutline = tint ?: colors.outline
+	val baseOutline = tint ?: colors.outlineVariant
 	val container by animateColorAsState(
 		if (isChecked) colors.secondaryContainer else colors.surface,
 		ChipColorSpec,
@@ -436,6 +484,7 @@ private fun QuickFilterChip(
 	val clipShapePath = remember { Path() }
 	Box(
 		modifier = Modifier
+			.alpha(chipAlpha)
 			.height(chipHeight)
 			.then(
 				if (isPopupChip) {
@@ -477,9 +526,14 @@ private fun QuickFilterChip(
 				}
 			}
 			.clickable(
+				enabled = isEnabled && !isLockedSelected,
 				interactionSource = interactionSource,
 				indication = ripple(),
-				role = if (isPopupChip) Role.Button else Role.Checkbox,
+				role = when {
+					isPopupChip -> Role.Button
+					isSingleChoiceChip -> Role.RadioButton
+					else -> Role.Checkbox
+				},
 				onClick = {
 					val effect = when {
 						isPopupChip -> HapticEffect.LIGHT_CLICK
@@ -503,10 +557,10 @@ private fun QuickFilterChip(
 				},
 			)
 			.then(
-				if (isPopupChip) {
-					Modifier
-				} else {
-					Modifier.semantics {
+				when {
+					isPopupChip -> Modifier
+					isSingleChoiceChip -> Modifier.semantics { selected = isChecked }
+					else -> Modifier.semantics {
 						toggleableState = ToggleableState(isChecked)
 					}
 				},

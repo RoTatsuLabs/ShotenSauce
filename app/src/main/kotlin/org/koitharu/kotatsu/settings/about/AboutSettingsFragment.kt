@@ -69,6 +69,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
@@ -83,15 +85,16 @@ import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.transformed
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.github.AppVersion
 import org.koitharu.kotatsu.core.nav.router
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.settings.SettingsActivity
-import org.koitharu.kotatsu.settings.about.changelog.ChangelogFragment
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
@@ -101,9 +104,10 @@ import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.PullReveal
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
-import org.koitharu.kotatsu.core.prefs.AppSettings
 import androidx.compose.runtime.setValue
+import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.developer.DeveloperToolsFragment
+import javax.inject.Inject
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -112,6 +116,9 @@ import kotlin.math.sin
 
 @AndroidEntryPoint
 class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
+
+	@Inject
+	lateinit var settings: AppSettings
 
 	private val viewModel by viewModels<AboutSettingsViewModel>()
 
@@ -141,11 +148,18 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent {
 			DropSauceTheme {
-				val isUpdateSupported by viewModel.isUpdateSupported.collectAsState()
+				val isUpdateSupported = viewModel.isUpdateSupported
 				val isLoading by viewModel.isLoading.collectAsState()
 				val isVerboseLogging by viewModel.isVerboseLogging.collectAsState()
 				val canExportLog by viewModel.canExportLog.collectAsState()
 				val wrappedYear by viewModel.wrappedYear.collectAsState()
+				val isAutoUpdateEnabled by rememberBooleanPref(AppSettings.KEY_APP_AUTO_UPDATE, true)
+				// Without the system's permission to install apps it can't work, so the switch shows off.
+				var canInstall by remember { mutableStateOf(requireContext().packageManager.canRequestPackageInstalls()) }
+				LifecycleResumeEffect(Unit) {
+					canInstall = requireContext().packageManager.canRequestPackageInstalls()
+					onPauseOrDispose { }
+				}
 				AboutScreen(
 					appVersion = BuildConfig.VERSION_NAME,
 					wrappedYear = wrappedYear,
@@ -154,7 +168,10 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 					isVerboseLogging = isVerboseLogging,
 					canExportLog = canExportLog,
 					onCheckUpdates = viewModel::checkForUpdates,
-					onChangelog = ::openChangelog,
+					onChangelog = { router.openWhatsNew(since = null) },
+					isAutoUpdateSupported = isUpdateSupported,
+					isAutoUpdateEnabled = isAutoUpdateEnabled && canInstall,
+					onAutoUpdateToggle = ::setAutoUpdateEnabled,
 					onOpenLink = ::openLink,
 					onVerboseLoggingToggle = viewModel::setVerboseLogging,
 					onExportLog = viewModel::exportLog,
@@ -173,12 +190,11 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 		}
 	}
 
-	private fun openChangelog() {
-		(activity as? SettingsActivity)?.openFragment(
-			ChangelogFragment::class.java,
-			null,
-			isFromRoot = false,
-		)
+	private fun setAutoUpdateEnabled(isEnabled: Boolean) {
+		settings.setAppAutoUpdateEnabled(isEnabled)
+		if (isEnabled && !requireContext().packageManager.canRequestPackageInstalls()) {
+			router.openUnknownAppSources()
+		}
 	}
 
 	private fun openDeveloperTools() {
@@ -219,6 +235,9 @@ private fun AboutScreen(
 	canExportLog: Boolean,
 	onCheckUpdates: () -> Unit,
 	onChangelog: () -> Unit,
+	isAutoUpdateSupported: Boolean,
+	isAutoUpdateEnabled: Boolean,
+	onAutoUpdateToggle: (Boolean) -> Unit,
 	onOpenLink: (urlRes: Int, titleRes: Int) -> Unit,
 	onVerboseLoggingToggle: (Boolean) -> Unit,
 	onExportLog: () -> Unit,
@@ -256,6 +275,16 @@ private fun AboutScreen(
 						shape = pos.shape,
 						enabled = checkUpdatesEnabled,
 						onClick = onCheckUpdates,
+					)
+				}
+				if (isAutoUpdateSupported) item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.app_auto_update),
+						subtitle = stringResource(R.string.app_auto_update_summary),
+						icon = R.drawable.ic_system_update,
+						shape = pos.shape,
+						checked = isAutoUpdateEnabled,
+						onCheckedChange = onAutoUpdateToggle,
 					)
 				}
 				item { pos ->

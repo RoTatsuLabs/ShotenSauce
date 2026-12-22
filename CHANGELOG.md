@@ -2,21 +2,42 @@
 
 ## Unreleased
 
+TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only what is on the screen with a tap to flip between the translation and the original, updates that look after themselves, guided reading and a calmer tracker import.
+
 ### Added
 - A Coverage needed slider under Remove combined text boxes: lower values remove more borderline combined boxes on the next detection
 - Info cards on the Discord settings, listing every placeholder you can use in the button labels and links, and the same card on Link your library, Import from tracker and Migrate extensions
 - Shoten Wrapped: a recap of your reading year in bold colour cards (time, counted up with remarks, chapters, your top title revealed out of a wall of covers, the chapter you reopened most, genres, comics against novels, daily rhythm, your best day and your reader type). Pull the About page down to open it, or tap the card on Explore through December. Hold any card to share it or save it as an image, and save the whole story as a video from the last card
 - A ShotenSauce Discord invite in About, next to the DropSauce one
+- Updates that look after themselves (GitHub version only): the app updates silently on Wi-Fi when you are not using it and extensions do too, with a redesigned update screen that shows live download progress and a What's new page after every update
+- A Random button in Favourites that picks an unfinished title from your current tab (3-dot menu)
+- Hold speech bubbles to zoom or try Guided reading from the reader menu. Floating controls for autoscroll, TTS and guided reading collapse with a swipe sideways, and autoscroll stays enabled but starts paused
 - A Translate on screen button for the reader bar (turn it on in the bar settings) that translates only what is in view, so a webtoon does not have to be translated whole. Balloons cut by the screen's edge wait until you ask again
+- Novel TTS can start reading from any sentence (reader menu), and its pill has a tap-to-jump button to change the reading position
+- Blank page between chapters in the reader, plus a clearer chapter popup (settings > reader)
+- Option to use your device's system font (settings > appearance)
 
 ### Changed
+- The novel reader menu remembers the last tab you opened
+- Redesigned chapters, pages and bookmarks sheet
+- Tablet and landscape layouts, with smoother side menu resizing and wide images filling two-page mode
 - Translating is more accurate: the Translate button translates the whole chapter in one tap (tap again to stop) with a progress ring, tapping it switches the page between the translation and the original, holding it translates again, and only the balloons being translated shimmer. Text follows the real outline of round bubbles, trims to its box, splits a long word with a hyphen instead of shrinking, and stops at the balloon edge. Tall pages like a Webtoon are read in several parts, multi-line balloons are read in full, and white text on a dark balloon is found
+- Full translations for all 22 languages
+- Faster and lighter all round: jump anywhere in favourites, history and the feed
+- Downloaded files keep spaces, symbols and non-English letters in their names
+- Extension manager and stores redesigned with store icons, select all, a quick language dropdown, and failed extensions listed in global search
+- Favourites and history show chapters read in compact mode, and the status in detailed mode
+- Peeking mode shows the chapter name next to a Peeking badge in the reader
+- Reversing the chapters now also reverses the Pages tab
 - Tracker sync, tracker priority and title language moved from Services into Tracking options, and the trackers on the details page are grouped under a Tracking heading
 - Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
+- Scrollbars only move when dragged instead of jumping on edge taps
+- Eye health reminders include quick rest tips at the bottom
 - The mascot is back on the empty Downloads, Bulk track and library search screens
 
 ### Removed
+- The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
 - The glossary and the Edit text option of the Translate menu; holding Translate no longer opens a menu
 
 ### Fixed
@@ -27,11 +48,19 @@
 - "Blur sensitive covers" now also blurs covers in the library, history, explore, search, updates feed, downloads picker, duplicates and the other lists that still showed them sharp
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
+- Novel reader crashing when dragging the text selection handles
+- Buggy extensions crashing the whole app, like during global search
+- Downloads failing on captchas even after solving them, with no way to solve from there
+- RTL layout glitches across Manage Extensions, toolbars and lists
+- Swiping entries in Feed accidentally triggering pull-to-refresh
+- One failed title or chapter no longer stops a whole bulk download
+- The app lock is no longer skipped when quickly reopening the app or returning from recents
+- The TTS pill is no longer missing in landscape and on tablets
+- Other small bug fixes
 - Notifications show the ShotenSauce logo instead of the DropSauce one
 
 ### Other
 - The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`
-
 
 ## 1.2.3 (2026-12-08)
 
