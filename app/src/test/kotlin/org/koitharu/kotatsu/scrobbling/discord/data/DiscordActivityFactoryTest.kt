@@ -1,7 +1,9 @@
 package org.koitharu.kotatsu.scrobbling.discord.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DiscordActivityFactoryTest {
@@ -110,6 +112,33 @@ class DiscordActivityFactoryTest {
 		val values = DiscordActivityFactory.placeholderValues(snapshot)
 		val result = DiscordActivityFactory.resolveButton(on.copy(label = "x".repeat(60)), "a", "{comic_url}", values)
 		assertEquals(32, result?.first?.length)
+	}
+
+	@Test
+	fun `truncating does not split an emoji`() {
+		val text = "a".repeat(31) + "\uD83D\uDE00" + "b"
+		val cut = with(DiscordActivityFactory) { text.truncated(32) }
+		assertEquals(31, cut.length)
+		assertFalse(cut.last().isHighSurrogate())
+	}
+
+	@Test
+	fun `links Discord would turn down are rejected`() {
+		assertTrue(DiscordActivityFactory.isUsableUrl("https://example.com/cover.jpg", 256))
+		assertFalse(DiscordActivityFactory.isUsableUrl("https://", 256))
+		assertFalse(DiscordActivityFactory.isUsableUrl("https://example.com/my cover.jpg", 256))
+		assertFalse(DiscordActivityFactory.isUsableUrl("file:///storage/emulated/0/cover.jpg", 256))
+		assertFalse(DiscordActivityFactory.isUsableUrl("https://example.com/" + "a".repeat(250), 256))
+	}
+
+	@Test
+	fun `a cover link that is too long falls back to the placeholder`() {
+		val withPlaceholder = options.copy(placeholderImageUrl = "https://example.org/placeholder.png")
+		val long = "https://example.org/" + "a".repeat(260)
+		assertEquals(
+			"https://example.org/placeholder.png",
+			DiscordActivityFactory.create(snapshot.copy(coverUrl = long), withPlaceholder).largeImage,
+		)
 	}
 
 	@Test

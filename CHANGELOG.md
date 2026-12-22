@@ -4,7 +4,9 @@
 
 ### Added
 - A Coverage needed slider under Remove combined text boxes: lower values remove more borderline combined boxes on the next detection
+- Info cards on the Discord settings, listing every placeholder you can use in the button labels and links, and the same card on Link your library, Import from tracker and Migrate extensions
 - Shoten Wrapped: a recap of your reading year in bold colour cards (time, counted up with remarks, chapters, your top title revealed out of a wall of covers, the chapter you reopened most, genres, comics against novels, daily rhythm, your best day and your reader type). Pull the About page down to open it, or tap the card on Explore through December. Hold any card to share it or save it as an image, and save the whole story as a video from the last card
+- A ShotenSauce Discord invite in About, next to the DropSauce one
 - A Translate on screen button for the reader bar (turn it on in the bar settings) that translates only what is in view, so a webtoon does not have to be translated whole. Balloons cut by the screen's edge wait until you ask again
 
 ### Changed
@@ -26,6 +28,9 @@
 - The Static app icon is no longer larger in dark mode and now matches the size of the other icons
 - Opening Extensions settings no longer crashes when a setting was saved with the wrong type, for example after restoring a backup
 - Notifications show the ShotenSauce logo instead of the DropSauce one
+
+### Other
+- The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`
 
 
 ## 1.2.3 (2026-12-08)

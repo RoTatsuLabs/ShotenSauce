@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.scrobbling.discord.data
 
 import java.util.Locale
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 data class ReadingSnapshot(
 	val comicTitle: String,
@@ -53,6 +54,7 @@ object DiscordActivityFactory {
 	private const val MAX_TEXT_LENGTH = 128
 	private const val MAX_BUTTON_LABEL_LENGTH = 32
 	private const val MAX_BUTTON_URL_LENGTH = 512
+	private const val MAX_IMAGE_URL_LENGTH = 256
 
 	fun placeholderValues(snapshot: ReadingSnapshot): Map<String, String?> = mapOf(
 		DiscordPlaceholders.COMIC_URL to snapshot.comicUrl,
@@ -75,7 +77,7 @@ object DiscordActivityFactory {
 			resolveButton(options.button2, options.button2DefaultLabel, options.button2DefaultUrl, values),
 		)
 		return DiscordNativeActivity(
-			name = options.customActivityName.trim().ifEmpty { options.appName }.take(MAX_TEXT_LENGTH),
+			name = options.customActivityName.trim().ifEmpty { options.appName }.truncated(MAX_TEXT_LENGTH),
 			details = sanitize(snapshot.comicTitle),
 			state = String.format(
 				Locale.ROOT,
@@ -83,9 +85,10 @@ object DiscordActivityFactory {
 				snapshot.currentChapter,
 				snapshot.totalChapters.toString(),
 			),
-			largeImage = snapshot.coverUrl?.takeIf(::isWebUrl) ?: options.placeholderImageUrl?.takeIf(::isWebUrl),
+			largeImage = snapshot.coverUrl?.takeIf { isUsableUrl(it, MAX_IMAGE_URL_LENGTH) }
+				?: options.placeholderImageUrl?.takeIf { isUsableUrl(it, MAX_IMAGE_URL_LENGTH) },
 			largeText = sanitize(String.format(Locale.ROOT, options.largeTextFormat, snapshot.comicTitle)),
-			smallImage = options.smallImageUrl?.takeIf(::isWebUrl),
+			smallImage = options.smallImageUrl?.takeIf { isUsableUrl(it, MAX_IMAGE_URL_LENGTH) },
 			smallText = options.smallText,
 			button1Label = buttons.getOrNull(0)?.first,
 			button1Url = buttons.getOrNull(0)?.second,
@@ -116,14 +119,28 @@ object DiscordActivityFactory {
 			forUrl = true,
 		)
 		if (!label.isComplete || !url.isComplete) return null
-		val text = label.text.trim().take(MAX_BUTTON_LABEL_LENGTH).trim()
+		val text = label.text.trim().truncated(MAX_BUTTON_LABEL_LENGTH).trim()
 		val link = url.text.trim()
-		if (text.isEmpty() || !isWebUrl(link) || link.length > MAX_BUTTON_URL_LENGTH) return null
+		if (text.isEmpty() || !isUsableUrl(link, MAX_BUTTON_URL_LENGTH)) return null
 		return text to link
 	}
 
-	private fun isWebUrl(url: String) =
-		url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+	/**
+	 * Discord turns the whole status down over a link it cannot use, so anything that is too long,
+	 * has a space in it or is not a real web address is left out instead.
+	 */
+	internal fun isUsableUrl(url: String, limit: Int): Boolean =
+		url.length <= limit &&
+			(url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)) &&
+			url.none(Char::isWhitespace) &&
+			url.toHttpUrlOrNull() != null
+
+	/** Cuts at [limit] without leaving half of an emoji at the end. */
+	internal fun String.truncated(limit: Int): String {
+		if (length <= limit) return this
+		val end = if (this[limit - 1].isHighSurrogate()) limit - 1 else limit
+		return substring(0, end)
+	}
 
 	/** Discord rejects blank, single-character and over-long text. */
 	private fun sanitize(value: String): String? {
@@ -131,7 +148,7 @@ object DiscordActivityFactory {
 		return when {
 			trimmed.isEmpty() -> null
 			trimmed.length < 2 -> "$trimmed "
-			else -> trimmed.take(MAX_TEXT_LENGTH)
+			else -> trimmed.truncated(MAX_TEXT_LENGTH)
 		}
 	}
 }
