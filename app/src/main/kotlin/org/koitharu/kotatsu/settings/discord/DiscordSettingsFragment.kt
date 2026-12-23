@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import org.koitharu.kotatsu.core.ui.compose.InfoCard
+import org.koitharu.kotatsu.core.ui.compose.InfoBlock
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAuth
@@ -294,7 +294,7 @@ private val placeholderInfo = listOf(
 
 @Composable
 private fun PlaceholderInfo() {
-	InfoCard {
+	InfoBlock {
 		Text(
 			text = stringResource(R.string.discord_placeholders_info),
 			style = MaterialTheme.typography.bodyMedium,
