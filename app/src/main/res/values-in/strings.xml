@@ -2027,4 +2027,8 @@
     <plurals name="wrapped_favorite_opens">
         <item quantity="other">Dibuka %d kali</item>
     </plurals>
+    <string name="discord_ph_app_url">Tautan ke repository ShotenSauce</string>
+    <string name="translate_info">Balon teks dicari dan dibaca di HP Anda oleh model di bawah, lalu teksnya dikirim ke penyedia yang Anda pilih, dengan kunci milik Anda. Gambar halaman hanya dikirim bila Kirim gambar halaman aktif.\n\nDi pembaca, ketuk tombol terjemahkan untuk menerjemahkan, ketuk lagi untuk melihat aslinya, dan ketuk lagi untuk kembali ke terjemahan. Tahan tombol untuk menerjemahkan ulang. Terjemahkan di layar hanya mengerjakan yang terlihat, tombol chapter semua halaman.</string>
+    <string name="tracking_info">Lacak otomatis favorit menautkan judul ke pelacak yang sudah Anda masuki saat judul itu difavoritkan. Kirim ulang progres menelusuri favorit Anda di latar belakang, secepat yang diizinkan pelacak.\n\nHanya kecocokan yang jelas yang ditautkan otomatis. Sisanya menunggu di Perlu ditinjau, tempat Anda mengetuk judul untuk memilih entrinya.</string>
+    <string name="secret_info">Ruang rahasia punya pustaka, riwayat, dan pengaturan sendiri, terpisah dari aplikasi utama. Dibuka dengan kode rahasia atau dengan menahan Incognito, sesuai cara masuk, dan terkunci lagi setelah waktu di Kunci otomatis.\n\nPIN jebakan membuka ruang kosong dan menghapus yang asli. Ekspor cadangan sesekali: cadangan dikunci dengan kata sandinya sendiri.</string>
 </resources>

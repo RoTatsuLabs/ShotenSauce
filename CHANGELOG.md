@@ -6,7 +6,7 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 
 ### Added
 - A Coverage needed slider under Remove combined text boxes: lower values remove more borderline combined boxes on the next detection
-- An info button on the Discord settings, listing every placeholder you can use in the button labels and links, and one on Import from tracker
+- An info button on the Discord settings, listing every placeholder you can use in the button labels and links (including `{app_url}` for this repository), and on Translation, Tracking, Secret space and Import from tracker
 - Shoten Wrapped: a recap of your reading year in bold colour cards (time, counted up with remarks, chapters, your top title revealed out of a wall of covers, the chapter you reopened most, genres, comics against novels, daily rhythm, your best day and your reader type). Pull the About page down to open it, or tap the card on Explore through December. Hold any card to share it or save it as an image, and save the whole story as a video from the last card
 - A ShotenSauce Discord invite in About, next to the DropSauce one
 - Updates that look after themselves (GitHub version only): the app updates silently on Wi-Fi when you are not using it and extensions do too, with a redesigned update screen that shows live download progress and a What's new page after every update

@@ -290,6 +290,7 @@ private val placeholderInfo = listOf(
 	DiscordPlaceholders.CURRENT_PAGE to R.string.discord_ph_current_page,
 	DiscordPlaceholders.TOTAL_PAGES to R.string.discord_ph_total_pages,
 	DiscordPlaceholders.PROGRESS to R.string.discord_ph_progress,
+	DiscordPlaceholders.APP_URL to R.string.discord_ph_app_url,
 )
 
 @Composable

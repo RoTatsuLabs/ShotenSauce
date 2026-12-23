@@ -23,15 +23,19 @@ object DiscordPlaceholders {
 	const val CURRENT_PAGE = "current_page"
 	const val TOTAL_PAGES = "total_pages"
 	const val PROGRESS = "progress"
+	const val APP_URL = "app_url"
+
+	/** Where [APP_URL] points: this app's repository. */
+	const val APP_REPOSITORY = "https://github.com/RoTatsuLabs/ShotenSauce"
 
 	/** Every placeholder that can be used, in the order they are listed in settings. */
 	val ALL = listOf(
 		COMIC_URL, CHAPTER_URL, COMIC_TITLE, CURRENT_CHAPTER, TOTAL_CHAPTERS,
-		CHAPTER_TITLE, SOURCE_NAME, AUTHOR, CURRENT_PAGE, TOTAL_PAGES, PROGRESS,
+		CHAPTER_TITLE, SOURCE_NAME, AUTHOR, CURRENT_PAGE, TOTAL_PAGES, PROGRESS, APP_URL,
 	)
 
 	/** Values that already are web addresses, so they go into a link as they are. */
-	private val URL_KEYS = setOf(COMIC_URL, CHAPTER_URL)
+	private val URL_KEYS = setOf(COMIC_URL, CHAPTER_URL, APP_URL)
 
 	class Resolved(val text: String, val isComplete: Boolean)
 

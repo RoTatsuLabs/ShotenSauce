@@ -50,6 +50,9 @@ import org.koitharu.kotatsu.settings.compose.SegmentedSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import javax.inject.Inject
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.collectAsState
+import org.koitharu.kotatsu.core.ui.compose.InfoBlock
 
 /** Settings of the secret space itself. Only reachable from inside the secret space. */
 @AndroidEntryPoint
@@ -82,7 +85,9 @@ class SecretSettingsFragment : BaseComposeSettingsFragment(R.string.secret_space
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent {
 			DropSauceTheme {
+				val info by isHelpVisible.collectAsState()
 				SecretScreen(
+					isInfoOpen = info,
 					onImportFromMain = ::importFromMain,
 					onChangePin = { SecretGate.changePin(requireActivity()) },
 					onChangeCode = { SecretGate.changeCode(requireActivity()) },
@@ -114,6 +119,11 @@ class SecretSettingsFragment : BaseComposeSettingsFragment(R.string.secret_space
 				)
 			}
 		}
+	}
+
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		addInfoButton()
 	}
 
 	private fun onAutoBackup() {
@@ -260,6 +270,7 @@ private val LOCK_DELAYS = listOf(-1L, 0L, 15_000L, 30_000L, 60_000L, 300_000L)
 
 @Composable
 private fun SecretScreen(
+	isInfoOpen: Boolean,
 	onImportFromMain: (Set<SecretImporter.Section>) -> Unit,
 	onChangePin: () -> Unit,
 	onChangeCode: () -> Unit,
@@ -299,6 +310,11 @@ private fun SecretScreen(
 		)
 	}
 	SettingsScaffold {
+		item {
+			AnimatedVisibility(visible = isInfoOpen) {
+				InfoBlock(text = stringResource(R.string.secret_info))
+			}
+		}
 		item {
 			SettingsGroup(title = stringResource(R.string.secret_unlock)) {
 				item { pos ->
