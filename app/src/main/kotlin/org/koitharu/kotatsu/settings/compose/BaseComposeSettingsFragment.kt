@@ -13,6 +13,7 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.settings.SettingsActivity
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Common base for any Compose-hosted settings screen.
@@ -39,6 +40,31 @@ abstract class BaseComposeSettingsFragment(
 	override fun onResume() {
 		super.onResume()
 		updateTitle()
+	}
+
+	private companion object {
+		const val MENU_INFO = 0x494E46
+	}
+
+	/** Whether the help text behind [addInfoButton] is open. */
+	protected val isHelpVisible = MutableStateFlow(false)
+
+	/** Puts the info button in the toolbar; call from `onViewCreated`. */
+	protected fun addInfoButton() {
+		addToolbarMenuProvider(object : MenuProvider {
+			override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+				menu.add(Menu.NONE, MENU_INFO, Menu.NONE, R.string.bulk_track_information).apply {
+					setIcon(R.drawable.ic_info)
+					setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+				}
+			}
+
+			override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+				if (menuItem.itemId != MENU_INFO) return false
+				isHelpVisible.value = !isHelpVisible.value
+				return true
+			}
+		})
 	}
 
 	/**

@@ -57,6 +57,7 @@ object DiscordActivityFactory {
 	private const val MAX_IMAGE_URL_LENGTH = 256
 
 	fun placeholderValues(snapshot: ReadingSnapshot): Map<String, String?> = mapOf(
+		DiscordPlaceholders.APP_URL to DiscordPlaceholders.APP_REPOSITORY,
 		DiscordPlaceholders.COMIC_URL to snapshot.comicUrl,
 		DiscordPlaceholders.CHAPTER_URL to snapshot.chapterUrl,
 		DiscordPlaceholders.COMIC_TITLE to snapshot.comicTitle,

@@ -11,6 +11,11 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import org.koitharu.kotatsu.core.ui.compose.InfoBlock
+import androidx.compose.ui.res.stringResource
 
 /** Manga translation: provider, languages, reading behaviour, models and the saved pages. */
 @AndroidEntryPoint
@@ -24,10 +29,21 @@ class TranslateSettingsFragment : BaseComposeSettingsFragment(R.string.translate
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent {
 			DropSauceTheme {
+				val info by isHelpVisible.collectAsState()
 				SettingsScaffold {
+					item {
+						AnimatedVisibility(visible = info) {
+							InfoBlock(text = stringResource(R.string.translate_info))
+						}
+					}
 					item { TranslateSettingsGroup() }
 				}
 			}
 		}
+	}
+
+	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		addInfoButton()
 	}
 }

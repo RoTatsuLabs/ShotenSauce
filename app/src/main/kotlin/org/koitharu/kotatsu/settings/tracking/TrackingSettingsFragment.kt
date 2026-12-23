@@ -63,6 +63,8 @@ import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberIntPref
 import org.koitharu.kotatsu.settings.compose.rememberStringPref
 import javax.inject.Inject
+import androidx.compose.animation.AnimatedVisibility
+import org.koitharu.kotatsu.core.ui.compose.InfoBlock
 
 @AndroidEntryPoint
 class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_options) {
@@ -99,7 +101,9 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 				val progress by autoTrackProgress.collectAsState()
 				// Opened fresh each time, so it already reflects the trackers signed in on the Services screen
 				val tracked = remember { ScrobblerService.entries.filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
+				val info by isHelpVisible.collectAsState()
 				TrackingScreen(
+					isInfoOpen = info,
 					tracked = tracked,
 					autoTrackStatus = status,
 					autoTrackProgress = progress,
@@ -155,6 +159,7 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
+		addInfoButton()
 		// Picking an entry by hand (or un-favouriting) changes the review list while this screen stays open
 		database.invalidationTracker.createFlow("scrobblings", "favourites").observe(viewLifecycleOwner) {
 			reviewCount.value = autoTracker.pendingReview().size
@@ -205,6 +210,7 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 
 @Composable
 private fun TrackingScreen(
+	isInfoOpen: Boolean,
 	tracked: Set<ScrobblerService>,
 	autoTrackStatus: String?,
 	autoTrackProgress: AutoTrackWorker.Progress?,
@@ -246,6 +252,11 @@ private fun TrackingScreen(
 	}
 
 	SettingsScaffold {
+		item {
+			AnimatedVisibility(visible = isInfoOpen) {
+				InfoBlock(text = stringResource(R.string.tracking_info))
+			}
+		}
 		item {
 			SettingsGroup {
 				item { pos ->

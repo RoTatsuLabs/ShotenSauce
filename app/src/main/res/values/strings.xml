@@ -2086,4 +2086,8 @@
         <item quantity="one">Opened %d time</item>
         <item quantity="other">Opened %d times</item>
     </plurals>
+    <string name="discord_ph_app_url">Link to the ShotenSauce repository</string>
+    <string name="translate_info">Speech bubbles are found and read on your phone by the models below, then the text goes to the provider you picked, with your own key. The page picture is only sent when Send the page image is on.\n\nIn the reader, tap a translate button to translate, tap again to see the original, and again to bring the translation back. Hold the button to translate again. Translate on screen only works on what you can see, the chapter button on every page.</string>
+    <string name="tracking_info">Auto-track favourites links a title on your signed-in trackers when you add it to favourites. Send progress again goes through your favourites in the background, as fast as the trackers allow.\n\nOnly clear matches are linked on their own. The rest wait in Needs review, where you tap a title to choose its entry.</string>
+    <string name="secret_info">The secret space has its own library, history and settings, apart from the main app. It opens with the secret code or by holding Incognito, depending on the entry method, and locks again after the time set in Auto-lock.\n\nA duress PIN opens an empty space and deletes the real one. Export a backup now and then: it is locked with its own password.</string>
 </resources>

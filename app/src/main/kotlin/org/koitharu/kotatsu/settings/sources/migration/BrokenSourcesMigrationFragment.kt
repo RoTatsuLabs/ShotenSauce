@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
-import org.koitharu.kotatsu.core.ui.compose.InfoCard
+import org.koitharu.kotatsu.core.ui.compose.InfoBlock
 import org.koitharu.kotatsu.core.ui.image.coverBlur
 import androidx.compose.material3.FilterChipDefaults
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -339,7 +339,7 @@ private fun BrokenSourcesMigrationScreen(
 		modifier = Modifier.fillMaxSize(),
 	) {
 		AnimatedVisibility(visible = state.isInfoVisible) {
-			InfoCard(text = stringResource(R.string.migrate_extensions_description))
+			InfoBlock(text = stringResource(R.string.migrate_extensions_description))
 		}
 
 		if (progress != null && state.step != MigrationStep.REVIEW) {
