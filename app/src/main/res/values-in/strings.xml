@@ -914,6 +914,7 @@
     <string name="skipped">Dilewati</string>
     <string name="migration_pick_match">Pilih yang cocok</string>
     <string name="migration_pick_match_summary">\"%1$s\" di %2$s</string>
+    <string name="migration_search_manually">Cari dengan judul lain</string>
     <string name="migration_skip_title">Jangan migrasi judul ini</string>
     <string name="migration_progress_summary">%1$d diganti, %2$d gagal</string>
     <string name="recommended">Disarankan</string>

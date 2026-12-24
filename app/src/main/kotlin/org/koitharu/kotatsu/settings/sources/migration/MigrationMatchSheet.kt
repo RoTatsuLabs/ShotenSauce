@@ -1,6 +1,20 @@
 package org.koitharu.kotatsu.settings.sources.migration
 
 import android.os.Bundle
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.flow.Flow
 import android.view.LayoutInflater
 import android.view.ViewGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -81,6 +95,7 @@ class MigrationMatchSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 					MatchContent(
 						item = item,
 						imageLoader = coil,
+						onSearch = { query -> viewModel.searchManually(item.seed, query) },
 						onPreview = { router.openDetails(it) },
 						onChoose = { manga ->
 							viewModel.chooseReplacement(seedId, manga)
@@ -99,7 +114,8 @@ class MigrationMatchSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-		val typeMask = WindowInsetsCompat.Type.systemBars()
+		// The keyboard of the search field must not cover the results
+		val typeMask = WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime()
 		viewBinding?.root?.updatePadding(bottom = insets.getInsets(typeMask).bottom)
 		return insets.consume(v, typeMask, bottom = true)
 	}
@@ -119,12 +135,35 @@ class MigrationMatchSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 private fun MatchContent(
 	item: ReviewItem,
 	imageLoader: ImageLoader,
+	onSearch: (String) -> Flow<Manga>,
 	onPreview: (Manga) -> Unit,
 	onChoose: (Manga?) -> Unit,
 	onClose: () -> Unit,
 ) {
 	val context = LocalContext.current
 	val seedChapters = item.seed.chaptersCount()
+	var query by rememberSaveable { mutableStateOf(item.seed.title) }
+	// Null until the user searches: the automatic matches are listed meanwhile
+	var submitted by rememberSaveable { mutableStateOf<String?>(null) }
+	var isSearching by remember { mutableStateOf(false) }
+	val results = remember { mutableStateListOf<Manga>() }
+	val keyboard = LocalSoftwareKeyboardController.current
+	val submit = {
+		if (query.isNotBlank()) {
+			submitted = query.trim()
+			keyboard?.hide()
+		}
+	}
+	LaunchedEffect(submitted) {
+		val text = submitted ?: return@LaunchedEffect
+		results.clear()
+		isSearching = true
+		onSearch(text).collect { found ->
+			if (results.none { it.id == found.id }) results += found
+		}
+		isSearching = false
+	}
+	val shown = if (submitted == null) item.candidates.orEmpty() else results
 	Column(modifier = Modifier.padding(top = 12.dp, bottom = 24.dp)) {
 		Row(
 			modifier = Modifier
@@ -172,13 +211,48 @@ private fun MatchContent(
 				)
 			}
 		}
-		Spacer(Modifier.height(16.dp))
+		Spacer(Modifier.height(12.dp))
+		OutlinedTextField(
+			value = query,
+			onValueChange = { query = it },
+			label = { Text(stringResource(R.string.migration_search_manually)) },
+			singleLine = true,
+			shape = RoundedCornerShape(18.dp),
+			keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+			keyboardActions = KeyboardActions(onSearch = { submit() }),
+			trailingIcon = {
+				IconButton(onClick = submit) {
+					Icon(
+						painter = painterResource(R.drawable.ic_search),
+						contentDescription = stringResource(R.string.search),
+					)
+				}
+			},
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 16.dp),
+		)
+		if (isSearching) {
+			LinearProgressIndicator(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 24.dp, vertical = 8.dp),
+			)
+		} else if (shown.isEmpty()) {
+			Text(
+				text = stringResource(R.string.nothing_found),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+			)
+		}
+		Spacer(Modifier.height(12.dp))
 		LazyColumn(
 			contentPadding = PaddingValues(horizontal = 16.dp),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 			modifier = Modifier.weight(1f, fill = false),
 		) {
-			items(items = item.candidates.orEmpty(), key = { it.id }) { candidate ->
+			items(items = shown, key = { it.id }) { candidate ->
 				val chapters = candidate.chaptersCount()
 				val isSelected = candidate.id == item.choice?.id
 				MangaChoiceCard(
@@ -215,19 +289,21 @@ private fun MatchContent(
 				}
 			}
 		}
-		Spacer(Modifier.height(16.dp))
-		Button(
-			onClick = { onChoose(null) },
-			shape = RoundedCornerShape(28.dp),
-			modifier = Modifier
-				.padding(horizontal = 16.dp)
-				.fillMaxWidth()
-				.height(56.dp),
-		) {
-			Text(
-				text = stringResource(R.string.migration_skip_title),
-				style = MaterialTheme.typography.titleMedium,
-			)
+		if (item.choice != null) {
+			Spacer(Modifier.height(16.dp))
+			Button(
+				onClick = { onChoose(null) },
+				shape = RoundedCornerShape(28.dp),
+				modifier = Modifier
+					.padding(horizontal = 16.dp)
+					.fillMaxWidth()
+					.height(56.dp),
+			) {
+				Text(
+					text = stringResource(R.string.migration_skip_title),
+					style = MaterialTheme.typography.titleMedium,
+				)
+			}
 		}
 	}
 }

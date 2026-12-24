@@ -8,12 +8,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.alternatives.domain.AlternativesUseCase
 import org.koitharu.kotatsu.alternatives.domain.AutoFixUseCase
 import org.koitharu.kotatsu.alternatives.domain.EntryStatus
 import org.koitharu.kotatsu.alternatives.domain.MigrationOptions
@@ -52,6 +54,7 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 	private val kotatsuSourceMap: KotatsuSourceMap,
 	private val sourcesRepository: MangaSourcesRepository,
 	private val autoFixUseCase: AutoFixUseCase,
+	private val alternativesUseCase: AlternativesUseCase,
 	private val migrateUseCase: MigrateUseCase,
 	private val presetStore: MigrationPresetStore,
 	@ApplicationContext private val context: Context,
@@ -332,12 +335,25 @@ class BrokenSourcesMigrationViewModel @Inject constructor(
 		}
 	}
 
-	/** [manga] null means the entry is skipped. */
+	/** [manga] null means the entry is skipped. One found by hand joins the entry's matches. */
 	fun chooseReplacement(seedId: Long, manga: Manga?) {
 		updateReviewItem(seedId) { item ->
-			item.copy(choice = manga, score = manga?.let { matchScore(item.seed, it) })
+			val candidates = item.candidates.orEmpty()
+			item.copy(
+				candidates = if (manga == null || candidates.any { it.id == manga.id }) {
+					candidates
+				} else {
+					listOf(manga) + candidates
+				},
+				choice = manga,
+				score = manga?.let { matchScore(item.seed, it) },
+			)
 		}
 	}
+
+	/** The user's own search for one entry, in the sources ticked for this review. */
+	fun searchManually(seed: Manga, query: String): Flow<Manga> =
+		alternativesUseCase.search(seed, query, checkedTargets())
 
 	fun migrateReviewed() {
 		val items = _state.value.review.filter { it.choice != null }
