@@ -243,7 +243,7 @@ class BrokenSourcesMigrationFragment :
 	}
 
 	private fun showReplacementPicker(item: ReviewItem) {
-		if (item.candidates.isNullOrEmpty() || childFragmentManager.findFragmentByTag(MigrationMatchSheet.TAG) != null) return
+		if (item.candidates == null || childFragmentManager.findFragmentByTag(MigrationMatchSheet.TAG) != null) return
 		MigrationMatchSheet.newInstance(item.seed.id).show(childFragmentManager, MigrationMatchSheet.TAG)
 	}
 
@@ -759,7 +759,7 @@ private fun ReviewRow(
 		modifier = Modifier
 			.fillMaxWidth()
 			.heightIn(min = 72.dp)
-			.clickable(enabled = !item.candidates.isNullOrEmpty(), onClick = onClick)
+			.clickable(enabled = item.candidates != null, onClick = onClick)
 			.padding(horizontal = 16.dp, vertical = 8.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -839,6 +839,16 @@ private fun ReviewRow(
 			LoadingIndicator(modifier = Modifier.size(32.dp))
 		}
 		val choice = item.choice
+		if (item.candidates != null && choice == null) {
+			Spacer(Modifier.width(8.dp))
+			FilledTonalIconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+				Icon(
+					painter = painterResource(R.drawable.ic_search),
+					contentDescription = stringResource(R.string.search),
+					modifier = Modifier.size(20.dp),
+				)
+			}
+		}
 		if (choice != null) {
 			Spacer(Modifier.width(8.dp))
 			FilledTonalIconButton(onClick = { onPreview(choice) }, modifier = Modifier.size(40.dp)) {

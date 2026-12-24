@@ -23,6 +23,7 @@ import javax.inject.Inject
 private const val MAX_PARALLELISM = 4
 private const val MATCH_THRESHOLD = 0.2f
 private const val MIN_LOOSE_LENGTH = 4
+private const val MANUAL_RESULTS_PER_SOURCE = 3
 private val BRACKETED = Regex("""\([^)]*\)|\[[^]]*]""")
 private val SYMBOLS = Regex("""[^\p{L}\p{N}\- ]""")
 private val SPACES = Regex(""" +""")
@@ -132,6 +133,35 @@ class AlternativesUseCase @Inject constructor(
 					}.awaitAll().maxByOrNull { it.chaptersCount() }
 					if (best != null) {
 						send(best)
+					}
+				}
+			}
+		}
+	}
+
+	/**
+	 * A search the user typed: the first results of every source in [targets], whatever they are
+	 * called, with details loaded so that their chapters can be compared.
+	 */
+	fun search(manga: Manga, query: String, targets: Collection<String>): Flow<Manga> = channelFlow {
+		val isNovel = manga.source.isNovelSource
+		val sources = getSources().filter { it.name in targets && it.isNovelSource == isNovel }
+		val semaphore = Semaphore(MAX_PARALLELISM)
+		for (source in sources) {
+			launch {
+				val list = runCatchingCancellable {
+					semaphore.withPermit {
+						searchHelperFactory.create(source)(query, SearchKind.SIMPLE)?.manga
+					}
+				}.getOrNull().orEmpty()
+				for (found in list.filter { it.id != manga.id }.take(MANUAL_RESULTS_PER_SOURCE)) {
+					launch {
+						val details = semaphore.withPermit {
+							runCatchingCancellable {
+								mangaRepositoryFactory.create(found.source).getDetails(found)
+							}.getOrDefault(found)
+						}
+						send(details)
 					}
 				}
 			}
