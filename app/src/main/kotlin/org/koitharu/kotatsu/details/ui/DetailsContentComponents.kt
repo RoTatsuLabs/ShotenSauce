@@ -89,7 +89,7 @@ import org.koitharu.kotatsu.details.ui.scrobbling.ScrobblerLabel
 import org.koitharu.kotatsu.details.ui.scrobbling.labelResId
 import java.util.Locale
 
-private const val DESCRIPTION_COLLAPSED_LINES = 5
+private const val FOLDED_LINES = 5
 
 @Composable
 internal fun DescriptionCard(
@@ -99,30 +99,6 @@ internal fun DescriptionCard(
 	footer: (@Composable () -> Unit)? = null,
 ) {
 	val linkColor = MaterialTheme.colorScheme.primary
-	// The appearance setting only decides how a long description *starts*; tapping still toggles it
-	// either way, so turning collapsing off doesn't cost you the ability to fold a wall of text away.
-	val collapseEnabled by rememberBooleanPref(AppSettings.KEY_COLLAPSE_DESCRIPTION, true)
-	var expanded by rememberSaveable(collapseEnabled) { mutableStateOf(!collapseEnabled) }
-	// Keep the full text laid out while contracting so the card clips it from the bottom instead
-	// of blanking lines 6+ out before the shrink animation finishes.
-	var isSettledCollapsed by rememberSaveable(collapseEnabled) { mutableStateOf(!expanded) }
-	var hasOverflow by remember(description) { mutableStateOf(false) }
-	var fullLayout by remember(description) { mutableStateOf<TextLayoutResult?>(null) }
-	LaunchedEffect(expanded) {
-		if (expanded) isSettledCollapsed = false
-	}
-	// While there is more to show, links aren't tappable, so a tap on a collapsed description always expands it.
-	val linksClickable = expanded || !hasOverflow
-	val rich = remember(description, linkColor, linksClickable) {
-		description?.toAnnotatedString(linkColor, linksClickable) ?: AnnotatedString("")
-	}
-	val text = rich.text
-	val cardColor = MaterialTheme.colorScheme.surfaceContainer
-	val fadeAlpha by animateFloatAsState(
-		targetValue = if (!expanded && hasOverflow) 1f else 0f,
-		animationSpec = tween(durationMillis = 220),
-		label = "descriptionFade",
-	)
 	SectionCard {
 		Row(
 			modifier = Modifier.scrollSection(stringResource(R.string.description)).fillMaxWidth(),
@@ -162,83 +138,118 @@ internal fun DescriptionCard(
 			}
 		}
 		Spacer(Modifier.height(10.dp))
-		Box(
-			modifier = Modifier
-				.fillMaxWidth()
-				.clip(RoundedCornerShape(12.dp))
-				.clickable(
-					enabled = text.isNotEmpty(),
-					indication = null,
-					interactionSource = remember { MutableInteractionSource() },
-					onClick = {
-						expanded = !expanded
-						if (expanded) isSettledCollapsed = false
-					},
-				),
-		) {
-			Box(
-				modifier = Modifier
-					.fillMaxWidth()
-					.animateContentSize(
-						finishedListener = { _, _ ->
-							if (!expanded) isSettledCollapsed = true
-						},
-					),
-			) {
-				Layout(
-					content = {
-						// A long press selects text with the usual handles and Copy menu, instead of copying everything.
-						SelectionContainer {
-							Text(
-								text = if (text.isEmpty()) AnnotatedString(stringResource(R.string.no_description)) else rich,
-								style = MaterialTheme.typography.bodyMedium.withFamily(detailsFontFamily()),
-								color = MaterialTheme.colorScheme.onSurfaceVariant,
-								maxLines = if (isSettledCollapsed) DESCRIPTION_COLLAPSED_LINES else Int.MAX_VALUE,
-								overflow = TextOverflow.Ellipsis,
-								modifier = Modifier.fillMaxWidth(),
-								onTextLayout = { layout ->
-									if (isSettledCollapsed) {
-										hasOverflow = layout.hasVisualOverflow
-									} else {
-										fullLayout = layout
-										hasOverflow = layout.lineCount > DESCRIPTION_COLLAPSED_LINES
-									}
-								},
-							)
-						}
-					},
-				) { measurables, constraints ->
-					val placeable = measurables.single().measure(
-						constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
-					)
-					val collapsedHeight = fullLayout
-						?.takeIf { it.lineCount > DESCRIPTION_COLLAPSED_LINES }
-						?.let { ceil(it.getLineBottom(DESCRIPTION_COLLAPSED_LINES - 1)).toInt() }
-						?.coerceIn(0, placeable.height)
-						?: placeable.height
-					val targetHeight = if (expanded || isSettledCollapsed) placeable.height else collapsedHeight
-					layout(placeable.width, targetHeight) {
-						placeable.placeRelative(0, 0)
-					}
-				}
-			}
-			if (fadeAlpha > 0f) {
-				Box(
-					modifier = Modifier
-						.matchParentSize()
-						.graphicsLayer { alpha = fadeAlpha }
-						.background(
-							Brush.verticalGradient(
-								0.5f to Color.Transparent,
-								1.0f to cardColor.copy(alpha = 0.82f),
-							)
-						),
-				)
+		val empty = stringResource(R.string.no_description)
+		FoldingText(key = description) { linksClickable ->
+			remember(description, linkColor, linksClickable) {
+				description?.toAnnotatedString(linkColor, linksClickable)?.takeIf { it.isNotEmpty() }
+					?: AnnotatedString(empty)
 			}
 		}
 		if (footer != null) {
 			Spacer(Modifier.height(14.dp))
 			footer()
+		}
+	}
+}
+
+/**
+ * Body text of a card that folds to [FOLDED_LINES] lines with a fade, and opens on a tap. [key] resets
+ * the measurements when the content changes; [text] is told whether its links may be tappable.
+ */
+@Composable
+internal fun FoldingText(key: Any?, text: @Composable (linksClickable: Boolean) -> AnnotatedString) {
+	// The appearance setting only decides how a long description *starts*; tapping still toggles it
+	// either way, so turning collapsing off doesn't cost you the ability to fold a wall of text away.
+	val collapseEnabled by rememberBooleanPref(AppSettings.KEY_COLLAPSE_DESCRIPTION, true)
+	var expanded by rememberSaveable(collapseEnabled) { mutableStateOf(!collapseEnabled) }
+	// Keep the full text laid out while contracting so the card clips it from the bottom instead
+	// of blanking lines 6+ out before the shrink animation finishes.
+	var isSettledCollapsed by rememberSaveable(collapseEnabled) { mutableStateOf(!expanded) }
+	var hasOverflow by remember(key) { mutableStateOf(false) }
+	var fullLayout by remember(key) { mutableStateOf<TextLayoutResult?>(null) }
+	LaunchedEffect(expanded) {
+		if (expanded) isSettledCollapsed = false
+	}
+	// While there is more to show, links aren't tappable, so a tap on collapsed text always expands it.
+	val linksClickable = expanded || !hasOverflow
+	val rich = text(linksClickable)
+	val cardColor = MaterialTheme.colorScheme.surfaceContainer
+	val fadeAlpha by animateFloatAsState(
+		targetValue = if (!expanded && hasOverflow) 1f else 0f,
+		animationSpec = tween(durationMillis = 220),
+		label = "foldFade",
+	)
+	Box(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clip(RoundedCornerShape(12.dp))
+			.clickable(
+				indication = null,
+				interactionSource = remember { MutableInteractionSource() },
+				onClick = {
+					expanded = !expanded
+					if (expanded) isSettledCollapsed = false
+				},
+			),
+	) {
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.animateContentSize(
+					finishedListener = { _, _ ->
+						if (!expanded) isSettledCollapsed = true
+					},
+				),
+		) {
+			Layout(
+				content = {
+					// A long press selects text with the usual handles and Copy menu, instead of copying everything.
+					SelectionContainer {
+						Text(
+							text = rich,
+							style = MaterialTheme.typography.bodyMedium.withFamily(detailsFontFamily()),
+							color = MaterialTheme.colorScheme.onSurfaceVariant,
+							maxLines = if (isSettledCollapsed) FOLDED_LINES else Int.MAX_VALUE,
+							overflow = TextOverflow.Ellipsis,
+							modifier = Modifier.fillMaxWidth(),
+							onTextLayout = { layout ->
+								if (isSettledCollapsed) {
+									hasOverflow = layout.hasVisualOverflow
+								} else {
+									fullLayout = layout
+									hasOverflow = layout.lineCount > FOLDED_LINES
+								}
+							},
+						)
+					}
+				},
+			) { measurables, constraints ->
+				val placeable = measurables.single().measure(
+					constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity),
+				)
+				val collapsedHeight = fullLayout
+					?.takeIf { it.lineCount > FOLDED_LINES }
+					?.let { ceil(it.getLineBottom(FOLDED_LINES - 1)).toInt() }
+					?.coerceIn(0, placeable.height)
+					?: placeable.height
+				val targetHeight = if (expanded || isSettledCollapsed) placeable.height else collapsedHeight
+				layout(placeable.width, targetHeight) {
+					placeable.placeRelative(0, 0)
+				}
+			}
+		}
+		if (fadeAlpha > 0f) {
+			Box(
+				modifier = Modifier
+					.matchParentSize()
+					.graphicsLayer { alpha = fadeAlpha }
+					.background(
+						Brush.verticalGradient(
+							0.5f to Color.Transparent,
+							1.0f to cardColor.copy(alpha = 0.82f),
+						)
+					),
+			)
 		}
 	}
 }
