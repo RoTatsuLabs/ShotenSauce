@@ -1,5 +1,7 @@
 package org.koitharu.kotatsu.scrobbling.importer
 
+import kotlinx.coroutines.Job
+import android.widget.Toast
 import android.content.Context
 import androidx.room.withTransaction
 import androidx.work.WorkManager
@@ -39,6 +41,7 @@ import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.history.data.HistoryRepository
 import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.parsers.model.MangaState
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.scrobbling.autotrack.TrackerRateLimiter
 import org.koitharu.kotatsu.scrobbling.common.domain.LinkScrobblerUseCase
@@ -47,7 +50,6 @@ import org.koitharu.kotatsu.scrobbling.common.domain.TrackedEntry
 import org.koitharu.kotatsu.scrobbling.common.domain.TrackerCall
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
-import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.search.domain.SearchKind
 import org.koitharu.kotatsu.search.domain.SearchV2Helper
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
@@ -189,6 +191,37 @@ class TrackerImporter @Inject constructor(
 		s.copy(items = s.items.map { if (it.chosen != null) it.copy(checked = checked) else it })
 	}
 
+	private var picking: Job? = null
+
+	/** The item the user last picked a title for, so the search it was opened from can close. */
+	var lastPickedKey: String? = null
+		private set
+
+	/**
+	 * [pickFound] outliving the screen it was tapped on: loading the chapters takes a while, and leaving
+	 * the search meanwhile must not throw the pick away.
+	 */
+	fun pickInBackground(key: String, found: Manga, onPicked: () -> Unit) {
+		if (picking?.isActive == true) return
+		picking = scope.launch(Dispatchers.Main) {
+			toast(context.getString(R.string.tracker_import_picking, found.title))
+			if (pickFound(key, found)) {
+				lastPickedKey = key
+				toast(context.getString(R.string.tracker_import_picked, found.title))
+				onPicked()
+			} else {
+				toast(context.getString(R.string.tracker_import_pick_empty))
+			}
+		}
+	}
+
+	/** Called when a new search for [key] starts, so an earlier pick does not close it at once. */
+	fun forgetPick(key: String) {
+		if (lastPickedKey == key) lastPickedKey = null
+	}
+
+	private fun toast(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+
 	/**
 	 * Picks [manga], found by the user's own search, for the item [key]: it joins the candidates and is chosen
 	 * and ticked, so it moves to the matched list.
@@ -223,6 +256,7 @@ class TrackerImporter @Inject constructor(
 				item.copy(candidates = listOf(candidate) + item.candidates, chosen = 0, checked = true)
 			}
 		}
+		saveNow()
 		return true
 	}
 
@@ -294,7 +328,6 @@ class TrackerImporter @Inject constructor(
 		remoteId = entry.manga.id,
 		title = entry.manga.name,
 		cover = entry.manga.cover,
-		status = (entry.status ?: ScrobblingStatus.PLANNED).name,
 		chapter = entry.chapter,
 		type = SourceMatch.typeOf(entry.manga).name,
 		candidates = found.map { ImportCandidate(it.id, it.title, it.source.getTitle(context), it.coverUrl) },
@@ -306,9 +339,8 @@ class TrackerImporter @Inject constructor(
 	private suspend fun addItem(item: ImportItem, candidate: ImportCandidate, categories: MutableMap<String, Long>): Boolean {
 		val scrobbler = scrobblers.first { it.scrobblerService.id == item.service }
 		val manga = checkNotNull(mangaDataRepository.findMangaById(candidate.mangaId, withChapters = false))
-		val status = ScrobblingStatus.entries.firstOrNull { it.name == item.status } ?: ScrobblingStatus.PLANNED
-		val entry = ImportEntry(item.service, item.remoteId, status, ImportType.entries.first { it.name == item.type })
-		return addEntry(scrobbler, entry, manga, categories, item.remoteId, item.chapter)
+		val type = ImportType.entries.first { it.name == item.type }
+		return addEntry(scrobbler, type, manga, categories, item.remoteId, item.chapter)
 	}
 
 	private suspend fun search(entry: ScrobblerManga): List<Manga> {
@@ -334,14 +366,21 @@ class TrackerImporter @Inject constructor(
 
 	private suspend fun addEntry(
 		scrobbler: Scrobbler,
-		entry: ImportEntry,
+		type: ImportType,
 		manga: Manga,
 		categories: MutableMap<String, Long>,
 		remoteId: Long,
 		remoteChapter: Int,
 	): Boolean {
-		val categoryId = categoryFor(entry, categories)
-		favourites.addToCategory(categoryId, listOf(manga))
+		// Search results often leave the release status out, the details have it
+		val details = if (settings.trackerImportMode == AppSettings.TRACKER_IMPORT_PER_STATUS) {
+			runCatchingCancellable { mangaRepositoryFactory.create(manga.source).getDetails(manga) }
+				.onFailure { it.printStackTraceDebug() }
+				.getOrNull()
+		} else {
+			null
+		}
+		favourites.addToCategory(categoryFor(type, details?.state ?: manga.state, categories), listOf(manga))
 		val service = scrobbler.scrobblerService
 		val call: TrackerCall = { block ->
 			limiter.awaitBackground(service)
@@ -352,42 +391,62 @@ class TrackerImporter @Inject constructor(
 			.onFailure { it.printStackTraceDebug() }
 			.isSuccess
 		if (linked) {
-			runCatchingCancellable { pullProgress(service, manga, remoteChapter) }
+			runCatchingCancellable { pullProgress(service, manga, remoteChapter, details) }
 				.onFailure { it.printStackTraceDebug() }
 		}
 		return linked
 	}
 
 	/** Moves the reading history to the chapter the tracker has, so the app starts where the list stands. */
-	private suspend fun pullProgress(service: ScrobblerService, manga: Manga, fallbackChapter: Int) {
+	private suspend fun pullProgress(
+		service: ScrobblerService,
+		manga: Manga,
+		fallbackChapter: Int,
+		loadedDetails: Manga?,
+	) {
 		if (!settings.isScrobblingProgressSyncEnabled || settings.isIncognitoModeEnabled(manga.isNsfw())) return
 		val remoteChapter = db.getScrobblingDao().find(service.id, manga.id)?.chapter?.takeIf { it > 0 } ?: fallbackChapter
 		if (remoteChapter <= 0) return
-		val details = mangaRepositoryFactory.create(manga.source).getDetails(manga)
+		val details = loadedDetails ?: mangaRepositoryFactory.create(manga.source).getDetails(manga)
 		val branch = details.getPreferredBranch(historyRepository.getOne(details))
 		val chapters = details.getChapters(branch).orEmpty()
 		val index = findRemoteProgressIndex(chapters, remoteChapter)
 		if (index >= 0) historyRepository.advanceFromTracking(details, chapters, index)
 	}
 
-	private suspend fun categoryFor(entry: ImportEntry, cache: MutableMap<String, Long>): Long {
+	private suspend fun categoryFor(type: ImportType, state: MangaState?, cache: MutableMap<String, Long>): Long =
 		when (settings.trackerImportMode) {
-			AppSettings.TRACKER_IMPORT_EXISTING -> {
-				val chosen = settings.trackerImportCategory
-				if (chosen > 0 && favourites.observeCategories().first().any { it.id == chosen }) return chosen
-				return titled(context.getString(R.string.tracker_import_category_default), cache)
-			}
+			AppSettings.TRACKER_IMPORT_EXISTING -> existingOrTitled(
+				settings.trackerImportCategory,
+				context.getString(R.string.tracker_import_category_default),
+				cache,
+			)
 
-			AppSettings.TRACKER_IMPORT_PER_TYPE -> {
-				// A category picked for this type, or one named after the type when none was
-				val chosen = settings.trackerImportTypeCategory(entry.type.name)
-				if (chosen > 0 && favourites.observeCategories().first().any { it.id == chosen }) return chosen
-				return titled(context.getString(entry.type.titleResId), cache)
-			}
+			AppSettings.TRACKER_IMPORT_PER_TYPE -> typeCategory(type, cache)
 
-			else -> return titled(context.getString(statusTitle(entry.status)), cache)
+			else -> stateCategory(state, cache)
 		}
+
+	/** A category picked for this release status, or one named after it; unknown ones share the default. */
+	private suspend fun stateCategory(state: MangaState?, cache: MutableMap<String, Long>): Long {
+		val known = ImportState.entries.firstOrNull { it.state == state }
+			?: return titled(context.getString(R.string.tracker_import_category_default), cache)
+		return existingOrTitled(
+			settings.trackerImportStateCategory(known.name),
+			context.getString(known.titleResId),
+			cache,
+		)
 	}
+
+	/** A category picked for this type, or one named after the type when none was. */
+	private suspend fun typeCategory(type: ImportType, cache: MutableMap<String, Long>): Long = existingOrTitled(
+		settings.trackerImportTypeCategory(type.name),
+		context.getString(type.titleResId),
+		cache,
+	)
+
+	private suspend fun existingOrTitled(chosen: Long, title: String, cache: MutableMap<String, Long>): Long =
+		if (chosen > 0 && favourites.observeCategories().first().any { it.id == chosen }) chosen else titled(title, cache)
 
 	private suspend fun titled(title: String, cache: MutableMap<String, Long>): Long {
 		cache[title]?.let { return it }
@@ -402,22 +461,6 @@ class TrackerImporter @Inject constructor(
 		cache[title] = id
 		return id
 	}
-
-	private fun statusTitle(status: ScrobblingStatus) = when (status) {
-		ScrobblingStatus.PLANNED -> R.string.status_planned
-		ScrobblingStatus.READING -> R.string.status_reading
-		ScrobblingStatus.RE_READING -> R.string.status_re_reading
-		ScrobblingStatus.COMPLETED -> R.string.status_completed
-		ScrobblingStatus.ON_HOLD -> R.string.status_on_hold
-		ScrobblingStatus.DROPPED -> R.string.status_dropped
-	}
-
-	private class ImportEntry(
-		val service: Int,
-		val remoteId: Long,
-		val status: ScrobblingStatus,
-		val type: ImportType,
-	)
 
 	private companion object {
 

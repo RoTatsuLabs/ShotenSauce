@@ -14,6 +14,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.parsers.model.MangaState
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -79,6 +80,15 @@ enum class ImportType(@StringRes val titleResId: Int) {
 	NOVEL(R.string.content_type_novel),
 }
 
+/** Release status of a title, as its source reports it. */
+enum class ImportState(val state: MangaState, @StringRes val titleResId: Int) {
+	ONGOING(MangaState.ONGOING, R.string.state_ongoing),
+	COMPLETED(MangaState.FINISHED, R.string.tracker_import_state_completed),
+	HIATUS(MangaState.PAUSED, R.string.tracker_import_state_hiatus),
+	CANCELED(MangaState.ABANDONED, R.string.tracker_import_state_canceled),
+	UPCOMING(MangaState.UPCOMING, R.string.state_upcoming),
+}
+
 @Serializable
 enum class ImportPhase { IDLE, SCANNING, READY, ADDING, DONE }
 
@@ -98,8 +108,6 @@ data class ImportItem(
 	val remoteId: Long,
 	val title: String,
 	val cover: String?,
-	/** A [org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus] name. */
-	val status: String,
 	val chapter: Int,
 	/** One of the [ImportType] names. */
 	val type: String,

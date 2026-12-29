@@ -9,10 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.WindowInsetsCompat
-import androidx.lifecycle.lifecycleScope
 import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.nav.AppRouter
@@ -41,7 +39,6 @@ class SearchActivity : BaseActivity<ActivitySearchBinding>() {
 
 	/** Set when the search was opened from the tracker import: a tap picks the title for that item. */
 	private val importPickKey: String? by lazy { intent.getStringExtra(AppRouter.KEY_PICK_IMPORT) }
-	private var isPicking = false
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -82,9 +79,9 @@ class SearchActivity : BaseActivity<ActivitySearchBinding>() {
 
 			override fun onSourceMoreClick(section: SearchResultsListModel) {
 				if (section.listFilter == null) {
-					router.openSearch(section.source, viewModel.query)
+					router.openSearch(section.source, viewModel.query, importPickKey)
 				} else {
-					router.openList(section.source, section.listFilter, section.sortOrder)
+					router.openList(section.source, section.listFilter, section.sortOrder, importPickKey)
 				}
 			}
 
@@ -156,6 +153,7 @@ class SearchActivity : BaseActivity<ActivitySearchBinding>() {
 
 		viewModel.onError.observeEvent(this, SnackbarErrorObserver(viewBinding.composeView, null))
 		if (importPickKey != null && savedInstanceState == null) {
+			importPickKey?.let(importer::forgetPick)
 			Toast.makeText(this, R.string.tracker_import_pick_hint, Toast.LENGTH_LONG).show()
 		}
 	}
@@ -163,18 +161,14 @@ class SearchActivity : BaseActivity<ActivitySearchBinding>() {
 	/** @return `true` when this search is picking a title for the tracker import, so the tap is taken. */
 	private fun pickForImport(manga: Manga): Boolean {
 		val key = importPickKey ?: return false
-		if (isPicking) return true
-		isPicking = true
-		lifecycleScope.launch {
-			if (importer.pickFound(key, manga)) {
-				Toast.makeText(this@SearchActivity, getString(R.string.tracker_import_picked, manga.title), Toast.LENGTH_SHORT).show()
-				finish()
-			} else {
-				Toast.makeText(this@SearchActivity, R.string.tracker_import_pick_empty, Toast.LENGTH_LONG).show()
-				isPicking = false
-			}
-		}
+		importer.pickInBackground(key, manga) { if (!isFinishing) finish() }
 		return true
+	}
+
+	override fun onResume() {
+		super.onResume()
+		// Picked from a single source's list, opened on top of this search
+		if (importPickKey != null && importer.lastPickedKey == importPickKey) finish()
 	}
 
 	// Let Compose consume systemBars & displayCutout insets directly.

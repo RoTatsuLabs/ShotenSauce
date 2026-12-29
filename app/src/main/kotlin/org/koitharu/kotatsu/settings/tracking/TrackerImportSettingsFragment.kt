@@ -80,6 +80,7 @@ import org.koitharu.kotatsu.scrobbling.importer.ImportType
 import org.koitharu.kotatsu.scrobbling.importer.ImportItem
 import org.koitharu.kotatsu.scrobbling.importer.ImportPhase
 import org.koitharu.kotatsu.scrobbling.importer.ImportSession
+import org.koitharu.kotatsu.scrobbling.importer.ImportState
 import org.koitharu.kotatsu.scrobbling.importer.TrackerImporter
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
@@ -306,10 +307,25 @@ private fun SetupPage(
 				SourceDivider()
 			}
 		}
+		if (mode == AppSettings.TRACKER_IMPORT_PER_STATUS) {
+			item { SourceSectionHeader(title = stringResource(R.string.tracker_import_state_header), topPadding = 16.dp) }
+			items(ImportState.entries, key = { "st${it.name}" }) { state ->
+				TargetCategoryRow(
+					titleResId = state.titleResId,
+					prefKey = AppSettings.KEY_TRACKER_IMPORT_STATE_CATEGORY + state.name,
+					categories = categories,
+				)
+				SourceDivider()
+			}
+		}
 		if (mode == AppSettings.TRACKER_IMPORT_PER_TYPE) {
 			item { SourceSectionHeader(title = stringResource(R.string.tracker_import_type_header), topPadding = 16.dp) }
 			items(ImportType.entries, key = { "ty${it.name}" }) { type ->
-				TypeCategoryRow(type = type, categories = categories)
+				TargetCategoryRow(
+					titleResId = type.titleResId,
+					prefKey = AppSettings.KEY_TRACKER_IMPORT_TYPE_CATEGORY + type.name,
+					categories = categories,
+				)
 				SourceDivider()
 			}
 		}
@@ -522,23 +538,23 @@ private fun BottomBar(session: ImportSession, enabled: Boolean, onClick: () -> U
 	}
 }
 
-/** One imported type and the category its titles go to: an existing one, or a new one named after the type. */
+/** A type or release status and the category its titles go to: an existing one, or a new one named after it. */
 @Composable
-private fun TypeCategoryRow(type: ImportType, categories: List<FavouriteCategory>) {
+private fun TargetCategoryRow(titleResId: Int, prefKey: String, categories: List<FavouriteCategory>) {
 	val context = LocalContext.current
-	var chosen by rememberStringPref(AppSettings.KEY_TRACKER_IMPORT_TYPE_CATEGORY + type.name, "0")
+	var chosen by rememberStringPref(prefKey, "0")
 	var picking by rememberSaveable { mutableStateOf(false) }
-	val typeTitle = stringResource(type.titleResId)
+	val name = stringResource(titleResId)
 	val selected = categories.firstOrNull { it.id.toString() == chosen }
 	SetupRow(
-		title = typeTitle,
-		subtitle = selected?.title ?: stringResource(R.string.tracker_import_type_new, typeTitle),
+		title = name,
+		subtitle = selected?.title ?: stringResource(R.string.tracker_import_type_new, name),
 		onClick = { picking = true },
 	) {}
 	if (picking) {
-		val entries = listOf(context.getString(R.string.tracker_import_type_new, typeTitle)) + categories.map { it.title }
+		val entries = listOf(context.getString(R.string.tracker_import_type_new, name)) + categories.map { it.title }
 		ChoiceDialog(
-			title = typeTitle,
+			title = name,
 			entries = entries,
 			selectedIndex = categories.indexOfFirst { it.id.toString() == chosen }.let { if (it < 0) 0 else it + 1 },
 			onSelect = { index -> chosen = if (index == 0) "0" else categories[index - 1].id.toString() },
