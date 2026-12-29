@@ -11,6 +11,7 @@ import org.koitharu.kotatsu.core.model.getPreferredBranch
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.parser.MangaRepository
+import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.details.domain.ProgressUpdateUseCase
 import org.koitharu.kotatsu.favourites.data.FavouriteEntity
 import org.koitharu.kotatsu.history.data.HistoryEntity
@@ -71,7 +72,7 @@ constructor(
 		migrate(oldManga, newManga, MigrationOptions(progress = migrateProgress))
 	}
 
-	/** Puts both manga back as [snapshot] found them. Downloads removed by the migration stay removed. */
+	/** Puts both manga back as [snapshot] found them. Downloads removed or moved by the migration stay so. */
 	suspend fun undo(snapshot: MigrationSnapshot) {
 		database.withTransaction {
 			restore(snapshot.oldId, snapshot.old)
@@ -303,9 +304,15 @@ constructor(
 			chapterOpenStore.move(oldDetails.id, newDetails.id, mapChapterIds(oldDetails, newDetails))
 			wrappedRepository.invalidate()
 		}
-		if (options.removeDownloads && !oldDetails.isLocal) {
+		if (!oldDetails.isLocal) {
 			runCatchingCancellable {
-				localMangaRepository.findSavedMangaIndexed(oldDetails)?.let { localMangaRepository.delete(it.manga) }
+				if (options.removeDownloads) {
+					localMangaRepository.findSavedMangaIndexed(oldDetails)?.let { localMangaRepository.delete(it.manga) }
+				} else if (!copy) {
+					localMangaRepository.relink(oldDetails, newDetails) { saved -> mapChapterIds(saved, newDetails) }
+				}
+			}.onFailure {
+				it.printStackTraceDebug()
 			}
 		}
 		progressUpdateUseCase(newManga)

@@ -19,8 +19,11 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.util.AlphanumComparator
 import org.koitharu.kotatsu.core.util.ext.deleteAwait
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
+import org.koitharu.kotatsu.core.util.ext.readText
 import org.koitharu.kotatsu.core.util.ext.takeIfWriteable
+import org.koitharu.kotatsu.core.util.ext.toFileNameSafe
 import org.koitharu.kotatsu.core.util.ext.withChildren
+import org.koitharu.kotatsu.core.zip.ZipOutput
 import org.koitharu.kotatsu.local.data.index.LocalMangaIndex
 import org.koitharu.kotatsu.local.data.input.LocalMangaParser
 import org.koitharu.kotatsu.local.data.input.PdfPages
@@ -43,6 +46,7 @@ import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import java.io.File
 import java.util.EnumSet
+import java.util.zip.ZipFile
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -151,6 +155,67 @@ class LocalMangaRepository @Inject constructor(
 			localStorageChanges.emit(null)
 		}
 		return result
+	}
+
+	/**
+	 * Moves the download of [oldManga] under [newManga], so that it shows up as downloaded there.
+	 * [mapChapterIds] gets the downloaded title and returns old chapter id to new chapter id.
+	 */
+	suspend fun relink(oldManga: Manga, newManga: Manga, mapChapterIds: (Manga) -> Map<Long, Long>) {
+		val file = findSavedMangaIndexed(oldManga)?.file ?: return
+		val target = lock.withLock(oldManga) {
+			runInterruptible(Dispatchers.IO) { rewriteIndex(file, newManga, mapChapterIds) }
+		} ?: return
+		localMangaIndex.delete(oldManga.id)
+		val saved = LocalMangaParser(target).getManga(withDetails = false)
+		localMangaIndex.put(saved)
+		localStorageChanges.emit(saved)
+	}
+
+	/** @return where the download is now, or `null` when it has no index to rewrite. */
+	private fun rewriteIndex(file: File, manga: Manga, mapChapterIds: (Manga) -> Map<Long, Long>): File? {
+		val isDirectory = file.isDirectory
+		val text = if (isDirectory) {
+			File(file, LocalMangaOutput.ENTRY_NAME_INDEX).takeIf { it.isFile }?.readText()
+		} else if (file.isZipArchive || file.isEpubFile) {
+			ZipFile(file).use { zip -> zip.getEntry(LocalMangaOutput.ENTRY_NAME_INDEX)?.let { zip.readText(it) } }
+		} else {
+			null
+		}
+		val index = MangaIndex(text ?: return null)
+		val saved = index.getMangaInfo() ?: return null
+		index.relink(manga, mapChapterIds(saved))
+		if (isDirectory) {
+			File(file, LocalMangaOutput.ENTRY_NAME_INDEX).writeText(index.toString())
+		} else {
+			replaceArchiveIndex(file, index)
+		}
+		// Later downloads look for the folder by the title, so it takes the new one when that is free
+		val extension = if (isDirectory) "" else "." + file.extension
+		val renamed = File(file.parentFile, manga.title.toFileNameSafe() + extension)
+		return if (!renamed.exists() && file.renameTo(renamed)) renamed else file
+	}
+
+	private fun replaceArchiveIndex(file: File, index: MangaIndex) {
+		val temp = File(file.path + LocalMangaOutput.SUFFIX_TMP)
+		try {
+			ZipOutput(temp).use { output ->
+				ZipFile(file).use { zip ->
+					for (entry in zip.entries()) {
+						when {
+							entry.name == LocalMangaOutput.ENTRY_NAME_INDEX -> Unit
+							entry.isDirectory -> output.addDirectory(entry.name)
+							else -> output.copyEntryFrom(zip, entry)
+						}
+					}
+				}
+				output.put(LocalMangaOutput.ENTRY_NAME_INDEX, index.toString())
+				output.finish()
+			}
+			check(temp.renameTo(file)) { "Cannot replace $file" }
+		} finally {
+			temp.delete()
+		}
 	}
 
 	/** False when nothing could be deleted: some, but not all, chapters of a PDF split by its contents. */
