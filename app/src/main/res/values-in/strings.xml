@@ -1837,8 +1837,6 @@
     <string name="details_cover_color_summary">Warnai halaman detail dengan warna yang diambil dari cover</string>
     <string name="backup_job_sending_telegram">Mengirim backup ke Telegram</string>
     <string name="backup_job_busy">Backup atau restore sedang berjalan</string>
-    <string name="details_panorama_cover">Cover lebar</string>
-    <string name="details_panorama_cover_summary">Tampilkan cover lebar dengan bentuk aslinya di samping judul, bukan dipotong jadi potret</string>
     <string name="notes_preview">Pratinjau</string>
     <string name="notes_stats">%1$d kata · %2$d karakter</string>
     <string name="notes_tool_link">Tautan</string>
