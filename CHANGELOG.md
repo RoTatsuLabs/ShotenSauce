@@ -2,11 +2,13 @@
 
 ## Unreleased
 
+## 1.3.0 (2026-12-29)
+
 TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only what is on the screen with a tap to flip between the translation and the original, updates that look after themselves, guided reading and a calmer tracker import.
 
 ### Added
 - A Coverage needed slider under Remove combined text boxes: lower values remove more borderline combined boxes on the next detection
-- An info button on the Discord settings, listing every placeholder you can use in the button labels and links (including `{app_url}` for this repository), and on Translation, Tracking, Secret space and Import from tracker
+- An info button on Translation, Tracking, Secret space and Import from tracker
 - Shoten Wrapped: a recap of your reading year in bold colour cards (time, counted up with remarks, chapters, your top title revealed out of a wall of covers, the chapter you reopened most, genres, comics against novels, daily rhythm, your best day and your reader type). Pull the About page down to open it, or tap the card on Explore through December. Hold any card to share it or save it as an image, and save the whole story as a video from the last card
 - Search by hand in the Migrate extensions review: tap a title, also one with nothing found, and look it up under another name
 - A ShotenSauce Discord invite in About, next to the DropSauce one
@@ -17,14 +19,24 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - Novel TTS can start reading from any sentence (reader menu), and its pill has a tap-to-jump button to change the reading position
 - Blank page between chapters in the reader, plus a clearer chapter popup (settings > reader)
 - Option to use your device's system font (settings > appearance)
+- Open manga and novel links straight in the app (paste text with a link in search, share it, or tap it)
+- Page swipe friction and new dock buttons in the reader (settings > reader)
+- Alternative titles from extensions, shown in details and used in search
+- A manga/novel filter in Favourites and History, and an option to remember filters after closing the app (settings > appearance)
+- Licenses page in About, with the notices for the code the app uses
 
 ### Changed
 - The novel reader menu remembers the last tab you opened
-- Redesigned chapters, pages and bookmarks sheet
+- Redesigned chapters, pages and bookmarks sheet, with reversing also applying to Pages
+- Redesigned downloads, bookmarks and storage pages, with Active and History tabs, continuing cancelled downloads and instant pause (6-title queue, 2 per extension)
+- Discord status now goes through the Discord app on your phone, with no sign-in or account token (settings > services, needs an up-to-date Discord app)
+- Novel plugins show chapter dates, support more filters and site logins, and refresh long chapter lists faster
+- Crop pages removes borders more reliably, black ones too
+- Marking a title completed on a tracker sets chapters read to the total
 - Tablet and landscape layouts, with smoother side menu resizing and wide images filling two-page mode
 - Translating is more accurate: the Translate button translates the whole chapter in one tap (tap again to stop) with a progress ring, tapping it switches the page between the translation and the original, holding it translates again, and only the balloons being translated shimmer. Text follows the real outline of round bubbles, trims to its box, splits a long word with a hyphen instead of shrinking, and stops at the balloon edge. Tall pages like a Webtoon are read in several parts, multi-line balloons are read in full, and white text on a dark balloon is found
 - Full translations for all 22 languages
-- Faster and lighter all round: jump anywhere in favourites, history and the feed
+- Faster and lighter all round: jump anywhere in favourites, history and the feed, and recent chapters reopen without waiting
 - Downloaded files keep spaces, symbols and non-English letters in their names
 - Extension manager and stores redesigned with store icons, select all, a quick language dropdown, and failed extensions listed in global search
 - Favourites and history show chapters read in compact mode, and the status in detailed mode
@@ -38,10 +50,20 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - The mascot is back on the empty Downloads, Bulk track and library search screens
 
 ### Removed
+- The old downloads page with its per-page progress and speed, the download summary notification and the page it offered from 1DM, replaced by the redesigned one
+- The Discord login, its custom button labels and links, replaced by the status through the Discord app
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
 - The glossary and the Edit text option of the Translate menu; holding Translate no longer opens a menu
 
 ### Fixed
+- Downloading the first few chapters saving the whole title
+- Chapters asking you to refresh the manga after an extension update
+- "Add store" links on extension store websites not opening the app
+- Going back from a search in the extension manager freezing the app
+- Novels with # or % in the file name not opening
+- Chapters hanging on mobile data, or when your DNS over HTTPS provider is down
+- Cloudflare checks being slow, failing for no reason or closing the app
+- Covers showing the on-device badge when no chapters are actually downloaded
 - Extensions no longer fail to load on some builds with a "TypeReference" error
 - Tracking a title on AniList no longer adds a "null" note to it, and notes an earlier version already filled with "null" are cleared the next time the title syncs
 - The app no longer crashes when a home screen widget updates while you are in the secret space
@@ -59,9 +81,6 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - The TTS pill is no longer missing in landscape and on tablets
 - Other small bug fixes
 - Notifications show the ShotenSauce logo instead of the DropSauce one
-
-### Other
-- The Discord Social SDK is no longer stored in the repository. Builds download it from a private repository, and a local build needs its own copy in `app/libs/`
 
 ## 1.2.3 (2026-12-08)
 

@@ -39,13 +39,4 @@ fun smartUpdateSkipReason(
  * Mihon skips those in library updates; a title never fetched yet still gets its first check.
  * Not part of the tracks query because the strategy lives in the source metadata store.
  */
-internal fun MihonSourceMetadataStore.isFetchedOnce(manga: Manga, hasFetchedChapters: Boolean): Boolean {
-	if (!hasFetchedChapters) return false
-	val sourceId = manga.source.name
-		.takeIf { it.startsWith("MIHON_") }
-		?.removePrefix("MIHON_")
-		?.substringBefore(':')
-		?.toLongOrNull()
-		?: return false
-	return isFetchOnce(sourceId, manga.url)
-}
+internal fun MihonSourceMetadataStore.isFetchedOnce(manga: Manga, hasFetchedChapters: Boolean): Boolean = hasFetchedChapters && isFetchedOnce(manga)

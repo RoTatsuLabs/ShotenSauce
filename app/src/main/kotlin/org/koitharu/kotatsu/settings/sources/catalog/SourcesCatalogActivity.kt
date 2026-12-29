@@ -30,7 +30,9 @@ import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.ui.compose.CollapsingComposeActivity
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
+import org.koitharu.kotatsu.core.util.ext.downloadTo
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
@@ -47,7 +49,7 @@ import javax.inject.Inject
 internal const val EXTENSION_APK_PREFIX = "extension_"
 
 @AndroidEntryPoint
-class SourcesCatalogActivity : CatalogActivity() {
+class SourcesCatalogActivity : CollapsingComposeActivity() {
 
 	@Inject
 	lateinit var imageLoader: ImageLoader
@@ -136,7 +138,7 @@ class SourcesCatalogActivity : CatalogActivity() {
 		super.onCreate(savedInstanceState)
 		clearOldApks()
 		val catalogRouter = router
-		setCatalogContent { bottomInset ->
+		setPageContent { bottomInset ->
 			SourcesCatalogScreen(
 				viewModel = viewModel,
 				imageLoader = imageLoader,
@@ -300,7 +302,7 @@ class SourcesCatalogActivity : CatalogActivity() {
 		lifecycleScope.launch {
 			val result = runCatching {
 				withContext(Dispatchers.IO) {
-					downloadApk(requestModel.url, fileName)
+					httpClient.downloadTo(requestModel.url, File(cacheDir, fileName))
 				}
 			}
 			if (result.isSuccess) {
@@ -343,29 +345,6 @@ class SourcesCatalogActivity : CatalogActivity() {
 		return httpClient.newCall(request).execute().use { response ->
 			if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
 			response.body.string()
-		}
-	}
-
-	private fun downloadApk(url: String, fileName: String) {
-		val destination = File(cacheDir, fileName)
-		val tmp = File(cacheDir, "$fileName.tmp")
-		try {
-			val request = Request.Builder().url(url).get().build()
-			httpClient.newCall(request).execute().use { response ->
-				if (!response.isSuccessful) {
-					throw IOException("HTTP ${response.code}")
-				}
-				response.body.byteStream().use { input ->
-					tmp.outputStream().buffered().use { output ->
-						input.copyTo(output)
-					}
-				}
-			}
-			if (!tmp.renameTo(destination)) {
-				tmp.copyTo(destination, overwrite = true)
-			}
-		} finally {
-			tmp.delete()
 		}
 	}
 
@@ -679,16 +658,10 @@ class SourcesCatalogActivity : CatalogActivity() {
 	}
 
 	private fun canInstallPackages(): Boolean {
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-			return true
-		}
 		return packageManager.canRequestPackageInstalls()
 	}
 
 	private fun requestInstallPackagesPermission() {
-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
-			return
-		}
 		val intent = Intent(
 			Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
 			Uri.parse("package:$packageName"),

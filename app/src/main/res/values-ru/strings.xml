@@ -8,6 +8,7 @@
     <string name="network_error">Ошибка сети</string>
     <string name="details">Подробности</string>
     <string name="chapters">Главы</string>
+    <string name="chapter_short">Гл. %s</string>
     <string name="list">Список</string>
     <string name="detailed_list">Подробный</string>
     <string name="grid">Сетка</string>
@@ -255,7 +256,6 @@
     <string name="reverse_list">Обратный порядок</string>
     <string name="chapters_grid_view">Сеткой</string>
     <string name="sign_in">Войти</string>
-    <string name="auth_required">Войдите, чтобы открыть этот контент</string>
     <string name="next">Далее</string>
     <string name="confirm">Подтвердить</string>
     <string name="text_clear_search_history_prompt">Удалить все недавние поисковые запросы навсегда?</string>
@@ -264,7 +264,6 @@
     <string name="tracker_warning">На некоторых устройствах система ограничивает фоновую работу, из-за чего задачи могут прерываться.</string>
     <string name="queued">В очереди</string>
     <string name="chapter_is_missing">Глава отсутствует</string>
-    <string name="auth_not_supported_by">Вход в %s не поддерживается</string>
     <string name="text_clear_cookies_prompt">Вы выйдете из аккаунтов во всех источниках</string>
     <string name="genres">Жанры</string>
     <string name="state_finished">Завершено</string>
@@ -590,7 +589,7 @@
     <string name="resume">Возобновить</string>
     <string name="paused">На паузе</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">Удалить завершённые</string>
+    <string name="remove_completed">Удалить всё</string>
     <string name="cancel_all">Отменить всё</string>
     <string name="downloads_wifi_only">Скачивать только по Wi-Fi</string>
     <string name="suggestion_manga">Рекомендация: %s</string>
@@ -600,7 +599,8 @@
     <string name="no_thanks">Нет, спасибо</string>
     <string name="cancel_all_downloads_confirm">Все активные загрузки будут отменены, а недокачанные файлы — удалены</string>
     <string name="remove_completed_downloads_confirm">Список завершённых загрузок будет очищен. Скачанные файлы останутся на месте</string>
-    <string name="text_downloads_list_holder">Активных загрузок нет</string>
+    <string name="downloads_tab_active">Активные</string>
+    <string name="no_active_downloads">Активных загрузок нет</string>
     <string name="downloads_resumed">Загрузки возобновлены</string>
     <string name="downloads_paused">Загрузки приостановлены</string>
     <string name="downloads_removed">Загрузки удалены</string>
@@ -723,6 +723,7 @@
     <string name="extension_install_permission_required_title">Разрешите установку</string>
     <string name="extension_install_permission_required_message">Включите «Установку неизвестных приложений» для этого приложения, чтобы ставить и обновлять расширения.</string>
     <string name="installed">Установлено</string>
+    <string name="added">Добавлено</string>
     <string name="extension_installed">Расширение установлено</string>
     <string name="action_open">Открыть</string>
     <string name="available_to_install">Доступно</string>
@@ -739,7 +740,6 @@
     <string name="upscale_open_settings">Настройки апскейлинга</string>
     <string name="reader_optimize">Экономия памяти</string>
     <string name="reader_optimize_summary">Снижать качество соседних страниц за пределами экрана для экономии ОЗУ</string>
-    <string name="state">Статус</string>
     <string name="error_multiple_genres_not_supported">Этот источник не поддерживает фильтр по нескольким жанрам сразу</string>
     <string name="error_multiple_states_not_supported">Этот источник не поддерживает фильтр по нескольким статусам сразу</string>
     <string name="error_search_not_supported">Этот источник не поддерживает поиск</string>
@@ -813,6 +813,9 @@
     <string name="config_reset_confirm">Сбросить настройки по умолчанию? Это действие нельзя отменить.</string>
     <string name="use_two_pages_landscape">Двойные страницы в альбомном режиме</string>
     <string name="auto_double_foldable">Авторазворот на складных экранах</string>
+    <string name="swipe_friction">Сопротивление при листании</string>
+    <string name="swipe_friction_firm">Сильное</string>
+    <string name="swipe_friction_firmest">Самое сильное</string>
     <string name="two_page_scroll_sensitivity">Чувствительность прокрутки разворота</string>
     <string name="webtoon_zoom">Масштаб в вебтуне</string>
     <string name="webtoon_zoom_summary">Разрешить приближение щипком и двойным нажатием в режиме вебтуна</string>
@@ -999,6 +1002,10 @@
     <string name="all_languages">Все языки</string>
     <string name="screenshots_block_incognito">Запретить в инкогнито</string>
     <string name="crop_pages">Обрезать края страниц</string>
+    <string name="reader_bar_many_title">Больше 6 кнопок</string>
+    <string name="reader_bar_many_text">В зависимости от ширины экрана панель читалки может выглядеть тесной, а ползунок страниц — стать очень коротким</string>
+    <string name="reader_control_browser_summary">Только для онлайн-тайтлов</string>
+    <string name="reader_control_crop_summary">Включает или выключает обрезку для текущего режима чтения</string>
     <string name="double_tap_zoom">Масштаб двойным касанием</string>
     <string name="double_tap_zoom_summary">Насколько сильно приближать двойным касанием в постраничном режиме</string>
     <string name="double_tap_zoom_standard">Стандартный</string>
@@ -1044,6 +1051,8 @@
     <string name="invalid_proxy_configuration">Неверные настройки прокси</string>
     <string name="show_quick_filters">Быстрые фильтры</string>
     <string name="show_quick_filters_summary">Позволяет быстро фильтровать списки по основным параметрам</string>
+    <string name="remember_filters">Запоминать фильтры</string>
+    <string name="remember_filters_summary">Сохранять выбранные быстрые фильтры после закрытия приложения</string>
     <string name="sfw">Без 18+</string>
     <string name="content_warning_mixed">Смешанный</string>
     <string name="show_extensions">Показывать расширения</string>
@@ -1077,17 +1086,13 @@
     <string name="popular_in_week">Популярно за неделю</string>
     <string name="popular_in_month">Популярно за месяц</string>
     <string name="popular_in_year">Популярно за год</string>
-    <string name="original_language">Язык оригинала</string>
     <string name="original_cover">Оригинальная обложка</string>
     <string name="copied_to_clipboard">Скопировано в буфер обмена</string>
     <string name="year">Год</string>
-    <string name="demographics">Целевая аудитория</string>
     <string name="demographic_shounen">Сёнэн</string>
     <string name="demographic_shoujo">Сёдзё</string>
     <string name="demographic_seinen">Сэйнэн</string>
     <string name="demographic_josei">Дзёсэй</string>
-    <string name="years">Годы</string>
-    <string name="any">Любой</string>
     <string name="filter_search_warning">Этот источник не поддерживает поиск вместе с фильтрами. Фильтры сброшены</string>
     <string name="demographic_kodomo">Кодомо</string>
     <string name="content_type_one_shot">Ваншот</string>
@@ -1261,10 +1266,14 @@
     <string name="main_screen_fab_summary">Позволяет продолжить чтение в одно нажатие. Скрывается в режиме инкогнито и при пустой истории</string>
     <string name="error_corrupted_zip">Повреждённый ZIP-архив (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Подключение к Discord</string>
+    <string name="discord_app_active">Работает через приложение Discord, вход не нужен</string>
+    <string name="discord_app_missing">Приложение Discord не найдено. Нажмите, чтобы установить его</string>
+    <string name="discord_app_outdated">Ваше приложение Discord слишком старое для этого. Нажмите, чтобы обновить его</string>
+    <string name="discord_app_unavailable">Не удаётся связаться с приложением Discord. Откройте его и проверьте, что вы вошли в аккаунт</string>
     <string name="discord_rpc_summary">Показывать статус чтения в Discord</string>
     <string name="discord_rpc_description">Чтение манги в ShotenSauce — приложение для чтения манги</string>
     <string name="reading_s">Читает %s</string>
-    <string name="read_on_s">Читать в %s</string>
     <string name="rpc_skip_nsfw_summary">Не показывать в RPC контент для взрослых</string>
     <string name="unavailable">Недоступно</string>
     <string name="manga_restricted_description">Этот тайтл недоступен в данном источнике. Попробуйте найти его в других источниках или открыть в браузере</string>
@@ -1295,7 +1304,6 @@
     <string name="developer_status_blocked">Заблокировано</string>
     <string name="developer_status_error">Ошибка</string>
     <string name="developer_status_passed">Успешно</string>
-    <string name="developer_status_skipped">Пропущено</string>
     <string name="private_extensions">Песочница расширений</string>
     <string name="private_extensions_summary">Устанавливать расширения во внутреннюю песочницу приложения. Системные разрешения не нужны, обновления ставятся сами, а другие приложения их не видят.</string>
     <string name="private_extensions_migration_title">Перейти в режим песочницы?</string>
@@ -1466,4 +1474,5 @@
     <string name="memory_usage_pattern">%1$s - %2$s</string>
     <string name="new_chapters_pattern">%1$s: %2$d</string>
     <string name="rating">Рейтинг</string>
+    <string name="state">Статус</string>
 </resources>

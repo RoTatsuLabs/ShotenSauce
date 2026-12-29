@@ -8,10 +8,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.annotation.AnyThread
 import androidx.annotation.WorkerThread
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.network.webview.adblock.AdBlock
 import java.io.ByteArrayInputStream
 
@@ -25,12 +27,6 @@ open class BrowserClient(
 	/**
 	 * https://stackoverflow.com/questions/57414530/illegalstateexception-reasonphrase-cant-be-empty-with-android-webview
 	 */
-
-	/** Without this the app is killed together with the WebView's renderer. */
-	override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-		callback.onLoadingStateChanged(isLoading = false)
-		return true
-	}
 
 	override fun onPageFinished(webView: WebView, url: String) {
 		super.onPageFinished(webView, url)
@@ -50,6 +46,13 @@ open class BrowserClient(
 	override fun doUpdateVisitedHistory(view: WebView?, url: String?, isReload: Boolean) {
 		super.doUpdateVisitedHistory(view, url, isReload)
 		callback.onHistoryChanged()
+	}
+
+	override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+		// Not handling it kills the app along with the page
+		Toast.makeText(callback, R.string.error_occurred, Toast.LENGTH_SHORT).show()
+		callback.finish()
+		return true
 	}
 
 	@WorkerThread

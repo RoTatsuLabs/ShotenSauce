@@ -1,15 +1,15 @@
 package org.koitharu.kotatsu.settings
 
+import androidx.compose.runtime.Composable
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.runtime.collectAsState
@@ -21,24 +21,21 @@ import androidx.compose.ui.res.stringResource
 @AndroidEntryPoint
 class TranslateSettingsFragment : BaseComposeSettingsFragment(R.string.translate_section) {
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val info by isHelpVisible.collectAsState()
-				SettingsScaffold {
-					item {
-						AnimatedVisibility(visible = info) {
-							InfoBlock(text = stringResource(R.string.translate_info))
-						}
-					}
-					item { TranslateSettingsGroup() }
+	@Composable
+	override fun Content() {
+		val info by isHelpVisible.collectAsState()
+		SettingsScaffold {
+			item {
+				AnimatedVisibility(
+					visible = info,
+					// A list item is no Column, so without these it grows out of a corner
+					enter = expandVertically() + fadeIn(),
+					exit = shrinkVertically() + fadeOut(),
+				) {
+					InfoBlock(text = stringResource(R.string.translate_info))
 				}
 			}
+			item { TranslateSettingsGroup() }
 		}
 	}
 

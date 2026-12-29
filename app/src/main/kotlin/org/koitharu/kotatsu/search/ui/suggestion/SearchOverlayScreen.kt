@@ -4,54 +4,33 @@ import android.graphics.Rect as AndroidRect
 import androidx.activity.BackEventCompat
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.LocalIndication
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -60,33 +39,21 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -95,28 +62,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -125,91 +75,45 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp as lerpDp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp as lerpFloat
 import coil3.ImageLoader
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
-import org.koitharu.kotatsu.core.ui.compose.MascotEmptyState
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.model.getSummary
-import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.parser.MangaLinkResolver
-import org.koitharu.kotatsu.core.ui.compose.RowActionButton
 import org.koitharu.kotatsu.core.ui.compose.topBarIconColor
-import org.koitharu.kotatsu.core.ui.image.coverBlur
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
-import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
-import org.koitharu.kotatsu.core.util.ext.coverCrossfade
-import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
-import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
 import org.koitharu.kotatsu.core.prefs.NavItem
-import org.koitharu.kotatsu.list.ui.compose.MangaCardJoinedGap
-import org.koitharu.kotatsu.list.ui.compose.MangaCompactCard
-import org.koitharu.kotatsu.list.ui.compose.MangaItemActions
-import org.koitharu.kotatsu.list.ui.compose.rememberFilterChipHeightPx
-import org.koitharu.kotatsu.list.ui.model.MangaCompactListModel
+import org.koitharu.kotatsu.list.ui.compose.MangaDetailedCard
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
+import org.koitharu.kotatsu.main.ui.topbar.SearchPillLabel
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.search.domain.SearchKind
-import org.koitharu.kotatsu.search.ui.IncognitoTextInput
 import org.koitharu.kotatsu.search.ui.ActiveSearchBarHeight
-import org.koitharu.kotatsu.search.ui.SearchGroupGap
 import org.koitharu.kotatsu.search.ui.SearchSectionHeader
-import org.koitharu.kotatsu.search.ui.SourceFavicon
-import org.koitharu.kotatsu.search.ui.joinedListRowShape
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 private val SearchOverlayMaxWidth = 840.dp
-private val SuggestionCoverWidth = 104.dp
-private val SuggestionCoverAspectRatio = 13f / 18f
-private val JoinedListRowMinHeight = 56.dp
 
 // Emphasized curves for in-overlay state transitions (empty <-> typing, trailing icons).
-private val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
-private val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
-
-// Exact filter-chip motion constants matching ExpressiveQuickFilterRow on the 4 home screens.
-private val GenreChipSpacing = 8.dp
-private val GenreUnselectedCorner = 12.dp
-private val GenrePressedCorner = 8.dp
-private val GenreMinChipWidth = 48.dp
-private val GenreLeadingSlot = 24.dp
-private val GenreClickExpandWidth = 12.dp
-private val GenreExpandSpring = spring<Float>(
-	dampingRatio = Spring.DampingRatioNoBouncy,
-	stiffness = 2200f,
-	visibilityThreshold = 0.1f,
-)
-private val GenreSettleSpring = spring<Float>(dampingRatio = 0.5f, stiffness = 900f)
-private fun <T> genreMorphSpring() = spring<T>(dampingRatio = 0.55f, stiffness = 1000f)
-private val GenreChipColorSpec = spring<Color>(stiffness = Spring.StiffnessMedium)
+internal val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1.0f)
+internal val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0.0f, 0.8f, 0.15f)
 
 @Stable
 interface SearchOverlayActions {
@@ -251,6 +155,7 @@ fun SearchOverlayScreen(
 	scopeTab: NavItem?,
 	searchScope: NavItem?,
 	scopedResults: List<MangaListModel>?,
+	linkResult: SearchLinkResult?,
 	isIncognito: Boolean,
 	anchorBoundsInWindow: AndroidRect,
 	startInset: Dp,
@@ -278,10 +183,11 @@ fun SearchOverlayScreen(
 	var backSwipeEdge by remember { mutableIntStateOf(BackEventCompat.EDGE_LEFT) }
 
 	// Keeps cursor position synced when inserting a query from recent history or clearing on close.
-	var textFieldValue by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+	var textFieldValue by remember { mutableStateOf(sanitizeSingleLine(TextFieldValue(query, TextRange(query.length)))) }
 	LaunchedEffect(query) {
-		if (query != textFieldValue.text) {
-			textFieldValue = TextFieldValue(query, TextRange(query.length))
+		val cleanQuery = sanitizeSingleLineText(query)
+		if (cleanQuery != textFieldValue.text) {
+			textFieldValue = TextFieldValue(cleanQuery, TextRange(cleanQuery.length))
 		}
 	}
 
@@ -397,8 +303,10 @@ fun SearchOverlayScreen(
 	val typingListState = rememberLazyListState()
 	val trimmedQuery = query.trim()
 	val isTyping = trimmedQuery.isNotEmpty()
-	val isDirectLink = remember(trimmedQuery) {
-		trimmedQuery.isNotEmpty() && MangaLinkResolver.isValidLink(trimmedQuery)
+	val link = remember(trimmedQuery) { MangaLinkResolver.findLink(trimmedQuery) }
+	val currentLinkResult = linkResult?.takeIf { it.link == link }
+	val onSubmitQuery = { q: String ->
+		MangaLinkResolver.findLink(q)?.let(actions::onOpenLink) ?: actions.onSubmitQuery(q, SearchKind.SIMPLE)
 	}
 
 	// Keep each mode cleanly scrolled to top whenever the user toggles between empty and typing.
@@ -537,7 +445,8 @@ fun SearchOverlayScreen(
 						alpha = (1f - p / 0.38f).coerceIn(0f, 1f)
 					},
 			) {
-				Row(
+				SearchPillLabel(
+					tint = inactiveHintTint,
 					modifier = Modifier
 						.layout { measurable, c ->
 							val w = (startPillRight - startPillLeft).roundToInt().coerceAtLeast(0)
@@ -551,28 +460,8 @@ fun SearchOverlayScreen(
 							val p = openProgress.value.coerceIn(0f, 1f)
 							translationX = (targetCenterX - startCenterX) * p * 0.4f
 							translationY = (targetCenterY - startCenterY) * p
-						}
-						.padding(horizontal = 20.dp),
-					horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_search),
-						contentDescription = null,
-						tint = inactiveHintTint,
-						modifier = Modifier.size(20.dp),
-					)
-					Text(
-						text = stringResource(R.string.search_manga),
-						style = MaterialTheme.typography.bodyLarge.copy(
-							fontSize = 16.sp,
-							fontWeight = FontWeight.Normal,
-						),
-						color = inactiveHintTint,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis,
-					)
-				}
+						},
+				)
 			}
 		}
 
@@ -603,9 +492,10 @@ fun SearchOverlayScreen(
 					isIncognito = isIncognito,
 					focusRequester = focusRequester,
 					onValueChange = { next ->
-						textFieldValue = next
-						if (next.text != query) {
-							actions.onQueryChanged(next.text)
+						val sanitized = sanitizeSingleLine(next)
+						textFieldValue = sanitized
+						if (sanitized.text != query) {
+							actions.onQueryChanged(sanitized.text)
 						}
 					},
 					onFieldFocused = {
@@ -628,12 +518,13 @@ fun SearchOverlayScreen(
 						val q = textFieldValue.text.trim()
 						if (q.isNotEmpty()) {
 							haptic(HapticEffect.CONFIRM)
-							if (MangaLinkResolver.isValidLink(q)) {
-								actions.onOpenLink(q)
-							} else if (searchScope != null) {
+							val linkManga = currentLinkResult?.manga
+							if (linkManga != null) {
+								actions.onMangaClick(linkManga.manga)
+							} else if (link == null && searchScope != null) {
 								keyboardController?.hide() // matches are already listed below
 							} else {
-								actions.onSubmitQuery(q, SearchKind.SIMPLE)
+								onSubmitQuery(q)
 							}
 						}
 					},
@@ -695,13 +586,7 @@ fun SearchOverlayScreen(
 								onClearTags = actions::onClearTags,
 								onMangaClick = actions::onMangaClick,
 								onClearHistoryClick = actions::onClearHistoryClick,
-								onSubmitQuery = { q ->
-									if (MangaLinkResolver.isValidLink(q)) {
-										actions.onOpenLink(q)
-									} else {
-										actions.onSubmitQuery(q, SearchKind.SIMPLE)
-									}
-								},
+								onSubmitQuery = onSubmitQuery,
 								onInsertQuery = { q ->
 									textFieldValue = TextFieldValue(q, TextRange(q.length))
 									actions.onQueryChanged(q)
@@ -716,8 +601,8 @@ fun SearchOverlayScreen(
 							TypingSuggestionsList(
 								listState = typingListState,
 								uiState = typingUiState,
-								trimmedQuery = trimmedQuery,
-								isDirectLink = isDirectLink,
+								link = link,
+								linkResult = currentLinkResult,
 								bottomListPad = bottomInsetDp + 20.dp,
 								imageLoader = imageLoader,
 								onOpenLink = actions::onOpenLink,
@@ -727,13 +612,7 @@ fun SearchOverlayScreen(
 								onAuthorClick = { author ->
 									actions.onSubmitQuery(author, SearchKind.AUTHOR)
 								},
-								onSubmitQuery = { q ->
-									if (MangaLinkResolver.isValidLink(q)) {
-										actions.onOpenLink(q)
-									} else {
-										actions.onSubmitQuery(q, SearchKind.SIMPLE)
-									}
-								},
+								onSubmitQuery = onSubmitQuery,
 								onInsertQuery = { q ->
 									textFieldValue = TextFieldValue(q, TextRange(q.length))
 									actions.onQueryChanged(q)
@@ -819,15 +698,10 @@ private fun EmptySuggestionsList(
 				QuickGenresSection(
 					tags = uiState.quickTags,
 					selectedTags = uiState.selectedTags,
+					imageLoader = imageLoader,
 					onToggleTag = onToggleTag,
-					onLongClickTag = { tag ->
-						haptic(HapticEffect.LONG_PRESS)
-						onRemoveTagClick(tag)
-					},
-					onAddTagClick = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onAddTagClick()
-					},
+					onLongClickTag = onRemoveTagClick,
+					onAddTagClick = onAddTagClick,
 					onClearTags = {
 						haptic(HapticEffect.TOGGLE_OFF)
 						onClearTags()
@@ -839,18 +713,10 @@ private fun EmptySuggestionsList(
 
 		if (uiState.manga.isNotEmpty()) {
 			item(key = "manga_header") {
-				SearchSectionHeader(
-					title = stringResource(R.string.suggestions),
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-				)
+				SearchSectionHeader(title = stringResource(R.string.suggestions))
 			}
 			item(key = "manga_strip") {
-				SuggestionMangaRow(
-					items = uiState.manga,
-					imageLoader = imageLoader,
-					onMangaClick = onMangaClick,
-					modifier = Modifier.padding(bottom = 16.dp),
-				)
+				SuggestionMangaRow(uiState.manga, imageLoader, onMangaClick)
 			}
 		}
 
@@ -863,7 +729,7 @@ private fun EmptySuggestionsList(
 						haptic(HapticEffect.LIGHT_CLICK)
 						onClearHistoryClick()
 					},
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+					modifier = Modifier.animateItem(),
 				)
 			}
 			val count = uiState.recentQueries.size
@@ -875,25 +741,11 @@ private fun EmptySuggestionsList(
 					query = recentQuery,
 					index = index,
 					count = count,
-					onSubmit = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onSubmitQuery(recentQuery)
-					},
-					onInsert = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onInsertQuery(recentQuery)
-					},
-					onDelete = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onRemoveQuery(recentQuery)
-					},
+					onSubmitQuery = onSubmitQuery,
+					onInsertQuery = onInsertQuery,
+					onRemoveQuery = onRemoveQuery,
 					modifier = Modifier
-						.padding(
-							start = 16.dp,
-							end = 16.dp,
-							top = if (index > 0) SearchGroupGap else 0.dp,
-							bottom = if (index == count - 1) 16.dp else 0.dp,
-						)
+						.suggestionPadding(index, count)
 						.animateItem(),
 				)
 			}
@@ -903,7 +755,7 @@ private fun EmptySuggestionsList(
 			item(key = "recent_sources_header") {
 				SearchSectionHeader(
 					title = stringResource(R.string.recent_sources),
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
+					modifier = Modifier.animateItem(),
 				)
 			}
 			val count = uiState.recentSources.size
@@ -924,37 +776,27 @@ private fun EmptySuggestionsList(
 						onSourceHideClick(source)
 					},
 					modifier = Modifier
-						.padding(
-							start = 16.dp,
-							end = 16.dp,
-							top = if (index > 0) SearchGroupGap else 0.dp,
-							bottom = if (index == count - 1) 16.dp else 0.dp,
-						)
+						.suggestionPadding(index, count)
 						.animateItem(),
 				)
 			}
 		}
 
-		if (uiState.errors.isNotEmpty()) {
-			itemsIndexed(
-				items = uiState.errors,
-				key = { idx, e -> "err_${idx}_${e.javaClass.simpleName}_${e.message}" },
-			) { _, error ->
-				SuggestionErrorRow(
-					error = error,
-					modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-				)
-			}
-		}
+		errorRows(uiState.errors)
 	}
+	val context = LocalContext.current
+	ComposeFastScroller(
+		listState = listState,
+		sectionTitleAt = { suggestionSectionTitle(context, listState, it, isTyping = false) },
+	)
 }
 
 @Composable
 private fun TypingSuggestionsList(
 	listState: androidx.compose.foundation.lazy.LazyListState,
 	uiState: SearchOverlayUiState,
-	trimmedQuery: String,
-	isDirectLink: Boolean,
+	link: String?,
+	linkResult: SearchLinkResult?,
 	bottomListPad: Dp,
 	imageLoader: ImageLoader,
 	onOpenLink: (String) -> Unit,
@@ -973,16 +815,38 @@ private fun TypingSuggestionsList(
 		modifier = Modifier.fillMaxSize(),
 		contentPadding = PaddingValues(top = 6.dp, bottom = bottomListPad),
 	) {
-		if (isDirectLink) {
+		if (link != null) {
 			item(key = "direct_link") {
-				DirectLinkBanner(
-					url = trimmedQuery,
-					onClick = {
-						haptic(HapticEffect.CONFIRM)
-						onOpenLink(trimmedQuery)
-					},
-					modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-				)
+				AnimatedContent(
+					targetState = linkResult,
+					modifier = Modifier.padding(start = ListMarginStart, end = ListMarginEnd, top = 6.dp, bottom = 6.dp),
+					transitionSpec = { fadeIn(tween(durationMillis = 180)) togetherWith fadeOut(tween(durationMillis = 100)) },
+					label = "directLink",
+				) { result ->
+					if (result?.manga != null) {
+						MangaDetailedCard(
+							host = null,
+							item = result.manga,
+							index = 0,
+							count = 1,
+							selection = 0,
+							isSelecting = false,
+							canDrag = false,
+							isTitleTapToReadEnabled = false,
+							imageLoader = imageLoader,
+							actions = rememberMangaItemActions(onMangaClick),
+						)
+					} else {
+						DirectLinkBanner(
+							url = link,
+							isLoading = result == null,
+							onClick = {
+								haptic(HapticEffect.CONFIRM)
+								onOpenLink(link)
+							},
+						)
+					}
+				}
 			}
 		}
 
@@ -991,16 +855,10 @@ private fun TypingSuggestionsList(
 				SearchSectionHeader(
 					title = stringResource(R.string.search_matches),
 					count = uiState.manga.size,
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
 				)
 			}
 			item(key = "manga_strip") {
-				SuggestionMangaRow(
-					items = uiState.manga,
-					imageLoader = imageLoader,
-					onMangaClick = onMangaClick,
-					modifier = Modifier.padding(bottom = 16.dp),
-				)
+				SuggestionMangaRow(uiState.manga, imageLoader, onMangaClick)
 			}
 		}
 
@@ -1009,7 +867,6 @@ private fun TypingSuggestionsList(
 				SearchSectionHeader(
 					title = stringResource(R.string.extensions),
 					count = uiState.matchingSources.size,
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
 				)
 			}
 			val count = uiState.matchingSources.size
@@ -1026,22 +883,14 @@ private fun TypingSuggestionsList(
 					actionDescription = R.string.extension_settings,
 					onClick = { onSourceClick(source) },
 					onActionClick = { onSourceSettingsClick(source) },
-					modifier = Modifier.padding(
-						start = 16.dp,
-						end = 16.dp,
-						top = if (index > 0) SearchGroupGap else 0.dp,
-						bottom = if (index == count - 1) 16.dp else 0.dp,
-					),
+					modifier = Modifier.suggestionPadding(index, count),
 				)
 			}
 		}
 
 		if (uiState.authors.isNotEmpty()) {
 			item(key = "authors_header") {
-				SearchSectionHeader(
-					title = stringResource(R.string.authors),
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-				)
+				SearchSectionHeader(title = stringResource(R.string.authors))
 			}
 			val count = uiState.authors.size
 			itemsIndexed(
@@ -1056,12 +905,7 @@ private fun TypingSuggestionsList(
 						haptic(HapticEffect.LIGHT_CLICK)
 						onAuthorClick(author)
 					},
-					modifier = Modifier.padding(
-						start = 16.dp,
-						end = 16.dp,
-						top = if (index > 0) SearchGroupGap else 0.dp,
-						bottom = if (index == count - 1) 16.dp else 0.dp,
-					),
+					modifier = Modifier.suggestionPadding(index, count),
 				)
 			}
 		}
@@ -1072,10 +916,7 @@ private fun TypingSuggestionsList(
 		}
 		if (recentQueries.isNotEmpty()) {
 			item(key = "recent_queries_header") {
-				SearchSectionHeader(
-					title = stringResource(R.string.recent_queries),
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-				)
+				SearchSectionHeader(title = stringResource(R.string.recent_queries))
 			}
 			val count = recentQueries.size
 			itemsIndexed(
@@ -1086,34 +927,17 @@ private fun TypingSuggestionsList(
 					query = recentQuery,
 					index = index,
 					count = count,
-					onSubmit = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onSubmitQuery(recentQuery)
-					},
-					onInsert = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onInsertQuery(recentQuery)
-					},
-					onDelete = {
-						haptic(HapticEffect.LIGHT_CLICK)
-						onRemoveQuery(recentQuery)
-					},
-					modifier = Modifier.padding(
-						start = 16.dp,
-						end = 16.dp,
-						top = if (index > 0) SearchGroupGap else 0.dp,
-						bottom = if (index == count - 1) 16.dp else 0.dp,
-					),
+					onSubmitQuery = onSubmitQuery,
+					onInsertQuery = onInsertQuery,
+					onRemoveQuery = onRemoveQuery,
+					modifier = Modifier.suggestionPadding(index, count),
 				)
 			}
 		}
 
 		if (queryHints.isNotEmpty()) {
 			item(key = "hints_header") {
-				SearchSectionHeader(
-					title = stringResource(R.string.suggested_queries),
-					modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-				)
+				SearchSectionHeader(title = stringResource(R.string.suggested_queries))
 			}
 			val count = queryHints.size
 			itemsIndexed(
@@ -1132,1066 +956,16 @@ private fun TypingSuggestionsList(
 						haptic(HapticEffect.LIGHT_CLICK)
 						onInsertQuery(hint)
 					},
-					modifier = Modifier.padding(
-						start = 16.dp,
-						end = 16.dp,
-						top = if (index > 0) SearchGroupGap else 0.dp,
-						bottom = if (index == count - 1) 16.dp else 0.dp,
-					),
+					modifier = Modifier.suggestionPadding(index, count),
 				)
 			}
 		}
 
-		if (uiState.errors.isNotEmpty()) {
-			itemsIndexed(
-				items = uiState.errors,
-				key = { idx, e -> "err_${idx}_${e.javaClass.simpleName}_${e.message}" },
-			) { _, error ->
-				SuggestionErrorRow(
-					error = error,
-					modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-				)
-			}
-		}
+		errorRows(uiState.errors)
 	}
-}
-
-/**
- * Interior controls for the active search bar (the pill surface itself is painted by the morphing
- * GPU Canvas behind it so opening & closing never duplicates or shifts the capsule).
- */
-@Composable
-private fun ActiveSearchInputBar(
-	value: TextFieldValue,
-	scopeTab: NavItem?,
-	scope: NavItem?,
-	onScopeClick: (NavItem) -> Unit,
-	isIncognito: Boolean,
-	focusRequester: FocusRequester,
-	onValueChange: (TextFieldValue) -> Unit,
-	onFieldFocused: () -> Unit,
-	onBackClick: () -> Unit,
-	onClearClick: () -> Unit,
-	onSubmit: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val colors = MaterialTheme.colorScheme
-	val iconTint = topBarIconColor()
-	val keyboardController = LocalSoftwareKeyboardController.current
-	val hasText = value.text.isNotEmpty()
-	val trailingEndPad by animateDpAsState(
-		targetValue = when {
-			hasText -> 86.dp
-			isIncognito -> 44.dp
-			else -> 12.dp
-		},
-		animationSpec = tween(durationMillis = 180, easing = EmphasizedDecelerate),
-		label = "searchTrailingEndPad",
-	)
-
-	Row(
-		modifier = modifier
-			.height(ActiveSearchBarHeight)
-			.clip(CircleShape)
-			.padding(start = 4.dp, end = 6.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		IconButton(
-			onClick = onBackClick,
-			modifier = Modifier.size(44.dp),
-		) {
-			Icon(
-				painter = painterResource(R.drawable.ic_arrow_back),
-				contentDescription = stringResource(R.string.close),
-				tint = iconTint,
-				modifier = Modifier.size(22.dp),
-			)
-		}
-
-		Spacer(Modifier.width(2.dp))
-
-		// Favourites / History button of the tab search was opened from: tapping it limits the search to that tab.
-		if (scopeTab != null) {
-			ScopeTag(tab = scopeTab, isActive = scope == scopeTab, onClick = { onScopeClick(scopeTab) })
-		}
-
-		Box(
-			modifier = Modifier
-				.weight(1f)
-				.fillMaxHeight(),
-			contentAlignment = Alignment.CenterStart,
-		) {
-			Box(
-				modifier = Modifier
-					.fillMaxSize()
-					.padding(end = trailingEndPad)
-					.clickable(
-						interactionSource = remember { MutableInteractionSource() },
-						indication = null,
-						onClick = {
-							onFieldFocused()
-							runCatching { focusRequester.requestFocus() }
-							keyboardController?.show()
-						},
-					),
-				contentAlignment = Alignment.CenterStart,
-			) {
-				androidx.compose.animation.AnimatedVisibility(
-					visible = !hasText,
-					enter = fadeIn(tween(durationMillis = 140)),
-					exit = fadeOut(tween(durationMillis = 90)),
-				) {
-					Text(
-						text = stringResource(R.string.search_hint),
-						style = MaterialTheme.typography.bodyLarge,
-						color = colors.onSurfaceVariant,
-						maxLines = 1,
-						overflow = TextOverflow.Ellipsis,
-					)
-				}
-				IncognitoTextInput(isIncognito = isIncognito) {
-					BasicTextField(
-						value = value,
-						onValueChange = onValueChange,
-						singleLine = true,
-						textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
-						cursorBrush = SolidColor(colors.primary),
-						keyboardOptions = KeyboardOptions(
-							keyboardType = KeyboardType.Text,
-							imeAction = ImeAction.Search,
-						),
-						keyboardActions = KeyboardActions(onSearch = { onSubmit() }),
-						modifier = Modifier
-							.fillMaxWidth()
-							.focusRequester(focusRequester)
-							.onFocusChanged { state ->
-								if (state.isFocused) {
-									onFieldFocused()
-								}
-							},
-					)
-				}
-			}
-
-			androidx.compose.animation.AnimatedVisibility(
-				visible = hasText,
-				enter = fadeIn(tween(durationMillis = 160, easing = EmphasizedDecelerate)) +
-					scaleIn(spring(dampingRatio = 0.78f, stiffness = 750f), initialScale = 0.78f) +
-					slideInHorizontally(tween(durationMillis = 180, easing = EmphasizedDecelerate)) { it / 5 },
-				exit = fadeOut(tween(durationMillis = 110, easing = EmphasizedAccelerate)) +
-					scaleOut(tween(durationMillis = 110, easing = EmphasizedAccelerate), targetScale = 0.82f) +
-					slideOutHorizontally(tween(durationMillis = 110, easing = EmphasizedAccelerate)) { it / 5 },
-				modifier = Modifier.align(Alignment.CenterEnd),
-			) {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(2.dp),
-				) {
-					IconButton(
-						onClick = onClearClick,
-						modifier = Modifier.size(38.dp),
-					) {
-						Icon(
-							painter = painterResource(R.drawable.ic_close),
-							contentDescription = stringResource(R.string.clear),
-							tint = colors.onSurfaceVariant,
-							modifier = Modifier.size(20.dp),
-						)
-					}
-					Surface(
-						onClick = onSubmit,
-						shape = CircleShape,
-						color = colors.primaryContainer,
-						modifier = Modifier.size(40.dp),
-					) {
-						Box(contentAlignment = Alignment.Center) {
-							Icon(
-								painter = painterResource(R.drawable.ic_search),
-								contentDescription = stringResource(R.string.search),
-								tint = colors.onPrimaryContainer,
-								modifier = Modifier.size(20.dp),
-							)
-						}
-					}
-				}
-			}
-
-			androidx.compose.animation.AnimatedVisibility(
-				visible = !hasText && isIncognito,
-				enter = fadeIn(tween(durationMillis = 160)) +
-					scaleIn(spring(dampingRatio = 0.8f, stiffness = 700f), initialScale = 0.8f),
-				exit = fadeOut(tween(durationMillis = 100)) +
-					scaleOut(tween(durationMillis = 100), targetScale = 0.8f),
-				modifier = Modifier
-					.align(Alignment.CenterEnd)
-					.padding(end = 6.dp),
-			) {
-				Box(
-					modifier = Modifier
-						.size(34.dp)
-						.background(colors.secondaryContainer, CircleShape),
-					contentAlignment = Alignment.Center,
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_incognito),
-						contentDescription = stringResource(R.string.incognito_mode),
-						tint = colors.onSecondaryContainer,
-						modifier = Modifier.size(18.dp),
-					)
-				}
-			}
-		}
-	}
-}
-
-@Composable
-private fun DirectLinkBanner(
-	url: String,
-	onClick: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val colors = MaterialTheme.colorScheme
-	Surface(
-		onClick = onClick,
-		shape = RoundedCornerShape(22.dp),
-		color = colors.primaryContainer,
-		contentColor = colors.onPrimaryContainer,
-		modifier = modifier.fillMaxWidth(),
-	) {
-		Row(
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(horizontal = 14.dp, vertical = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Box(
-				modifier = Modifier
-					.size(40.dp)
-					.background(colors.primary, CircleShape),
-				contentAlignment = Alignment.Center,
-			) {
-				Icon(
-					painter = painterResource(R.drawable.ic_link),
-					contentDescription = null,
-					tint = colors.onPrimary,
-					modifier = Modifier.size(20.dp),
-				)
-			}
-			Column(modifier = Modifier.weight(1f)) {
-				Text(
-					text = stringResource(R.string.open_link),
-					style = MaterialTheme.typography.titleSmall,
-					fontWeight = FontWeight.SemiBold,
-					color = colors.onPrimaryContainer,
-				)
-				Text(
-					text = url,
-					style = MaterialTheme.typography.bodySmall,
-					color = colors.onPrimaryContainer.copy(alpha = 0.8f),
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-			}
-			Icon(
-				painter = painterResource(R.drawable.ic_chevron_right),
-				contentDescription = null,
-				tint = colors.onPrimaryContainer,
-				modifier = Modifier.size(20.dp),
-			)
-		}
-	}
-}
-
-/**
- * Quick genres strip using the exact visual styling, height, border/fill colors, M3E corner morph,
- * and press-expand neighbor-push spring of `ExpressiveQuickFilterRow` on the 4 main screens.
- */
-@Composable
-private fun QuickGenresSection(
-	tags: List<String>,
-	selectedTags: List<String>,
-	onToggleTag: (String) -> Unit,
-	onLongClickTag: (String) -> Unit,
-	onAddTagClick: () -> Unit,
-	onClearTags: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val density = LocalDensity.current
-	val haptic = rememberHapticEffect()
-	val chipHeightPx = rememberFilterChipHeightPx()
-	val chipHeight = with(density) { chipHeightPx.toDp() }
-	val scrollState = rememberScrollState()
-	val pulses = remember { LinkedHashMap<String, Animatable<Float, AnimationVector1D>>() }
-	val chipKeys = remember(tags) { tags.map { "genre_$it" } + "add_genre" }
-	pulses.keys.retainAll(chipKeys.toSet())
-
-	Column(modifier = modifier.fillMaxWidth()) {
-		SearchSectionHeader(
-			title = stringResource(R.string.genres),
-			count = selectedTags.size.takeIf { it > 0 },
-			actionLabel = if (selectedTags.isNotEmpty()) stringResource(R.string.clear) else null,
-			onActionClick = if (selectedTags.isNotEmpty()) onClearTags else null,
-			modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 8.dp),
-		)
-
-		val startPadPx = with(density) { 16.dp.roundToPx() }
-		val endPadPx = startPadPx
-		val spacingPx = with(density) { GenreChipSpacing.roundToPx() }
-		val expandPx = with(density) { GenreClickExpandWidth.toPx() }
-
-		Layout(
-			content = {
-				tags.forEach { tag ->
-					val chipKey = "genre_$tag"
-					key(chipKey) {
-						val pulse = remember { Animatable(0f).also { pulses[chipKey] = it } }
-						pulses[chipKey] = pulse
-						val isSelected = tag in selectedTags
-						HomeStyleFilterChip(
-							label = tag,
-							checked = isSelected,
-							leadingIcon = 0,
-							chipHeight = chipHeight,
-							pulse = pulse,
-							onClick = {
-								haptic(if (isSelected) HapticEffect.TOGGLE_OFF else HapticEffect.TOGGLE_ON)
-								onToggleTag(tag)
-							},
-							onLongClick = { onLongClickTag(tag) },
-						)
-					}
-				}
-				key("add_genre") {
-					val pulse = remember { Animatable(0f).also { pulses["add_genre"] = it } }
-					pulses["add_genre"] = pulse
-					HomeStyleFilterChip(
-						label = stringResource(R.string.add),
-						checked = false,
-						leadingIcon = R.drawable.ic_quick_tag_add,
-						chipHeight = chipHeight,
-						pulse = pulse,
-						onClick = onAddTagClick,
-						onLongClick = null,
-					)
-				}
-			},
-			modifier = Modifier
-				.fillMaxWidth()
-				.height(chipHeight + 4.dp)
-				.horizontalScroll(scrollState),
-		) { measurables, constraints ->
-			val topPadPx = 2.dp.roundToPx()
-			val childConstraints = constraints.copy(
-				minWidth = 0,
-				maxWidth = Constraints.Infinity,
-				minHeight = chipHeightPx,
-				maxHeight = chipHeightPx,
-			)
-			val placeables = measurables.map { it.measure(childConstraints) }
-			var leftShift = 0
-			val lastIndex = chipKeys.lastIndex
-			chipKeys.forEachIndexed { index, k ->
-				val p = pulses[k]?.value ?: 0f
-				if (p != 0f && lastIndex > 0) {
-					val share = when (index) {
-						0 -> 0f
-						lastIndex -> 1f
-						else -> 0.5f
-					}
-					leftShift += (expandPx * p * share).roundToInt()
-				}
-			}
-			val originX = (startPadPx - leftShift).coerceAtLeast(-scrollState.value)
-			val contentWidth = if (placeables.isEmpty()) {
-				0
-			} else {
-				originX + placeables.sumOf { it.width } + spacingPx * (placeables.size - 1) + endPadPx
-			}
-			val width = max(contentWidth, constraints.minWidth)
-			val height = chipHeightPx + topPadPx * 2
-			layout(width, height) {
-				var x = originX
-				placeables.forEach { placeable ->
-					placeable.placeRelative(x, topPadPx)
-					x += placeable.width + spacingPx
-				}
-			}
-		}
-	}
-}
-
-@Composable
-private fun HomeStyleFilterChip(
-	label: String,
-	checked: Boolean,
-	leadingIcon: Int,
-	chipHeight: Dp,
-	pulse: Animatable<Float, AnimationVector1D>,
-	onClick: () -> Unit,
-	onLongClick: (() -> Unit)?,
-) {
-	val colors = MaterialTheme.colorScheme
-	val interactionSource = remember { MutableInteractionSource() }
-	val isPressed by interactionSource.collectIsPressedAsState()
-
-	LaunchedEffect(interactionSource) {
-		val presses = ArrayList<PressInteraction.Press>(2)
-		var animJob: Job? = null
-		interactionSource.interactions.collect { interaction ->
-			when (interaction) {
-				is PressInteraction.Press -> {
-					presses.add(interaction)
-					animJob?.cancel()
-					animJob = launch { pulse.animateTo(1f, GenreExpandSpring) }
-				}
-
-				is PressInteraction.Release -> {
-					presses.remove(interaction.press)
-					if (presses.isEmpty()) {
-						animJob?.cancel()
-						animJob = launch {
-							if (pulse.value < 0.9f) {
-								pulse.animateTo(1f, GenreExpandSpring)
-							}
-							pulse.animateTo(0f, GenreSettleSpring)
-						}
-					}
-				}
-
-				is PressInteraction.Cancel -> {
-					presses.remove(interaction.press)
-					if (presses.isEmpty()) {
-						animJob?.cancel()
-						animJob = launch { pulse.animateTo(0f, GenreSettleSpring) }
-					}
-				}
-			}
-		}
-	}
-
-	val hasIcon = leadingIcon != 0
-	val pulseValue = pulse.value
-	val check by animateFloatAsState(
-		targetValue = if (checked) 1f else 0f,
-		animationSpec = genreMorphSpring(),
-		label = "genreCheck",
-	)
-	val pillCorner = chipHeight / 2
-	val corner by animateDpAsState(
-		targetValue = when {
-			isPressed -> GenrePressedCorner
-			checked -> pillCorner
-			else -> GenreUnselectedCorner
-		},
-		animationSpec = genreMorphSpring(),
-		label = "genreCorner",
-	)
-	val container by animateColorAsState(
-		targetValue = if (checked) colors.secondaryContainer else colors.surface,
-		animationSpec = GenreChipColorSpec,
-		label = "genreContainer",
-	)
-	val stroke by animateColorAsState(
-		targetValue = if (checked) colors.outlineVariant.copy(alpha = 0f) else colors.outlineVariant,
-		animationSpec = GenreChipColorSpec,
-		label = "genreStroke",
-	)
-	val contentColor = if (checked) colors.onSecondaryContainer else colors.onSurface
-	val clipShapePath = remember { Path() }
-
-	Box(
-		modifier = Modifier
-			.height(chipHeight)
-			.widthIn(min = GenreMinChipWidth)
-			.drawWithContent {
-				if (pulseValue.isNaN() || check.isNaN()) return@drawWithContent
-				val r = corner.toPx().coerceIn(0f, size.minDimension / 2f)
-				clipShapePath.rewind()
-				clipShapePath.addRoundRect(RoundRect(0f, 0f, size.width, size.height, CornerRadius(r, r)))
-				clipPath(clipShapePath) {
-					drawRoundRect(color = container, cornerRadius = CornerRadius(r, r))
-					this@drawWithContent.drawContent()
-				}
-				if (stroke.alpha > 0f) {
-					val sw = 1.dp.toPx()
-					val half = sw / 2f
-					val sr = (r - half).coerceAtLeast(0f)
-					drawRoundRect(
-						color = stroke,
-						topLeft = Offset(half, half),
-						size = Size((size.width - sw).coerceAtLeast(0f), (size.height - sw).coerceAtLeast(0f)),
-						cornerRadius = CornerRadius(sr, sr),
-						style = Stroke(sw),
-					)
-				}
-			}
-			.combinedClickable(
-				interactionSource = interactionSource,
-				indication = ripple(),
-				hapticFeedbackEnabled = false,
-				role = if (onLongClick != null) Role.Checkbox else Role.Button,
-				onClick = onClick,
-				onLongClick = onLongClick,
-			)
-			.then(
-				if (onLongClick != null) {
-					Modifier.semantics { toggleableState = ToggleableState(checked) }
-				} else {
-					Modifier
-				},
-			),
-		contentAlignment = Alignment.Center,
-	) {
-		Row(verticalAlignment = Alignment.CenterVertically) {
-			val leadingProgress = if (hasIcon) 1f else check.coerceIn(0f, 1f)
-			val extraEachSide = (GenreClickExpandWidth / 2) * pulseValue
-			val startPad = (lerpDp(16.dp, 8.dp, leadingProgress) + extraEachSide).coerceAtLeast(2.dp)
-			val slotWidth = if (hasIcon) GenreLeadingSlot else (GenreLeadingSlot * check).coerceAtLeast(0.dp)
-			val endPad = (16.dp + extraEachSide).coerceAtLeast(2.dp)
-
-			Spacer(Modifier.width(startPad))
-			Box(
-				modifier = Modifier.layout { measurable, constraints ->
-					val placeable = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-					val w = slotWidth.roundToPx().coerceAtLeast(0)
-					layout(w, placeable.height) { placeable.placeRelative(0, 0) }
-				},
-				contentAlignment = Alignment.CenterStart,
-			) {
-				if (hasIcon) {
-					Icon(
-						painter = painterResource(leadingIcon),
-						contentDescription = null,
-						tint = contentColor,
-						modifier = Modifier.size(18.dp),
-					)
-				} else {
-					val checkAlpha = check.coerceIn(0f, 1f)
-					if (checkAlpha > 0.001f) {
-						val checkScale = check.coerceAtLeast(0f)
-						Icon(
-							painter = painterResource(R.drawable.ic_check),
-							contentDescription = null,
-							tint = contentColor.copy(alpha = contentColor.alpha * checkAlpha),
-							modifier = Modifier
-								.size(18.dp)
-								.drawWithContent { scale(checkScale, checkScale) { this@drawWithContent.drawContent() } },
-						)
-					}
-				}
-			}
-			Text(
-				text = label,
-				style = MaterialTheme.typography.labelLarge,
-				color = contentColor,
-				maxLines = 1,
-				softWrap = false,
-			)
-			Spacer(Modifier.width(endPad))
-		}
-	}
-}
-
-/** Small outlined icon button that grows into a filled "Favourites ✕" tag while the search is limited to [tab]. */
-@Composable
-private fun ScopeTag(
-	tab: NavItem,
-	isActive: Boolean,
-	onClick: () -> Unit,
-) {
-	val colors = MaterialTheme.colorScheme
-	val fill by animateColorAsState(
-		targetValue = if (isActive) colors.secondaryContainer else Color.Transparent,
-		animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-		label = "scopeTagFill",
-	)
-	val outline by animateColorAsState(
-		targetValue = if (isActive) Color.Transparent else colors.outlineVariant,
-		animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-		label = "scopeTagOutline",
-	)
-	Row(
-		verticalAlignment = Alignment.CenterVertically,
-		modifier = Modifier
-			.padding(end = 6.dp)
-			.height(32.dp)
-			.clip(CircleShape)
-			.background(fill)
-			.border(1.dp, outline, CircleShape)
-			.clickable(onClick = onClick)
-			.padding(horizontal = 8.dp),
-	) {
-		Icon(
-			painter = painterResource(if (tab == NavItem.FAVORITES) R.drawable.ic_heart else R.drawable.ic_history),
-			contentDescription = stringResource(tab.title),
-			tint = if (isActive) colors.onSecondaryContainer else colors.onSurfaceVariant,
-			modifier = Modifier.size(16.dp),
-		)
-		androidx.compose.animation.AnimatedVisibility(
-			visible = isActive,
-			enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
-				expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-			exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
-				shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
-		) {
-			Row(verticalAlignment = Alignment.CenterVertically) {
-				Spacer(Modifier.width(6.dp))
-				Text(
-					text = stringResource(tab.title),
-					style = MaterialTheme.typography.labelLarge,
-					color = colors.onSecondaryContainer,
-					maxLines = 1,
-				)
-				Spacer(Modifier.width(4.dp))
-				Icon(
-					painter = painterResource(R.drawable.ic_close_small),
-					contentDescription = stringResource(R.string.clear),
-					tint = colors.onSecondaryContainer,
-					modifier = Modifier.size(18.dp),
-				)
-			}
-		}
-	}
-}
-
-/** Library matches while the search is limited to Favourites or History, as the pages' own list cards. */
-@Composable
-private fun ScopedResultsList(
-	items: List<MangaListModel>?,
-	bottomListPad: Dp,
-	imageLoader: ImageLoader,
-	onMangaClick: (Manga) -> Unit,
-) {
-	if (items?.isEmpty() == true) {
-		MascotEmptyState(
-			text = stringResource(R.string.nothing_found),
-			modifier = Modifier.padding(top = 24.dp),
-		)
-		return
-	}
-	val actions = remember(onMangaClick) {
-		object : MangaItemActions {
-			override fun onItemClick(item: MangaListModel) = onMangaClick(item.manga)
-			override fun onItemLongClick(item: MangaListModel) = Unit
-			override fun onReadClick(manga: Manga) = onMangaClick(manga)
-		}
-	}
-	val list = items.orEmpty()
-	LazyColumn(
-		modifier = Modifier.fillMaxSize(),
-		contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 6.dp, bottom = bottomListPad),
-		verticalArrangement = Arrangement.spacedBy(MangaCardJoinedGap),
-	) {
-		itemsIndexed(list, key = { _, item -> item.id }) { index, item ->
-			MangaCompactCard(
-				host = null,
-				item = item as MangaCompactListModel,
-				index = index,
-				count = list.size,
-				columns = 1,
-				selection = 0,
-				isSelecting = false,
-				canDrag = false,
-				isTitleTapToReadEnabled = false,
-				imageLoader = imageLoader,
-				actions = actions,
-			)
-		}
-	}
-}
-
-@Composable
-private fun SuggestionMangaRow(
-	items: List<Manga>,
-	imageLoader: ImageLoader,
-	onMangaClick: (Manga) -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val density = LocalDensity.current
-	val coverWidthPx = with(density) { SuggestionCoverWidth.roundToPx() }
-	val coverHeightPx = (coverWidthPx * 18 / 13).coerceAtLeast(1)
-	val coverCorner = dimensionResource(R.dimen.cover_corner_large)
-	val coverShape = RoundedCornerShape(coverCorner)
-	val colors = MaterialTheme.colorScheme
-	val darkAccent = remember(colors.primary) { lerp(colors.primary, Color.Black, 0.86f) }
-	val scrimBrush = remember(darkAccent) {
-		Brush.verticalGradient(
-			colorStops = arrayOf(
-				0.00f to darkAccent.copy(alpha = 0.00f),
-				0.30f to darkAccent.copy(alpha = 0.30f),
-				0.65f to darkAccent.copy(alpha = 0.72f),
-				1.00f to darkAccent.copy(alpha = 0.86f),
-			),
-		)
-	}
-
-	LazyRow(
-		modifier = modifier.fillMaxWidth(),
-		contentPadding = PaddingValues(horizontal = 16.dp),
-		horizontalArrangement = Arrangement.spacedBy(8.dp),
-	) {
-		items(items, key = { it.id }) { manga ->
-			SuggestionMangaCard(
-				manga = manga,
-				coverWidthPx = coverWidthPx,
-				coverHeightPx = coverHeightPx,
-				shape = coverShape,
-				scrimBrush = scrimBrush,
-				imageLoader = imageLoader,
-				onClick = { onMangaClick(manga) },
-			)
-		}
-	}
-}
-
-@Composable
-private fun SuggestionMangaCard(
-	manga: Manga,
-	coverWidthPx: Int,
-	coverHeightPx: Int,
-	shape: Shape,
-	scrimBrush: Brush,
-	imageLoader: ImageLoader,
-	onClick: () -> Unit,
-) {
 	val context = LocalContext.current
-	val colors = MaterialTheme.colorScheme
-	val interactionSource = remember { MutableInteractionSource() }
-	val isPressed by interactionSource.collectIsPressedAsState()
-	val scale by animateFloatAsState(
-		targetValue = if (isPressed) 0.96f else 1f,
-		animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-		label = "suggMangaScale",
+	ComposeFastScroller(
+		listState = listState,
+		sectionTitleAt = { suggestionSectionTitle(context, listState, it, isTyping = true) },
 	)
-	Box(
-		modifier = Modifier
-			.width(SuggestionCoverWidth)
-			.aspectRatio(SuggestionCoverAspectRatio)
-			.graphicsLayer {
-				scaleX = scale
-				scaleY = scale
-			}
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.clickable(
-				interactionSource = interactionSource,
-				indication = ripple(color = Color.White),
-				onClick = onClick,
-			),
-	) {
-		AsyncImage(
-			model = remember(manga.id, manga.coverUrl, coverWidthPx) {
-				ImageRequest.Builder(context)
-					.data(manga.coverUrl)
-					.size(coverWidthPx, coverHeightPx)
-					.mangaSourceExtra(manga.source)
-					.stableMangaCoverKey(manga, manga.coverUrl)
-					.coverCrossfade(context)
-					.build()
-			},
-			imageLoader = imageLoader,
-			contentDescription = manga.title,
-			contentScale = ContentScale.Crop,
-			modifier = Modifier.fillMaxSize().coverBlur(manga),
-		)
-		Box(
-			modifier = Modifier
-				.align(Alignment.BottomCenter)
-				.fillMaxWidth()
-				.height(74.dp)
-				.background(scrimBrush),
-		)
-		Text(
-			text = manga.title,
-			style = MaterialTheme.typography.labelMedium.copy(
-				fontSize = 12.sp,
-				lineHeight = 14.sp,
-				shadow = Shadow(
-					color = Color(0x80000000),
-					offset = Offset(0f, 1f),
-					blurRadius = 3f,
-				),
-			),
-			color = Color.White,
-			maxLines = 2,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier
-				.align(Alignment.BottomStart)
-				.fillMaxWidth()
-				.padding(horizontal = 8.dp, vertical = 7.dp),
-		)
-	}
-}
-
-@Composable
-private fun RecentQueryRow(
-	query: String,
-	index: Int,
-	count: Int,
-	onSubmit: () -> Unit,
-	onInsert: () -> Unit,
-	onDelete: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val colors = MaterialTheme.colorScheme
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = joinedListRowShape(index, count, interactionSource)
-
-	Row(
-		modifier = modifier
-			.fillMaxWidth()
-			.heightIn(min = JoinedListRowMinHeight)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.clickable(
-				interactionSource = interactionSource,
-				indication = LocalIndication.current,
-				onClick = onSubmit,
-			)
-			.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Icon(
-			painter = painterResource(R.drawable.ic_history),
-			contentDescription = null,
-			tint = colors.onSurfaceVariant,
-			modifier = Modifier.size(20.dp),
-		)
-		Spacer(Modifier.width(14.dp))
-		Text(
-			text = query,
-			style = MaterialTheme.typography.bodyLarge,
-			color = colors.onSurface,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.weight(1f),
-		)
-		Spacer(Modifier.width(10.dp))
-		// Exact grouped RowActionButton pair matching Explore's extension list rows.
-		Row(
-			horizontalArrangement = Arrangement.spacedBy(2.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			RowActionButton(
-				icon = R.drawable.ic_search_insert,
-				description = R.string.insert_search_query,
-				shape = RoundedCornerShape(topStart = 20.dp, bottomStart = 20.dp, topEnd = 6.dp, bottomEnd = 6.dp),
-				onClick = onInsert,
-			)
-			RowActionButton(
-				icon = R.drawable.ic_close,
-				description = R.string.delete,
-				shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 20.dp, bottomEnd = 20.dp),
-				onClick = onDelete,
-			)
-		}
-	}
-}
-
-@Composable
-private fun QueryHintRow(
-	query: String,
-	index: Int,
-	count: Int,
-	onSubmit: () -> Unit,
-	onInsert: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val colors = MaterialTheme.colorScheme
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = joinedListRowShape(index, count, interactionSource)
-
-	Row(
-		modifier = modifier
-			.fillMaxWidth()
-			.heightIn(min = JoinedListRowMinHeight)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.clickable(
-				interactionSource = interactionSource,
-				indication = LocalIndication.current,
-				onClick = onSubmit,
-			)
-			.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Icon(
-			painter = painterResource(R.drawable.ic_suggestion),
-			contentDescription = null,
-			tint = colors.primary,
-			modifier = Modifier.size(20.dp),
-		)
-		Spacer(Modifier.width(14.dp))
-		Text(
-			text = query,
-			style = MaterialTheme.typography.bodyLarge,
-			color = colors.onSurface,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.weight(1f),
-		)
-		Spacer(Modifier.width(10.dp))
-		RowActionButton(
-			icon = R.drawable.ic_search_insert,
-			description = R.string.insert_search_query,
-			onClick = onInsert,
-		)
-	}
-}
-
-@Composable
-private fun AuthorSuggestionRow(
-	author: String,
-	index: Int,
-	count: Int,
-	onClick: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val colors = MaterialTheme.colorScheme
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = joinedListRowShape(index, count, interactionSource)
-
-	Row(
-		modifier = modifier
-			.fillMaxWidth()
-			.heightIn(min = JoinedListRowMinHeight)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.clickable(
-				interactionSource = interactionSource,
-				indication = LocalIndication.current,
-				onClick = onClick,
-			)
-			.padding(start = 16.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		Box(
-			modifier = Modifier
-				.size(34.dp)
-				.background(colors.secondaryContainer, CircleShape),
-			contentAlignment = Alignment.Center,
-		) {
-			Icon(
-				painter = painterResource(R.drawable.ic_search_kind_author),
-				contentDescription = null,
-				tint = colors.onSecondaryContainer,
-				modifier = Modifier.size(18.dp),
-			)
-		}
-		Spacer(Modifier.width(14.dp))
-		Text(
-			text = author,
-			style = MaterialTheme.typography.bodyLarge,
-			color = colors.onSurface,
-			maxLines = 1,
-			overflow = TextOverflow.Ellipsis,
-			modifier = Modifier.weight(1f),
-		)
-		Icon(
-			painter = painterResource(R.drawable.ic_chevron_right),
-			contentDescription = null,
-			tint = colors.onSurfaceVariant,
-			modifier = Modifier.size(20.dp),
-		)
-	}
-}
-
-@Composable
-private fun SearchSourceSuggestionRow(
-	source: MangaSource,
-	index: Int,
-	count: Int,
-	imageLoader: ImageLoader,
-	actionIcon: Int,
-	actionDescription: Int,
-	onClick: () -> Unit,
-	onActionClick: () -> Unit,
-	modifier: Modifier = Modifier,
-) {
-	val context = LocalContext.current
-	val colors = MaterialTheme.colorScheme
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = joinedListRowShape(index, count, interactionSource)
-	val title = remember(context, source) { source.getTitle(context) }
-	val summary = remember(context, source) { source.getSummary(context).orEmpty() }
-
-	Row(
-		modifier = modifier
-			.fillMaxWidth()
-			.heightIn(min = JoinedListRowMinHeight)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.clickable(
-				interactionSource = interactionSource,
-				indication = LocalIndication.current,
-				onClick = onClick,
-			)
-			.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-		verticalAlignment = Alignment.CenterVertically,
-	) {
-		SourceFavicon(
-			source = source,
-			imageLoader = imageLoader,
-			shape = RoundedCornerShape(10.dp),
-			modifier = Modifier.size(36.dp),
-		)
-		Column(
-			modifier = Modifier
-				.weight(1f)
-				.padding(horizontal = 12.dp),
-		) {
-			Text(
-				text = title,
-				style = MaterialTheme.typography.titleSmall,
-				color = colors.onSurface,
-				maxLines = 1,
-				overflow = TextOverflow.Ellipsis,
-			)
-			if (summary.isNotEmpty()) {
-				Text(
-					text = summary,
-					style = MaterialTheme.typography.bodySmall,
-					color = colors.onSurfaceVariant,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-			}
-		}
-		RowActionButton(
-			icon = actionIcon,
-			description = actionDescription,
-			onClick = onActionClick,
-		)
-	}
-}
-
-@Composable
-private fun SuggestionErrorRow(
-	error: Throwable,
-	modifier: Modifier = Modifier,
-) {
-	val context = LocalContext.current
-	val colors = MaterialTheme.colorScheme
-	Row(
-		modifier = modifier
-			.fillMaxWidth()
-			.clip(RoundedCornerShape(16.dp))
-			.background(colors.errorContainer.copy(alpha = 0.6f))
-			.padding(horizontal = 14.dp, vertical = 10.dp),
-		verticalAlignment = Alignment.CenterVertically,
-		horizontalArrangement = Arrangement.spacedBy(10.dp),
-	) {
-		Icon(
-			painter = painterResource(R.drawable.ic_error_small),
-			contentDescription = null,
-			tint = colors.onErrorContainer,
-			modifier = Modifier.size(18.dp),
-		)
-		Text(
-			text = error.getDisplayMessage(context.resources),
-			style = MaterialTheme.typography.bodySmall,
-			color = colors.onErrorContainer,
-		)
-	}
 }

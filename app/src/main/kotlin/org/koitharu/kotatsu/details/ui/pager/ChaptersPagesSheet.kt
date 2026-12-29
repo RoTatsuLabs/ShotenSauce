@@ -568,18 +568,20 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
 	// trimmed once the sheet rests. Otherwise dragging the sheet away would squeeze the lists to
 	// nothing, and the only part that changes is off-screen anyway.
 	private val fitPagerToScreen = ViewTreeObserver.OnPreDrawListener {
-		val sheet = dialog?.findViewById<View>(materialR.id.design_bottom_sheet)
-		val parent = sheet?.parent as? View
-		val touchBlock = viewBinding?.layoutTouchBlock
-		if (sheet != null && parent != null && touchBlock != null) {
-			val offScreen = (sheet.bottom - parent.height).coerceAtLeast(0)
-			val hidden = when (behavior?.state) {
-				STATE_DRAGGING, STATE_SETTLING, STATE_HIDDEN -> minOf(offScreen, touchBlock.paddingBottom)
-				else -> offScreen
-			}
-			if (hidden != touchBlock.paddingBottom) touchBlock.updatePadding(bottom = hidden)
-		}
+		fitPagerToScreen()
 		true
+	}
+
+	private fun fitPagerToScreen() {
+		val sheet = dialog?.findViewById<View>(materialR.id.design_bottom_sheet) ?: return
+		val parent = sheet.parent as? View ?: return
+		val touchBlock = viewBinding?.layoutTouchBlock ?: return
+		val offScreen = (sheet.bottom - parent.height).coerceAtLeast(0)
+		val hidden = when (behavior?.state) {
+			STATE_DRAGGING, STATE_SETTLING, STATE_HIDDEN -> minOf(offScreen, touchBlock.paddingBottom)
+			else -> offScreen
+		}
+		if (hidden != touchBlock.paddingBottom) touchBlock.updatePadding(bottom = hidden)
 	}
 
 	/** Share of the screen below the details screen's anchor; the default when it is off screen or too low. */
@@ -635,6 +637,9 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
 	override fun onSlide(sheet: View, slideOffset: Float) {
 		val binding = viewBinding ?: return
 		binding.headerBar.setDragHandleCollapseFromSlide(slideOffset)
+		// Right with the move, not only before drawing: that resizes the lists a frame late, so one
+		// scrolled to its end went up with the sheet and jumped back down on every frame.
+		fitPagerToScreen()
 	}
 
 	// region Header & Mode Transitions
@@ -837,6 +842,11 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
 		} else {
 			ReaderState(item.chapter.id, 0, 0)
 		}
+		openReaderAt(state)
+	}
+
+	/** Opens the reader, asking first when that would move the reading progress. */
+	private fun openReaderAt(state: ReaderState) {
 		val manga = viewModel.getMangaOrNull() ?: return
 		val context = requireContext()
 		viewLifecycleOwner.lifecycleScope.launch {
@@ -850,7 +860,7 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
 				)
 				dismissWhenCovered()
 			}
-			when (viewModel.getChapterOpenMode(item.chapter.id)) {
+			when (viewModel.getChapterOpenMode(state.chapterId)) {
 				ChaptersPagesViewModel.ChapterOpenMode.NORMAL -> openReader(false)
 				ChaptersPagesViewModel.ChapterOpenMode.ASK -> showChapterJumpDialog(
 					activity = requireActivity(),
@@ -1009,29 +1019,7 @@ class ChaptersPagesSheet : BaseAdaptiveSheet<SheetChaptersPagesBinding>(),
 			if (dialog != null) dismiss()
 			return
 		}
-		val manga = viewModel.getMangaOrNull() ?: return
-		val context = requireContext()
-		viewLifecycleOwner.lifecycleScope.launch {
-			val openReader = { peek: Boolean ->
-				router.openReader(
-					ReaderIntent.Builder(context)
-						.manga(manga)
-						.state(ReaderState(item.page.chapterId, item.page.index, 0))
-						.apply { if (peek) peek() }
-						.build(),
-				)
-				dismissWhenCovered()
-			}
-			when (viewModel.getChapterOpenMode(item.page.chapterId)) {
-				ChaptersPagesViewModel.ChapterOpenMode.NORMAL -> openReader(false)
-				ChaptersPagesViewModel.ChapterOpenMode.ASK -> showChapterJumpDialog(
-					activity = requireActivity(),
-					onPeek = { openReader(true) },
-					onMoveProgress = { openReader(false) },
-					onDisable = { viewModel.disableChapterJumpDialog() },
-				)
-			}
-		}
+		openReaderAt(ReaderState(item.page.chapterId, item.page.index, 0))
 	}
 
 	private fun onPageLongClick(item: PageThumbnail) {

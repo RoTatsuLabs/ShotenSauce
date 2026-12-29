@@ -11,7 +11,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -64,7 +64,6 @@ import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.LayoutModifierNode
 import androidx.compose.ui.node.ModifierNodeElement
@@ -101,6 +100,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.toChipModel
+import org.koitharu.kotatsu.core.ui.compose.windowBounds
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
@@ -111,8 +111,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Measures a single [Chip] configured identically to `ChipsView.DataChip` (`item_quick_filter.xml`),
- * so Compose quick-filter rows match legacy chip height to the exact pixel on every density and font scale.
+ * Measures a single Material [Chip] in the app's filter style, so Compose quick-filter rows have its exact
+ * height on every density and font scale.
  */
 private fun measureFilterChipHeightPx(context: Context): Int {
 	val probe = Chip(context).apply {
@@ -163,9 +163,8 @@ fun rememberFilterChipHeightPx(): Int {
 }
 
 /**
- * Shared M3 Expressive quick-filter chip strip used by History, Feed, and Favourites: pixel-matched
- * to [ChipsView] at rest, with an optimistic instant flip and a spring press expansion that nudges
- * neighbour chips.
+ * Shared M3 Expressive quick-filter chip strip of every title list, with an optimistic instant flip and a
+ * spring press expansion that nudges neighbour chips.
  */
 @Composable
 fun ExpressiveQuickFilterRow(
@@ -176,6 +175,7 @@ fun ExpressiveQuickFilterRow(
 	onExtensionFilterClick: ((ExtensionFilter, AndroidRect) -> Unit)? = null,
 	onCategoryFilterClick: ((CategoryFilter, AndroidRect) -> Unit)? = null,
 	onOtherChipClick: ((ChipsView.ChipModel, AndroidRect) -> Unit)? = null,
+	onOtherChipLongClick: ((ChipsView.ChipModel) -> Unit)? = null,
 	startPadding: Dp = dimensionResource(R.dimen.grid_spacing_outer),
 	endPadding: Dp = startPadding,
 	topPadding: Dp = 2.dp,
@@ -225,6 +225,7 @@ fun ExpressiveQuickFilterRow(
 						chipHeight = chipHeight,
 						pulse = pulse,
 						imageLoader = imageLoader,
+						onLongClick = onOtherChipLongClick?.takeIf { chip.data !is ListFilterOption }?.let { { it(chip) } },
 					) { chipBounds ->
 						when (val data = chip.data) {
 							is ExtensionFilter -> {
@@ -281,12 +282,12 @@ fun ExpressiveQuickFilterRow(
 		chips.forEachIndexed { index, chip ->
 			val p = pulses[chipKey(chip)]?.value ?: 0f
 			if (p != 0f && lastIndex > 0) {
-				val share = when (index) {
-					0 -> 0f
-					lastIndex -> 1f
-					else -> 0.5f
+				val extraPx = (expandPx * p).roundToInt()
+				leftShift += when (index) {
+					0 -> 0
+					lastIndex -> extraPx
+					else -> extraPx / 2
 				}
-				leftShift += (expandPx * p * share).roundToInt()
 			}
 		}
 		val originX = (startPadPx - leftShift).coerceAtLeast(-scrollState.value)
@@ -374,16 +375,30 @@ private val ChipSpacing = 8.dp
 private val UnselectedCorner = 12.dp
 private val PressedCorner = 8.dp
 private val LeadingSlot = 24.dp
-private val ClickExpandWidth = 12.dp
+private val ClickExpandWidth = 10.dp
 
 private val ExpandSpring = spring<Float>(
-	dampingRatio = Spring.DampingRatioNoBouncy,
-	stiffness = 2200f,
-	visibilityThreshold = 0.1f,
+	dampingRatio = 0.84f,
+	stiffness = 520f,
+	visibilityThreshold = 0.002f,
 )
-private val SettleSpring = spring<Float>(dampingRatio = 0.5f, stiffness = 900f)
-private fun <T> morphSpring() = spring<T>(dampingRatio = 0.55f, stiffness = 1000f)
-private val ChipColorSpec = spring<Color>(stiffness = Spring.StiffnessMedium)
+private val QuickPeakSpring = spring<Float>(
+	dampingRatio = Spring.DampingRatioNoBouncy,
+	stiffness = 620f,
+	visibilityThreshold = 0.04f,
+)
+private val SettleSpring = spring<Float>(
+	dampingRatio = 0.76f,
+	stiffness = 420f,
+	visibilityThreshold = 0.002f,
+)
+private val LabelWidthSpring = spring<Float>(
+	dampingRatio = 0.84f,
+	stiffness = 460f,
+	visibilityThreshold = 0.5f,
+)
+private fun <T> morphSpring() = spring<T>(dampingRatio = 0.80f, stiffness = 480f)
+private val ChipColorSpec = spring<Color>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 700f)
 
 @Composable
 private fun QuickFilterChip(
@@ -391,11 +406,13 @@ private fun QuickFilterChip(
 	chipHeight: Dp,
 	pulse: Animatable<Float, AnimationVector1D>,
 	imageLoader: ImageLoader,
+	onLongClick: (() -> Unit)?,
 	onClick: (AndroidRect) -> Unit,
 ) {
 	val colors = MaterialTheme.colorScheme
 	val haptic = rememberHapticEffect()
-	val isPopupChip = model.isDropdown || model.data is ExtensionFilter || model.data is CategoryFilter
+	// A chip without data has nothing to switch on: it only opens something
+	val isPopupChip = model.data == null || model.isDropdown || model.data is ExtensionFilter || model.data is CategoryFilter
 	val isSingleChoiceChip = model.data is ListFilterOption.Branch
 	val interactionSource = remember { MutableInteractionSource() }
 	val isPressed by interactionSource.collectIsPressedAsState()
@@ -417,8 +434,8 @@ private fun QuickFilterChip(
 					if (presses.isEmpty()) {
 						animJob?.cancel()
 						animJob = launch {
-							if (pulse.value < 0.9f) {
-								pulse.animateTo(1f, ExpandSpring)
+							if (pulse.value < 0.82f) {
+								pulse.animateTo(1f, QuickPeakSpring)
 							}
 							pulse.animateTo(0f, SettleSpring)
 						}
@@ -442,7 +459,7 @@ private fun QuickFilterChip(
 	val isChecked = model.isChecked
 	val isLockedSelected = isSingleChoiceChip && isChecked
 	val showCheck = isChecked && model.isCheckedIconVisible && !model.isDropdown
-	val hasIcon = model.isLoading || model.iconData != null || model.icon != 0
+	val hasIcon = model.hasIcon
 	val pulseValue = pulse.value
 	val chipAlpha by animateFloatAsState(
 		targetValue = if (isEnabled) 1f else 0.38f,
@@ -525,7 +542,14 @@ private fun QuickFilterChip(
 					)
 				}
 			}
-			.clickable(
+			.combinedClickable(
+				onLongClick = onLongClick?.let {
+					{
+						haptic(HapticEffect.LONG_PRESS)
+						it()
+					}
+				},
+				hapticFeedbackEnabled = false,
 				enabled = isEnabled && !isLockedSelected,
 				interactionSource = interactionSource,
 				indication = ripple(),
@@ -541,19 +565,7 @@ private fun QuickFilterChip(
 						else -> HapticEffect.TOGGLE_ON
 					}
 					haptic(effect)
-					val coords = coordsHolder[0]
-					val bounds = if (coords != null && coords.isAttached) {
-						val pos = coords.positionInWindow()
-						AndroidRect(
-							pos.x.roundToInt(),
-							pos.y.roundToInt(),
-							(pos.x + coords.size.width).roundToInt(),
-							(pos.y + coords.size.height).roundToInt(),
-						)
-					} else {
-						AndroidRect()
-					}
-					onClick(bounds)
+					onClick(coordsHolder[0].windowBounds())
 				},
 			)
 			.then(
@@ -568,34 +580,28 @@ private fun QuickFilterChip(
 		contentAlignment = Alignment.Center,
 	) {
 		if (model.isIconOnly) {
-			val iconProgress = (1f - check).coerceIn(0f, 1f)
-			if (iconProgress > 0.001f && hasIcon) {
-				ChipIcon(model, imageLoader, iconTint, scale = iconProgress, alpha = iconProgress)
-			}
-			val checkAlpha = check.coerceIn(0f, 1f)
-			if (checkAlpha > 0.001f) {
-				val checkScale = check.coerceAtLeast(0f)
-				Icon(
-					painter = painterResource(R.drawable.ic_check),
-					contentDescription = null,
-					tint = textColor.copy(alpha = textColor.alpha * checkAlpha),
-					modifier = Modifier
-						.size(18.dp)
-						.drawWithContent { scale(checkScale, checkScale) { this@drawWithContent.drawContent() } },
-				)
-			}
+			ChipLeadingIcon(model, imageLoader, iconTint, checkTint = textColor, check = check)
 		} else {
-			Row(verticalAlignment = Alignment.CenterVertically) {
+			Row(
+				modifier = Modifier.layout { measurable, constraints ->
+					val placeable = measurable.measure(constraints)
+					val extraPx = (ClickExpandWidth.toPx() * pulseValue).roundToInt()
+					val totalWidth = (placeable.width + extraPx).coerceAtLeast(0)
+					layout(totalWidth, placeable.height) {
+						placeable.placeRelative(extraPx / 2, 0)
+					}
+				},
+				verticalAlignment = Alignment.CenterVertically,
+			) {
 				val leadingProgress = if (hasIcon) 1f else check.coerceIn(0f, 1f)
-				val extraEachSide = (ClickExpandWidth / 2) * pulseValue
-				val startPad = ((if (hasText) lerp(16.dp, 8.dp, leadingProgress) else 7.dp) + extraEachSide).coerceAtLeast(2.dp)
+				val startPad = (if (hasText) lerp(16.dp, 8.dp, leadingProgress) else 7.dp).coerceAtLeast(2.dp)
 				val baseSlot = if (hasText) LeadingSlot else 18.dp
 				val slotWidth = if (hasIcon) baseSlot else (baseSlot * check).coerceAtLeast(0.dp)
-				val endPad = ((when {
+				val endPad = when {
 					hasTrailing -> 10.dp
 					hasText -> 16.dp
 					else -> 7.dp
-				}) + extraEachSide).coerceAtLeast(2.dp)
+				}
 				Spacer(Modifier.width(startPad))
 				Box(
 					modifier = Modifier.layout { measurable, constraints ->
@@ -605,32 +611,7 @@ private fun QuickFilterChip(
 					},
 					contentAlignment = Alignment.CenterStart,
 				) {
-					if (hasIcon) {
-						val iconProgress = (1f - check).coerceIn(0f, 1f)
-						if (iconProgress > 0.001f) {
-							ChipIcon(
-								model = model,
-								imageLoader = imageLoader,
-								tint = iconTint,
-								scale = iconProgress,
-								alpha = iconProgress,
-							)
-						}
-					}
-					val checkAlpha = check.coerceIn(0f, 1f)
-					if (checkAlpha > 0.001f) {
-						val checkScale = check.coerceAtLeast(0f)
-						Icon(
-							painter = painterResource(R.drawable.ic_check),
-							contentDescription = null,
-							tint = textColor.copy(alpha = textColor.alpha * checkAlpha),
-							modifier = Modifier
-								.size(18.dp)
-								.drawWithContent {
-									scale(checkScale, checkScale) { this@drawWithContent.drawContent() }
-								},
-						)
-					}
+					ChipLeadingIcon(model, imageLoader, iconTint, checkTint = textColor, check = check)
 				}
 				Text(
 					text = if (model.counter > 0) {
@@ -662,6 +643,36 @@ private fun QuickFilterChip(
 				Spacer(Modifier.width(endPad))
 			}
 		}
+	}
+}
+
+private val ChipsView.ChipModel.hasIcon: Boolean
+	get() = isLoading || iconData != null || icon != 0
+
+/** The chip's own icon, turning into a check mark while [check] goes from 0 to 1. */
+@Composable
+private fun ChipLeadingIcon(
+	model: ChipsView.ChipModel,
+	imageLoader: ImageLoader,
+	iconTint: Color,
+	checkTint: Color,
+	check: Float,
+) {
+	val iconProgress = (1f - check).coerceIn(0f, 1f)
+	if (iconProgress > 0.001f && model.hasIcon) {
+		ChipIcon(model, imageLoader, iconTint, scale = iconProgress, alpha = iconProgress)
+	}
+	val checkAlpha = check.coerceIn(0f, 1f)
+	if (checkAlpha > 0.001f) {
+		val checkScale = check.coerceAtLeast(0f)
+		Icon(
+			painter = painterResource(R.drawable.ic_check),
+			contentDescription = null,
+			tint = checkTint.copy(alpha = checkTint.alpha * checkAlpha),
+			modifier = Modifier
+				.size(18.dp)
+				.drawWithContent { scale(checkScale, checkScale) { this@drawWithContent.drawContent() } },
+		)
 	}
 }
 
@@ -758,7 +769,7 @@ private class SpringWidthNode : Modifier.Node(), LayoutModifierNode, DrawModifie
 			if (target != targetWidth) {
 				targetWidth = target
 				coroutineScope.launch {
-					anim.animateTo(target.toFloat(), SettleSpring)
+					anim.animateTo(target.toFloat(), LabelWidthSpring)
 				}
 			}
 			anim.value.roundToInt().coerceAtLeast(0)

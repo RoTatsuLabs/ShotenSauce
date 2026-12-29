@@ -10,7 +10,6 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
-import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatDelegate
@@ -31,7 +30,6 @@ import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.prefs.ColorScheme
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.ThemeSwitchCoverActivity
-import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.databinding.ActivityOnboardingBinding
 import org.koitharu.kotatsu.kotatsumigration.domain.KotatsuMigrationManager
@@ -221,7 +219,6 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
     }
 
     private fun hasInstallPermission(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return true
         return packageManager.canRequestPackageInstalls()
     }
 
@@ -239,7 +236,6 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
     }
 
     private fun requestInstallPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching {
             installPermissionLauncher.launch(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")),

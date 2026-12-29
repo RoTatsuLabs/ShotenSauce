@@ -8,6 +8,7 @@
     <string name="network_error">ネットワークエラー</string>
     <string name="details">詳細</string>
     <string name="chapters">チャプター</string>
+    <string name="chapter_short">第%s話</string>
     <string name="list">リスト</string>
     <string name="detailed_list">詳細</string>
     <string name="grid">グリッド</string>
@@ -254,7 +255,6 @@
     <string name="reverse_list">逆順に並べる</string>
     <string name="chapters_grid_view">グリッド表示</string>
     <string name="sign_in">サインイン</string>
-    <string name="auth_required">表示するにはサインインが必要です</string>
     <string name="next">次へ</string>
     <string name="confirm">確認</string>
     <string name="text_clear_search_history_prompt">最近の検索履歴をすべて完全に削除しますか？</string>
@@ -263,7 +263,6 @@
     <string name="tracker_warning">端末によってはバックグラウンド処理が制限され、正常に動作しない場合があります。</string>
     <string name="queued">待機中</string>
     <string name="chapter_is_missing">チャプターが見つかりません</string>
-    <string name="auth_not_supported_by">%s でのログインには対応していません</string>
     <string name="text_clear_cookies_prompt">すべてのソースからログアウトされます</string>
     <string name="genres">ジャンル</string>
     <string name="state_finished">完結</string>
@@ -585,7 +584,7 @@
     <string name="pause">一時停止</string>
     <string name="resume">再開</string>
     <string name="paused">一時停止中</string>
-    <string name="remove_completed">完了済みを削除</string>
+    <string name="remove_completed">すべて削除</string>
     <string name="cancel_all">すべてキャンセル</string>
     <string name="downloads_wifi_only">Wi-Fi接続時のみダウンロード</string>
     <string name="suggestion_manga">おすすめ: %s</string>
@@ -595,7 +594,8 @@
     <string name="no_thanks">今はしない</string>
     <string name="cancel_all_downloads_confirm">進行中のダウンロードがすべてキャンセルされ、途中のデータは失われます</string>
     <string name="remove_completed_downloads_confirm">ダウンロード履歴を完全に削除します。保存済みのファイルには影響しません</string>
-    <string name="text_downloads_list_holder">ダウンロードはありません</string>
+    <string name="downloads_tab_active">進行中</string>
+    <string name="no_active_downloads">進行中のダウンロードはありません</string>
     <string name="downloads_resumed">ダウンロードを再開しました</string>
     <string name="downloads_paused">ダウンロードを一時停止しました</string>
     <string name="downloads_removed">ダウンロードを削除しました</string>
@@ -718,6 +718,7 @@
     <string name="extension_install_permission_required_title">アプリのインストールを許可</string>
     <string name="extension_install_permission_required_message">拡張機能をインストールまたは更新するには、このアプリの「不明なアプリのインストール」を許可してください。</string>
     <string name="installed">インストール済み</string>
+    <string name="added">追加済み</string>
     <string name="extension_installed">拡張機能をインストールしました</string>
     <string name="action_open">開く</string>
     <string name="available_to_install">インストール可能</string>
@@ -734,7 +735,6 @@
     <string name="upscale_open_settings">高画質化の設定</string>
     <string name="reader_optimize">メモリ消費を削減</string>
     <string name="reader_optimize_summary">画面外ページの画質を下げてメモリ使用量を抑えます</string>
-    <string name="state">連載状況</string>
     <string name="error_multiple_genres_not_supported">このソースは複数ジャンルでの絞り込みに対応していません</string>
     <string name="error_multiple_states_not_supported">このソースは複数の連載状況での絞り込みに対応していません</string>
     <string name="error_search_not_supported">このソースは検索に対応していません</string>
@@ -805,6 +805,9 @@
     <string name="config_reset_confirm">設定を初期値に戻しますか？この操作は元に戻せません。</string>
     <string name="use_two_pages_landscape">横画面で見開き表示</string>
     <string name="auto_double_foldable">折りたたみ端末で自動見開き</string>
+    <string name="swipe_friction">ページスワイプの重さ</string>
+    <string name="swipe_friction_firm">重め</string>
+    <string name="swipe_friction_firmest">最も重い</string>
     <string name="two_page_scroll_sensitivity">見開きスクロール感度</string>
     <string name="webtoon_zoom">ウェブトゥーンズーム</string>
     <string name="webtoon_zoom_summary">ウェブトゥーンモードでピンチやダブルタップの拡大を許可します</string>
@@ -970,6 +973,10 @@
     <string name="all_languages">すべての言語</string>
     <string name="screenshots_block_incognito">シークレットモード中はブロック</string>
     <string name="crop_pages">余白をトリミング</string>
+    <string name="reader_bar_many_title">ボタンが6個を超えています</string>
+    <string name="reader_bar_many_text">画面サイズによってはリーダードックが窮屈になり、ページスライダーがとても短くなる場合があります</string>
+    <string name="reader_control_browser_summary">オンライン作品のみ</string>
+    <string name="reader_control_crop_summary">現在の閲覧モードのトリミングをオン・オフします</string>
     <string name="double_tap_zoom">ダブルタップ拡大</string>
     <string name="double_tap_zoom_summary">ページモードでダブルタップしたときの拡大率</string>
     <string name="double_tap_zoom_standard">標準</string>
@@ -1015,6 +1022,8 @@
     <string name="invalid_proxy_configuration">プロキシ設定が無効です</string>
     <string name="show_quick_filters">クイックフィルターを表示</string>
     <string name="show_quick_filters_summary">作品一覧を条件で素早く絞り込めるようにします</string>
+    <string name="remember_filters">フィルターを記憶</string>
+    <string name="remember_filters_summary">選択したクイックフィルターをアプリを閉じた後も保持します</string>
     <string name="sfw">全年齢 (SFW)</string>
     <string name="content_warning_mixed">混在</string>
     <string name="show_extensions">拡張機能を表示</string>
@@ -1048,17 +1057,13 @@
     <string name="popular_in_week">今週の人気</string>
     <string name="popular_in_month">今月の人気</string>
     <string name="popular_in_year">今年の人気</string>
-    <string name="original_language">原作言語</string>
     <string name="original_cover">元の表紙</string>
     <string name="copied_to_clipboard">クリップボードにコピーしました</string>
     <string name="year">年</string>
-    <string name="demographics">対象層</string>
     <string name="demographic_shounen">少年</string>
     <string name="demographic_shoujo">少女</string>
     <string name="demographic_seinen">青年</string>
     <string name="demographic_josei">女性</string>
-    <string name="years">公開年</string>
-    <string name="any">指定なし</string>
     <string name="filter_search_warning">このソースはフィルター併用検索に対応していないため、フィルターをリセットしました</string>
     <string name="demographic_kodomo">児童</string>
     <string name="content_type_one_shot">読切</string>
@@ -1227,10 +1232,14 @@
     <string name="main_screen_fab_summary">ワンタップで前回の続きを開けます。シークレットモード中や履歴が空のときは表示されません</string>
     <string name="error_corrupted_zip">ZIP アーカイブが破損しています（%s）</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Discord との接続</string>
+    <string name="discord_app_active">Discord アプリ経由で有効（サインイン不要）</string>
+    <string name="discord_app_missing">Discord アプリが見つかりません。タップしてインストールしてください</string>
+    <string name="discord_app_outdated">Discord アプリが古いため利用できません。タップして更新してください</string>
+    <string name="discord_app_unavailable">Discord アプリに接続できません。アプリを開いて、サインイン済みか確認してください</string>
     <string name="discord_rpc_summary">Discord に読書中のステータスを表示します</string>
     <string name="discord_rpc_description">GitHub で DropSauce を入手</string>
     <string name="reading_s">%s を読書中</string>
-    <string name="read_on_s">%s で読む</string>
     <string name="rpc_skip_nsfw_summary">成人向け作品では RPC を使用しません</string>
     <string name="unavailable">利用不可</string>
     <string name="manga_restricted_description">この作品はこのソースでは読めません。別のソースで検索するか、ブラウザで開いて詳細を確認してください</string>
@@ -1261,7 +1270,6 @@
     <string name="developer_status_blocked">ブロック</string>
     <string name="developer_status_error">エラー</string>
     <string name="developer_status_passed">成功</string>
-    <string name="developer_status_skipped">スキップ</string>
     <string name="private_extensions">サンドボックス拡張機能</string>
     <string name="private_extensions_summary">アプリ内の隔離領域に拡張機能をインストールします。システムのインストール権限が不要になり、自動更新され、他アプリからは見えなくなります。</string>
     <string name="private_extensions_migration_title">サンドボックスモードに切り替えますか？</string>
@@ -1407,4 +1415,5 @@
     <string name="percent_string_pattern">%1$s%%</string>
     <string name="memory_usage_pattern">%1$s -%2$s</string>
     <string name="rating">評価</string>
+    <string name="state">連載状況</string>
 </resources>

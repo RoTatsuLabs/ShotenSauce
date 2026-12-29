@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.activity.viewModels
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.core.view.updatePaddingRelative
 import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
@@ -18,14 +19,14 @@ import org.koitharu.kotatsu.core.ui.BaseListAdapter
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
+import org.koitharu.kotatsu.core.util.ext.end
+import org.koitharu.kotatsu.core.util.ext.start
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.databinding.ActivityAlternativesBinding
 import org.koitharu.kotatsu.list.ui.adapter.ListItemType
-import org.koitharu.kotatsu.list.ui.adapter.ListStateHolderListener
 import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
-import org.koitharu.kotatsu.list.ui.adapter.buttonFooterAD
 import org.koitharu.kotatsu.list.ui.adapter.emptyStateListAD
 import org.koitharu.kotatsu.list.ui.adapter.loadingFooterAD
 import org.koitharu.kotatsu.list.ui.adapter.loadingStateAD
@@ -35,7 +36,6 @@ import javax.inject.Inject
 
 @AndroidEntryPoint
 class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
-	ListStateHolderListener,
 	OnListItemClickListener<MangaAlternativeModel> {
 
 	@Inject
@@ -53,15 +53,20 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			.addDelegate(ListItemType.STATE_EMPTY, emptyStateListAD(null))
 			.addDelegate(ListItemType.FOOTER_LOADING, loadingFooterAD())
 			.addDelegate(ListItemType.STATE_LOADING, loadingStateAD())
-			.addDelegate(ListItemType.FOOTER_BUTTON, buttonFooterAD(this))
 		with(viewBinding.recyclerView) {
+			val cardSpacing = resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
 			roundTopCorners(
 				radius = resources.getDimension(R.dimen.tile_corner),
-				extraInset = resources.getDimensionPixelOffset(R.dimen.list_spacing_normal),
+				startInset = cardSpacing,
+				endInset = cardSpacing,
 			)
+			scrollbarMargin = resources.getDimensionPixelOffset(R.dimen.list_margin_end) - cardSpacing
 			setHasFixedSize(true)
 			addItemDecoration(TypedListSpacingDecoration(context, addHorizontalPadding = false))
 			adapter = listAdapter
+			fastScroller.setSectionIndexer { _, position ->
+				(listAdapter.items.getOrNull(position) as? MangaAlternativeModel)?.manga?.title
+			}
 		}
 
 		viewModel.onError.observeEvent(this, SnackbarErrorObserver(viewBinding.recyclerView, null))
@@ -78,9 +83,9 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 		insets: WindowInsetsCompat
 	): WindowInsetsCompat {
 		val barsInsets = insets.systemBarsInsets
-		viewBinding.recyclerView.updatePadding(
-			left = barsInsets.left,
-			right = barsInsets.right,
+		viewBinding.recyclerView.updatePaddingRelative(
+			start = barsInsets.start(v),
+			end = barsInsets.end(v) + viewBinding.recyclerView.scrollbarMargin,
 			bottom = barsInsets.bottom,
 		)
 		viewBinding.appbar.updatePadding(
@@ -98,12 +103,6 @@ class AlternativesActivity : BaseActivity<ActivityAlternativesBinding>(),
 			else -> router.openDetails(item.manga)
 		}
 	}
-
-	override fun onRetryClick(error: Throwable) = viewModel.retry()
-
-	override fun onEmptyActionClick() = Unit
-
-	override fun onFooterButtonClick() = Unit
 
 	private fun confirmMigration(target: Manga) {
 		showConfirmDialog(

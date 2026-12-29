@@ -74,7 +74,7 @@ It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSa
 - Tracking with Shikimori, AniList, MyAnimeList, Kitsu and MangaBaka, with tracker import to fill a title's covers, titles, descriptions and genres field by field.
 - Auto-track: favourites are tracked on every tracker you use together with your reading progress. Uncertain matches wait for your review.
 - Smart categories: when a title's status changes on a tracker, it moves to the category you bound to that status.
-- Downloads with filters, drag to reorder, parallel pages, charging-only mode, smart retries, and download-ahead while you read.
+- Downloads with Active and History tabs, drag to reorder, parallel pages, charging-only mode, smart retries, and download-ahead while you read.
 - Mass migration between sources: matches scored by title and author, copy or replace, review with undo, retry and saved presets.
 - Local and scheduled backups, Telegram backups with selectable contents, and Kotatsu and Mihon backup restore. Every backup and restore runs with a progress notification and a cancel button.
 - Material 3 Expressive details page with colours taken from the cover, custom fonts (`.ttf` or `.otf`), and home screen widgets.
@@ -125,12 +125,6 @@ Update from inside the app, or install the latest APK from the Releases page.
 Yes. Restore a Kotatsu or Mihon backup from the Backup screen.
 
 </details>
-
-## Building from source
-
-The Discord Social SDK is proprietary and is not in this repository. Download the Android AAR from the Discord
-Developer Portal and save it as `app/libs/discord_partner_sdk.aar` (git ignores it), then build as usual. The Gradle
-build stops with a message when the file is missing.
 
 ## Project structure
 
@@ -190,6 +184,17 @@ The manga translation engine is a port of [Lemon MTL](https://github.com/finnuen
 [![GNU GPLv3 Image](https://www.gnu.org/graphics/gplv3-127x51.png)](http://www.gnu.org/licenses/gpl-3.0.en.html)
 
 All programs from the ShotenSauce project (a fork of DropSauce) are free, open-source programs under the GPL license. You may copy, distribute and modify the software as long as you keep track of changes and dates in the source files. Any modification of the software, including code licensed under the GPL (via a compiler), must also be provided under the GPL license.
+
+Some of the code comes from other projects and stays under their own licenses. The full texts are in [`app/src/main/assets/licenses`](app/src/main/assets/licenses) and in the app under settings > about > licenses.
+
+**[Mihon](https://github.com/mihonapp/mihon)**, [Apache License 2.0](app/src/main/assets/licenses/apache-2.0.txt)
+
+Copyright © 2015 Javier Tomás<br>
+Copyright © 2024 Mihon Open Source Project
+
+This covers [`eu/kanade/tachiyomi`](app/src/main/kotlin/eu/kanade/tachiyomi), [`tachiyomi`](app/src/main/kotlin/tachiyomi), the [Shizuku installer](app/src/main/kotlin/org/koitharu/kotatsu/extensions/install/shizuku) (which also has MIT code, Copyright © 2024 Zachary Wander) and parts of [`MihonExtensionLoader.kt`](app/src/main/kotlin/org/koitharu/kotatsu/mihon/MihonExtensionLoader.kt). Files changed for DropSauce say so at the top.
+
+**Others:** [LNReader](app/src/main/assets/licenses/lnreader.txt) (MIT), [novel plugin libraries](app/src/main/assets/licenses/lnreader-libs.txt) (MIT, BSD, ISC), [libjxl](app/src/main/assets/licenses/libjxl.txt) (BSD, MIT), [Google Sans Flex](app/src/main/assets/licenses/google-sans-flex.txt) (OFL 1.1), [Material Symbols](app/src/main/assets/licenses/google.txt) (Apache 2.0).
 
 ## Disclaimer
 

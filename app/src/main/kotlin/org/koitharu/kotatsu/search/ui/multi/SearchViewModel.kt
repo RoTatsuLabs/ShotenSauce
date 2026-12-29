@@ -31,7 +31,8 @@ import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ListMode
-import org.koitharu.kotatsu.core.prefs.observeAsStateFlow
+import org.koitharu.kotatsu.core.prefs.observeGridScale
+import org.koitharu.kotatsu.core.prefs.observeTitleTapToRead
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
@@ -91,17 +92,9 @@ class SearchViewModel @Inject constructor(
 	private val _localOnly = MutableStateFlow(settings.isSearchLocalOnly)
 	val localOnly: StateFlow<Boolean> = _localOnly.asStateFlow()
 
-	val gridScale: StateFlow<Float> = settings.observeAsStateFlow(
-		scope = viewModelScope + Dispatchers.Default,
-		key = AppSettings.KEY_GRID_SIZE,
-		valueProducer = { gridSize / 100f },
-	)
+	val gridScale = settings.observeGridScale(viewModelScope + Dispatchers.Default)
 
-	val isTitleTapToReadEnabled: StateFlow<Boolean> = settings.observeAsStateFlow(
-		scope = viewModelScope + Dispatchers.Default,
-		key = AppSettings.KEY_TITLE_TAP_TO_READ,
-		valueProducer = { isTitleTapToReadEnabled },
-	)
+	val isTitleTapToReadEnabled = settings.observeTitleTapToRead(viewModelScope + Dispatchers.Default)
 
 	private val _mangaCache = MutableStateFlow(ScopeCache())
 	private val _novelCache = MutableStateFlow(ScopeCache())
@@ -523,56 +516,35 @@ class SearchViewModel @Inject constructor(
 		query: String,
 		kind: SearchKind,
 		isNovelScope: Boolean,
-	): SearchResultsListModel? = runCatchingCancellable {
+	): SearchResultsListModel? = librarySection(R.string.history, isNovelScope, MangaListMapper.DEFAULTS) {
 		historyRepository.search(query, kind, Int.MAX_VALUE)
-			.filter { it.source.isNovelSource == isNovelScope }
-			.distinctBy { it.id }
-	}.fold(
-		onSuccess = { result ->
-			if (result.isNotEmpty()) {
-				SearchResultsListModel(
-					titleResId = R.string.history,
-					source = UnknownMangaSource,
-					list = mangaListMapper.toListModelList(manga = result, mode = ListMode.GRID),
-					error = null,
-					listFilter = null,
-					sortOrder = null,
-				)
-			} else {
-				null
-			}
-		},
-		onFailure = { error ->
-			SearchResultsListModel(
-				titleResId = R.string.history,
-				source = UnknownMangaSource,
-				list = emptyList(),
-				error = error,
-				listFilter = null,
-				sortOrder = null,
-			)
-		},
-	)
+	}
 
 	private suspend fun searchFavorites(
 		query: String,
 		kind: SearchKind,
 		isNovelScope: Boolean,
-	): SearchResultsListModel? = runCatchingCancellable {
+	): SearchResultsListModel? = librarySection(R.string.favourites, isNovelScope, MangaListMapper.NO_FAVORITE) {
 		favouritesRepository.search(query, kind, Int.MAX_VALUE)
+	}
+
+	/** What [search] finds in the user's own library, or null when that is nothing. */
+	private suspend fun librarySection(
+		titleResId: Int,
+		isNovelScope: Boolean,
+		flags: Int,
+		search: suspend () -> List<Manga>,
+	): SearchResultsListModel? = runCatchingCancellable {
+		search()
 			.filter { it.source.isNovelSource == isNovelScope }
 			.distinctBy { it.id }
 	}.fold(
 		onSuccess = { result ->
 			if (result.isNotEmpty()) {
 				SearchResultsListModel(
-					titleResId = R.string.favourites,
+					titleResId = titleResId,
 					source = UnknownMangaSource,
-					list = mangaListMapper.toListModelList(
-						manga = result,
-						mode = ListMode.GRID,
-						flags = MangaListMapper.NO_FAVORITE,
-					),
+					list = mangaListMapper.toListModelList(manga = result, mode = ListMode.GRID, flags = flags),
 					error = null,
 					listFilter = null,
 					sortOrder = null,
@@ -583,7 +555,7 @@ class SearchViewModel @Inject constructor(
 		},
 		onFailure = { error ->
 			SearchResultsListModel(
-				titleResId = R.string.favourites,
+				titleResId = titleResId,
 				source = UnknownMangaSource,
 				list = emptyList(),
 				error = error,

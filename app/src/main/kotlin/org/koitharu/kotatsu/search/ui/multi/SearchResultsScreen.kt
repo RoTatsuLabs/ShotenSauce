@@ -76,7 +76,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -94,6 +93,10 @@ import org.koitharu.kotatsu.core.model.UnknownMangaSource
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.ui.compose.RollingNumber
 import org.koitharu.kotatsu.core.ui.compose.topBarIconColor
+import org.koitharu.kotatsu.core.ui.compose.windowBounds
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
 import org.koitharu.kotatsu.core.ui.menu.MenuPopup
 import org.koitharu.kotatsu.core.ui.util.RoundedTopShape
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
@@ -114,7 +117,6 @@ import org.koitharu.kotatsu.search.ui.TonalActionItem
 import org.koitharu.kotatsu.search.ui.TonalCircleIconButton
 import org.koitharu.kotatsu.search.ui.TonalConnectedActionGroup
 import org.koitharu.kotatsu.settings.compose.asHero
-import kotlin.math.roundToInt
 
 private val LongSetSaver = Saver<Set<Long>, LongArray>(
 	save = { it.toLongArray() },
@@ -422,21 +424,7 @@ private fun SearchResultsTopBar(
 				icon = R.drawable.ic_more_vert,
 				contentDescription = R.string.more_options,
 				contentColor = if (hasActiveFilters) colors.primary else topBarIconColor(),
-				onClick = {
-					val coords = menuCoordsHolder[0]
-					val bounds = if (coords != null && coords.isAttached) {
-						val pos = coords.positionInWindow()
-						AndroidRect(
-							pos.x.roundToInt(),
-							pos.y.roundToInt(),
-							(pos.x + coords.size.width).roundToInt(),
-							(pos.y + coords.size.height).roundToInt(),
-						)
-					} else {
-						AndroidRect()
-					}
-					onMenuClick(bounds)
-				},
+				onClick = { onMenuClick(menuCoordsHolder[0].windowBounds()) },
 			)
 			androidx.compose.animation.AnimatedVisibility(
 				visible = hasActiveFilters,
@@ -792,6 +780,20 @@ private fun SearchResultsPage(
 		}
 
 		else -> {
+			val sourceSection = @Composable { section: SearchResultsListModel, sectionModifier: Modifier ->
+				SearchSourceSection(
+					section = section,
+					cardWidth = cardWidth,
+					isCompactCover = isCompactCover,
+					selectedIds = selectedIds,
+					isSelecting = isSelecting,
+					isTitleTapToReadEnabled = isTitleTapToReadEnabled,
+					imageLoader = imageLoader,
+					itemActions = itemActions,
+					onMoreClick = { onSourceMoreClick(section) },
+					modifier = sectionModifier,
+				)
+			}
 			LazyColumn(
 				state = listState,
 				modifier = Modifier.fillMaxSize(),
@@ -802,25 +804,14 @@ private fun SearchResultsPage(
 					items = state.exactSections,
 					key = { section -> "exact_${section.source.name}_${section.titleResId}" },
 				) { section ->
-					SearchSourceSection(
-						section = section,
-						cardWidth = cardWidth,
-						isCompactCover = isCompactCover,
-						selectedIds = selectedIds,
-						isSelecting = isSelecting,
-						isTitleTapToReadEnabled = isTitleTapToReadEnabled,
-						imageLoader = imageLoader,
-						itemActions = itemActions,
-						onMoreClick = { onSourceMoreClick(section) },
-						modifier = Modifier.animateItem(),
-					)
+					sourceSection(section, Modifier.animateItem())
 				}
 
 				if (state.fallbackSections.isNotEmpty()) {
 					item(key = "genre_fallback_header") {
 						GenreFallbackBanner(
 							modifier = Modifier
-								.padding(horizontal = 16.dp)
+								.padding(start = ListMarginStart, end = ListMarginEnd)
 								.animateItem(),
 						)
 					}
@@ -828,18 +819,7 @@ private fun SearchResultsPage(
 						items = state.fallbackSections,
 						key = { section -> "fallback_${section.source.name}_${section.titleResId}" },
 					) { section ->
-						SearchSourceSection(
-							section = section,
-							cardWidth = cardWidth,
-							isCompactCover = isCompactCover,
-							selectedIds = selectedIds,
-							isSelecting = isSelecting,
-							isTitleTapToReadEnabled = isTitleTapToReadEnabled,
-							imageLoader = imageLoader,
-							itemActions = itemActions,
-							onMoreClick = { onSourceMoreClick(section) },
-							modifier = Modifier.animateItem(),
-						)
+						sourceSection(section, Modifier.animateItem())
 					}
 				}
 
@@ -851,12 +831,23 @@ private fun SearchResultsPage(
 								onSourceMoreClick(SearchResultsListModel(0, source, null, null, emptyList(), null))
 							},
 							modifier = Modifier
-								.padding(horizontal = 16.dp, vertical = 8.dp)
+								.padding(start = ListMarginStart, end = ListMarginEnd, top = 8.dp, bottom = 8.dp)
 								.animateItem(),
 						)
 					}
 				}
 			}
+			val context = LocalContext.current
+			ComposeFastScroller(
+				listState = listState,
+				sectionTitleAt = { index ->
+					// The genre banner sits between the two groups.
+					val section = state.exactSections.getOrNull(index)
+						?: state.fallbackSections.getOrNull((index - state.exactSections.size - 1).coerceAtLeast(0))
+					section?.getTitle(context)
+				},
+				topContentPadding = 4.dp,
+			)
 		}
 	}
 }
@@ -1001,7 +992,7 @@ private fun SearchSourceSection(
 						Modifier
 					},
 				)
-				.padding(horizontal = 16.dp, vertical = 2.dp),
+				.padding(start = ListMarginStart, end = ListMarginEnd, top = 2.dp, bottom = 2.dp),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			SectionLeadingIcon(
@@ -1066,7 +1057,7 @@ private fun SearchSourceSection(
 
 		LazyRow(
 			modifier = Modifier.fillMaxWidth(),
-			contentPadding = PaddingValues(horizontal = 16.dp),
+			contentPadding = PaddingValues(start = ListMarginStart, end = ListMarginEnd),
 			horizontalArrangement = Arrangement.spacedBy(8.dp),
 		) {
 			items(

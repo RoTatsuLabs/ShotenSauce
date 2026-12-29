@@ -11,17 +11,6 @@ plugins {
 	id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-// Discord application used for Rich Presence (Discord Developer Portal > General Information).
-def discordAppId = '1563199688310521938'
-
-// The Discord Social SDK is proprietary and not in the repository (see the dependencies block). Stop early with a
-// clear message instead of failing later on unresolved Discord classes.
-if (!file('libs/discord_partner_sdk.aar').exists()) {
-	throw new GradleException('app/libs/discord_partner_sdk.aar is missing. The Discord Social SDK is not part of the ' +
-		'repository: CI downloads it with .github/scripts/fetch-discord-sdk.sh, and a local build needs the AAR from ' +
-		'the Discord Developer Portal.')
-}
-
 // Built-in Telegram bot used for backups. Never commit the token: pass it as the TELEGRAM_BOT_TOKEN
 // environment variable, a -PTELEGRAM_BOT_TOKEN Gradle property or a local.properties entry.
 def telegramBotToken = System.getenv('TELEGRAM_BOT_TOKEN') ?: project.findProperty('TELEGRAM_BOT_TOKEN')
@@ -55,8 +44,8 @@ android {
 		applicationId = 'com.rotatsulabs.shotensauce'
 		minSdk = 26
 		targetSdk = 37
-		versionCode = 87
-		versionName = '1.2.3'
+		versionCode = 88
+		versionName = '1.3.0'
 		testInstrumentationRunner = 'org.koitharu.kotatsu.HiltTestRunner'
 		ksp {
 			arg('room.generateKotlin', 'true')
@@ -67,10 +56,8 @@ android {
 				arguments '-DCMAKE_BUILD_TYPE=MinSizeRel'
 			}
 		}
-		buildConfigField 'long', 'DISCORD_APP_ID', "${discordAppId}L"
 		buildConfigField 'String', 'TELEGRAM_BOT_TOKEN', "\"${telegramBotToken}\""
 		buildConfigField 'String', 'TELEGRAM_BOT_USERNAME', '"ShotenSauceBot"'
-		manifestPlaceholders = [discordAppId: discordAppId]
 	}
 	androidResources {
 		// https://issuetracker.google.com/issues/408030127
@@ -96,8 +83,7 @@ android {
 			}
 		}
 	}
-	// One APK per ABI the bundled native code supports (the Discord Social SDK ships these four),
-	// plus a universal APK that holds all of them.
+	// One APK per ABI the bundled native code supports, plus a universal APK that holds all of them.
 	splits {
 		abi {
 			enable = true
@@ -149,8 +135,6 @@ android {
 		buildConfig = true
 		compose = true
 		aidl = true
-		// Exposes the Discord Social SDK's CMake package (bundled in its AAR) to the native bridge.
-		prefab = true
 	}
 	packaging {
 		resources {
@@ -356,19 +340,16 @@ dependencies {
 	implementation libs.ssiv
 	implementation libs.disk.lru.cache
 	implementation libs.markwon
-	// Discord Social SDK (Rich Presence). It is proprietary, so it is not in the repository (git ignores it).
-	// CI downloads it from a private repository; for a local build, get it from the Discord Developer Portal
-	// and put the AAR in app/libs/ as discord_partner_sdk.aar.
-	implementation files('libs/discord_partner_sdk.aar')
-
 	implementation libs.acra.dialog
 
 
 	testImplementation libs.junit
 	testImplementation libs.kotlinx.coroutines.test
+	testImplementation libs.json
 
 	androidTestImplementation libs.androidx.runner
 	androidTestImplementation libs.androidx.junit
+	androidTestImplementation libs.androidx.room.testing
 
 	androidTestImplementation libs.kotlinx.coroutines.test
 

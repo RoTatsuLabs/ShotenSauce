@@ -8,6 +8,7 @@
     <string name="network_error">خطای شبکه</string>
     <string name="details">جزئیات</string>
     <string name="chapters">فصل‌ها</string>
+    <string name="chapter_short">فصل %s</string>
     <string name="list">فهرست</string>
     <string name="detailed_list">با جزئیات</string>
     <string name="grid">شبکه‌ای</string>
@@ -254,7 +255,6 @@
     <string name="reverse_list">معکوس کردن فهرست</string>
     <string name="chapters_grid_view">نمای شبکه‌ای</string>
     <string name="sign_in">ورود</string>
-    <string name="auth_required">برای مشاهدهٔ این محتوا وارد شوید</string>
     <string name="next">بعدی</string>
     <string name="confirm">تأیید</string>
     <string name="text_clear_search_history_prompt">همهٔ جستجوهای اخیر برای همیشه حذف شوند؟</string>
@@ -263,7 +263,6 @@
     <string name="tracker_warning">رفتار سیستم در برخی دستگاه‌ها متفاوت است و ممکن است کارهای پس‌زمینه را متوقف کند.</string>
     <string name="queued">در صف</string>
     <string name="chapter_is_missing">این فصل پیدا نشد</string>
-    <string name="auth_not_supported_by">ورود به حساب در %s پشتیبانی نمی‌شود</string>
     <string name="text_clear_cookies_prompt">از حساب همهٔ منابع خارج خواهید شد</string>
     <string name="genres">ژانرها</string>
     <string name="state_finished">پایان‌یافته</string>
@@ -586,7 +585,7 @@
     <string name="pause">توقف</string>
     <string name="resume">ادامه</string>
     <string name="paused">متوقف‌شده</string>
-    <string name="remove_completed">حذف تکمیل‌شده‌ها</string>
+    <string name="remove_completed">حذف همه</string>
     <string name="cancel_all">لغو همه</string>
     <string name="downloads_wifi_only">دانلود فقط با Wi-Fi</string>
     <string name="suggestion_manga">پیشنهاد: %s</string>
@@ -596,7 +595,8 @@
     <string name="no_thanks">نه، ممنون</string>
     <string name="cancel_all_downloads_confirm">همهٔ دانلودهای فعال لغو و داده‌های نیمه‌تمام حذف می‌شوند</string>
     <string name="remove_completed_downloads_confirm">تاریخچهٔ دانلودها برای همیشه پاک می‌شود. فایل‌های دانلودشده آسیبی نمی‌بینند</string>
-    <string name="text_downloads_list_holder">هیچ دانلودی ندارید</string>
+    <string name="downloads_tab_active">فعال</string>
+    <string name="no_active_downloads">هیچ دانلود فعالی وجود ندارد</string>
     <string name="downloads_resumed">دانلودها ادامه یافتند</string>
     <string name="downloads_paused">دانلودها متوقف شدند</string>
     <string name="downloads_removed">دانلودها حذف شدند</string>
@@ -719,6 +719,7 @@
     <string name="extension_install_permission_required_title">اجازهٔ نصب برنامه</string>
     <string name="extension_install_permission_required_message">برای نصب یا به‌روزرسانی افزونه‌ها، گزینهٔ «نصب برنامه‌های ناشناس» را برای این برنامه فعال کنید.</string>
     <string name="installed">نصب‌شده</string>
+    <string name="added">افزوده‌شده</string>
     <string name="extension_installed">افزونه نصب شد</string>
     <string name="action_open">باز کردن</string>
     <string name="available_to_install">آمادهٔ نصب</string>
@@ -735,7 +736,6 @@
     <string name="upscale_open_settings">تنظیمات ارتقای کیفیت</string>
     <string name="reader_optimize">کاهش مصرف حافظه</string>
     <string name="reader_optimize_summary">کاهش کیفیت صفحه‌های خارج از دید برای مصرف کمتر رم</string>
-    <string name="state">وضعیت</string>
     <string name="error_multiple_genres_not_supported">فیلتر هم‌زمان چند ژانر در این منبع مانگا پشتیبانی نمی‌شود</string>
     <string name="error_multiple_states_not_supported">فیلتر هم‌زمان چند وضعیت در این منبع مانگا پشتیبانی نمی‌شود</string>
     <string name="error_search_not_supported">جستجو در این منبع مانگا پشتیبانی نمی‌شود</string>
@@ -807,6 +807,9 @@
     <string name="config_reset_confirm">تنظیمات به مقادیر پیش‌فرض بازنشانی شوند؟ این کار قابل بازگشت نیست.</string>
     <string name="use_two_pages_landscape">چیدمان دوصفحه‌ای در حالت افقی</string>
     <string name="auto_double_foldable">دوصفحه‌ای خودکار در تاشوها</string>
+    <string name="swipe_friction">مقاومت کشیدن صفحه</string>
+    <string name="swipe_friction_firm">سفت</string>
+    <string name="swipe_friction_firmest">سفت‌ترین</string>
     <string name="two_page_scroll_sensitivity">حساسیت پیمایش دوصفحه‌ای</string>
     <string name="webtoon_zoom">بزرگ‌نمایی وب‌تون</string>
     <string name="webtoon_zoom_summary">اجازهٔ بزرگ‌نمایی با ژست لمسی یا دو ضربه در حالت وب‌تون</string>
@@ -982,6 +985,10 @@
     <string name="all_languages">همهٔ زبان‌ها</string>
     <string name="screenshots_block_incognito">مسدود در حالت ناشناس</string>
     <string name="crop_pages">برش حاشیهٔ صفحه‌ها</string>
+    <string name="reader_bar_many_title">بیش از ۶ دکمه</string>
+    <string name="reader_bar_many_text">بسته به اندازهٔ صفحه، نوار ابزار کتاب‌خوان ممکن است فشرده و نوار جابه‌جایی صفحه خیلی کوتاه شود</string>
+    <string name="reader_control_browser_summary">فقط برای عنوان‌های آنلاین</string>
+    <string name="reader_control_crop_summary">روشن یا خاموش کردن برش برای حالت مطالعهٔ فعلی</string>
     <string name="double_tap_zoom">بزرگ‌نمایی دو ضربه</string>
     <string name="double_tap_zoom_summary">میزان بزرگ‌نمایی با دو بار ضربه در حالت صفحه‌ای</string>
     <string name="double_tap_zoom_standard">استاندارد</string>
@@ -1027,6 +1034,8 @@
     <string name="invalid_proxy_configuration">پیکربندی پروکسی نامعتبر است</string>
     <string name="show_quick_filters">نمایش فیلترهای سریع</string>
     <string name="show_quick_filters_summary">امکان فیلتر کردن فهرست مانگا بر اساس ویژگی‌های مشخص را فراهم می‌کند</string>
+    <string name="remember_filters">به خاطر سپردن فیلترها</string>
+    <string name="remember_filters_summary">فیلترهای سریع انتخاب‌شده پس از بستن برنامه حفظ شوند</string>
     <string name="sfw">مناسب برای همه</string>
     <string name="content_warning_mixed">مختلط</string>
     <string name="show_extensions">نمایش افزونه‌ها</string>
@@ -1060,17 +1069,13 @@
     <string name="popular_in_week">محبوب این هفته</string>
     <string name="popular_in_month">محبوب این ماه</string>
     <string name="popular_in_year">محبوب امسال</string>
-    <string name="original_language">زبان اصلی</string>
     <string name="original_cover">جلد اصلی</string>
     <string name="copied_to_clipboard">در کلیپ‌بورد کپی شد</string>
     <string name="year">سال</string>
-    <string name="demographics">گروه سنی</string>
     <string name="demographic_shounen">شونن</string>
     <string name="demographic_shoujo">شوجو</string>
     <string name="demographic_seinen">سینن</string>
     <string name="demographic_josei">جوسی</string>
-    <string name="years">سال‌ها</string>
-    <string name="any">هر کدام</string>
     <string name="filter_search_warning">این منبع از جستجو همراه با فیلتر پشتیبانی نمی‌کند. فیلترهای شما پاک شدند</string>
     <string name="demographic_kodomo">کودومو</string>
     <string name="content_type_one_shot">وان‌شات</string>
@@ -1240,10 +1245,14 @@
     <string name="main_screen_fab_summary">ادامهٔ مطالعه با یک ضربه. این دکمه در حالت ناشناس یا وقتی تاریخچه خالی است نمایش داده نمی‌شود</string>
     <string name="error_corrupted_zip">فایل ZIP خراب است (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">اتصال Discord</string>
+    <string name="discord_app_active">فعال از طریق برنامهٔ Discord، بدون نیاز به ورود</string>
+    <string name="discord_app_missing">برنامهٔ Discord پیدا نشد. برای نصب ضربه بزنید</string>
+    <string name="discord_app_outdated">نسخهٔ برنامهٔ Discord شما برای این کار قدیمی است. برای به‌روزرسانی ضربه بزنید</string>
+    <string name="discord_app_unavailable">دسترسی به برنامهٔ Discord ممکن نیست. آن را باز کنید و مطمئن شوید وارد شده‌اید</string>
     <string name="discord_rpc_summary">نمایش وضعیت مطالعهٔ شما در Discord</string>
     <string name="discord_rpc_description">دریافت DropSauce از GitHub</string>
     <string name="reading_s">در حال مطالعهٔ %s</string>
-    <string name="read_on_s">مطالعه در %s</string>
     <string name="rpc_skip_nsfw_summary">عدم نمایش RPC برای محتوای بزرگسال</string>
     <string name="unavailable">در دسترس نیست</string>
     <string name="manga_restricted_description">این مانگا در این منبع در دسترس نیست. آن را در منابع دیگر جستجو کنید یا برای اطلاعات بیشتر در مرورگر باز کنید</string>
@@ -1274,7 +1283,6 @@
     <string name="developer_status_blocked">مسدود</string>
     <string name="developer_status_error">خطا</string>
     <string name="developer_status_passed">موفق</string>
-    <string name="developer_status_skipped">ردشده</string>
     <string name="private_extensions">افزونه‌های ایزوله</string>
     <string name="private_extensions_summary">نصب افزونه‌ها درون حافظهٔ ایزولهٔ برنامه. نیازی به مجوز نصب سیستم نیست، به‌روزرسانی‌ها خودکارند و برای سایر برنامه‌ها پنهان‌اند.</string>
     <string name="private_extensions_migration_title">تغییر به حالت ایزوله؟</string>
@@ -1425,4 +1433,5 @@
     </plurals>
     <string name="use_system_font">استفاده از فونت سیستم</string>
     <string name="use_system_font_summary">توصیه نمی‌شود — فونت برنامه را با فونت دستگاه جایگزین می‌کند که ممکن است بر چیدمان متن تأثیر بگذارد</string>
+    <string name="state">وضعیت</string>
 </resources>

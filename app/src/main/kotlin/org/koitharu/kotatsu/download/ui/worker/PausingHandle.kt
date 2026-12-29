@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.download.ui.worker
 import androidx.annotation.AnyThread
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
@@ -20,8 +21,16 @@ class PausingHandle : AbstractCoroutineContextElement(PausingHandle) {
 		get() = paused.value
 
 	@AnyThread
+	fun observePaused(): StateFlow<Boolean> = paused
+
+	@AnyThread
 	suspend fun awaitResumed() {
 		paused.first { !it }
+	}
+
+	@AnyThread
+	suspend fun awaitPaused() {
+		paused.first { it }
 	}
 
 	@AnyThread

@@ -149,6 +149,11 @@ class ReaderControlDelegate(
 
 		/** Held on either translate button: the page swaps between its translation and the original. */
 		fun onTranslateHold(anchor: android.view.View)
+		fun onSharePageClick()
+
+		fun onOpenInBrowserClick()
+
+		fun onToggleCropClick()
 
 		fun onScrollTimerClick()
 

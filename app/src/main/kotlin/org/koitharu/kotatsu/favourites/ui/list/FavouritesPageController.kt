@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -32,6 +31,8 @@ import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
+import org.koitharu.kotatsu.core.prefs.observeContentFilterOptions
+import org.koitharu.kotatsu.core.prefs.observeListLook
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
 import org.koitharu.kotatsu.core.util.ext.flattenLatest
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
@@ -45,13 +46,20 @@ import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.list.domain.MangaListMapper
 import org.koitharu.kotatsu.list.domain.QuickFilterListener
+import org.koitharu.kotatsu.list.ui.model.ButtonFooter
 import org.koitharu.kotatsu.list.ui.model.EmptyState
+import org.koitharu.kotatsu.list.ui.model.ErrorFooter
 import org.koitharu.kotatsu.list.ui.model.ErrorState
+import org.koitharu.kotatsu.list.ui.model.ListHeader
+import org.koitharu.kotatsu.list.ui.model.ListModel
+import org.koitharu.kotatsu.list.ui.model.LoadingFooter
+import org.koitharu.kotatsu.list.ui.model.LoadingState
 import org.koitharu.kotatsu.list.ui.model.MangaCompactListModel
 import org.koitharu.kotatsu.list.ui.model.MangaDetailedListModel
 import org.koitharu.kotatsu.list.ui.model.MangaGridModel
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.list.ui.model.QuickFilter
+import org.koitharu.kotatsu.list.ui.model.TipModel
 import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
 import org.koitharu.kotatsu.local.domain.model.LocalManga
@@ -71,6 +79,11 @@ data class FavouritesPageState(
 	val emptyState: EmptyState? = null,
 	val pins: List<FavouriteIndexRow> = emptyList(),
 	val regular: List<FavouriteIndexRow> = emptyList(),
+	val tip: TipModel? = null,
+	/** Titled groups inside [regular], by the index each one starts at. */
+	val headers: Map<Int, ListHeader> = emptyMap(),
+	/** What follows the last title: the next page loading, its error or a button. */
+	val footer: ListModel? = null,
 ) {
 	val canLoadMore: Boolean get() = pins.size + regular.size > pinnedItems.size + items.size
 
@@ -84,6 +97,30 @@ data class FavouritesPageState(
 		items.isEmpty() -> pinnedItems
 		else -> pinnedItems + items
 	}
+}
+
+/** Rows of any title list in the shape of the Favourites page, which draws those lists too. */
+fun List<ListModel>.toPageState(): FavouritesPageState {
+	val items = ArrayList<MangaListModel>(size)
+	val headers = LinkedHashMap<Int, ListHeader>()
+	for (row in this) {
+		when (row) {
+			is MangaListModel -> items += row
+			is ListHeader -> headers[items.size] = row
+			else -> Unit
+		}
+	}
+	return FavouritesPageState(
+		isLoading = any { it is LoadingState },
+		error = firstNotNullOfOrNull { it as? ErrorState },
+		quickFilter = firstNotNullOfOrNull { it as? QuickFilter },
+		items = items,
+		emptyState = firstNotNullOfOrNull { it as? EmptyState },
+		regular = items.map { FavouriteIndexRow(it.id, it.title.take(1)) },
+		tip = firstNotNullOfOrNull { it as? TipModel },
+		headers = headers,
+		footer = lastOrNull()?.takeIf { it is LoadingFooter || it is ErrorFooter || it is ButtonFooter },
+	)
 }
 
 private data class FavoritesSlice(
@@ -127,7 +164,7 @@ class FavouritesPageController @AssistedInject constructor(
 		}
 	}
 
-	private val quickFilter = quickFilterFactory.create(categoryId)
+	private val quickFilter = quickFilterFactory.create(categoryId).also { it.remember("favourites_$categoryId", scope) }
 	private val refreshTrigger = MutableStateFlow(Any())
 
 	val listMode: StateFlow<ListMode> = settings.observeAsFlow(AppSettings.KEY_LIST_MODE_FAVORITES) { favoritesListMode }
@@ -317,24 +354,15 @@ class FavouritesPageController @AssistedInject constructor(
 			trackingRepository.observeTracksChanged().distinctUntilChanged(),
 			localStorageChanges.onStart { emit(null) },
 		),
-		settings.observeChanges().filter { key ->
-			key == AppSettings.KEY_PROGRESS_INDICATORS ||
-				key == AppSettings.KEY_TRACKER_ENABLED ||
-				key == AppSettings.KEY_QUICK_FILTER ||
-				key == AppSettings.KEY_MANGA_LIST_BADGES ||
-				key == AppSettings.KEY_TITLE_OVER_COVER ||
-				key == AppSettings.KEY_GRID_SPACING_INCREASED
-		}.onStart { emit("") },
+		settings.observeListLook(),
 	) { mode, _, _ ->
 		mode
 	}
 
 	private fun observeFilterPair(): Flow<Pair<Set<ListFilterOption>, Set<ListFilterOption>>> = combine(
 		quickFilter.appliedOptions,
-		settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
-		settings.observeAsFlow(AppSettings.KEY_MIXED_SOURCE_NAMES) { mixedSourceNames },
-	) { applied, contentFilter, mixedSources ->
-		val global = settings.effectiveContentFilterOptions(contentFilter, mixedSources)
+		settings.observeContentFilterOptions(),
+	) { applied, global ->
 		applied to if (global.isEmpty()) applied else applied + global
 	}
 

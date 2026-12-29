@@ -8,6 +8,7 @@
     <string name="network_error">Ağ hatası</string>
     <string name="details">Ayrıntılar</string>
     <string name="chapters">Bölümler</string>
+    <string name="chapter_short">Böl. %s</string>
     <string name="list">Liste</string>
     <string name="detailed_list">Ayrıntılı</string>
     <string name="grid">Izgara</string>
@@ -255,7 +256,6 @@
     <string name="reverse_list">Listeyi ters çevir</string>
     <string name="chapters_grid_view">Izgara görünümü</string>
     <string name="sign_in">Oturum aç</string>
-    <string name="auth_required">Bu içeriği görüntülemek için oturum açın</string>
     <string name="next">İleri</string>
     <string name="confirm">Onayla</string>
     <string name="text_clear_search_history_prompt">Tüm son arama sorguları kalıcı olarak kaldırılsın mı?</string>
@@ -264,7 +264,6 @@
     <string name="tracker_warning">Bazı cihazların sistem davranışları arka plan görevlerinin çalışmasını engelleyebilir.</string>
     <string name="queued">Sıraya alındı</string>
     <string name="chapter_is_missing">Bölüm eksik</string>
-    <string name="auth_not_supported_by">%s üzerinde oturum açma desteklenmiyor</string>
     <string name="text_clear_cookies_prompt">Tüm kaynaklardaki oturumunuz kapatılacak</string>
     <string name="genres">Türler</string>
     <string name="state_finished">Tamamlandı</string>
@@ -588,7 +587,7 @@
     <string name="resume">Sürdür</string>
     <string name="paused">Duraklatıldı</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">Tamamlananları kaldır</string>
+    <string name="remove_completed">Tümünü kaldır</string>
     <string name="cancel_all">Tümünü iptal et</string>
     <string name="downloads_wifi_only">Yalnızca Wi-Fi ile indir</string>
     <string name="suggestion_manga">Öneri: %s</string>
@@ -598,7 +597,8 @@
     <string name="no_thanks">Hayır, teşekkürler</string>
     <string name="cancel_all_downloads_confirm">Tüm etkin indirmeler iptal edilecek, kısmen indirilen veriler silinecek</string>
     <string name="remove_completed_downloads_confirm">İndirme geçmişiniz kalıcı olarak silinecek. İndirilen dosyalar etkilenmeyecek</string>
-    <string name="text_downloads_list_holder">Hiç indirmeniz yok</string>
+    <string name="downloads_tab_active">Etkin</string>
+    <string name="no_active_downloads">Etkin indirme yok</string>
     <string name="downloads_resumed">İndirmeler sürdürüldü</string>
     <string name="downloads_paused">İndirmeler duraklatıldı</string>
     <string name="downloads_removed">İndirmeler kaldırıldı</string>
@@ -721,6 +721,7 @@
     <string name="extension_install_permission_required_title">Uygulama yüklemelerine izin ver</string>
     <string name="extension_install_permission_required_message">Uzantıları yüklemek veya güncellemek için bu uygulamaya \"Bilinmeyen uygulamaları yükle\" izni verin.</string>
     <string name="installed">Yüklü</string>
+    <string name="added">Eklenenler</string>
     <string name="extension_installed">Uzantı yüklendi</string>
     <string name="action_open">Aç</string>
     <string name="available_to_install">Yüklenebilir</string>
@@ -737,7 +738,6 @@
     <string name="upscale_open_settings">Ölçekleme ayarları</string>
     <string name="reader_optimize">Bellek kullanımını azalt</string>
     <string name="reader_optimize_summary">Daha az bellek kullanmak için ekran dışı sayfaların kalitesini düşür</string>
-    <string name="state">Durum</string>
     <string name="error_multiple_genres_not_supported">Birden fazla türe göre filtreleme bu manga kaynağı tarafından desteklenmiyor</string>
     <string name="error_multiple_states_not_supported">Birden fazla duruma göre filtreleme bu manga kaynağı tarafından desteklenmiyor</string>
     <string name="error_search_not_supported">Arama bu manga kaynağı tarafından desteklenmiyor</string>
@@ -809,6 +809,9 @@
     <string name="config_reset_confirm">Ayarlar varsayılan değerlere sıfırlansın mı? Bu işlem geri alınamaz.</string>
     <string name="use_two_pages_landscape">Yatay yönde çift sayfa düzeni kullan</string>
     <string name="auto_double_foldable">Katlanabilir ekranda otomatik çift sayfa</string>
+    <string name="swipe_friction">Sayfa kaydırma direnci</string>
+    <string name="swipe_friction_firm">Sert</string>
+    <string name="swipe_friction_firmest">En sert</string>
     <string name="two_page_scroll_sensitivity">Çift sayfa kaydırma hassasiyeti</string>
     <string name="webtoon_zoom">Webtoon yakınlaştırma</string>
     <string name="webtoon_zoom_summary">Webtoon modunda kıstırma hareketi veya çift dokunuşla yakınlaştırmaya izin ver</string>
@@ -985,6 +988,10 @@
     <string name="all_languages">Tüm diller</string>
     <string name="screenshots_block_incognito">Gizli moddayken engelle</string>
     <string name="crop_pages">Sayfaları kırp</string>
+    <string name="reader_bar_many_title">6\'dan fazla düğme</string>
+    <string name="reader_bar_many_text">Ekran boyutunuza bağlı olarak okuyucu çubuğu sıkışık görünebilir ve sayfa kaydırıcısı çok kısalabilir</string>
+    <string name="reader_control_browser_summary">Yalnızca çevrimiçi içerikler</string>
+    <string name="reader_control_crop_summary">Geçerli okuma modu için kırpmayı açar veya kapatır</string>
     <string name="double_tap_zoom">Çift dokunuş yakınlaştırması</string>
     <string name="double_tap_zoom_summary">Sayfalı modda çift dokunuşun ne kadar yakınlaştıracağı</string>
     <string name="double_tap_zoom_standard">Standart</string>
@@ -1030,6 +1037,8 @@
     <string name="invalid_proxy_configuration">Geçersiz vekil sunucu yapılandırması</string>
     <string name="show_quick_filters">Hızlı filtreleri göster</string>
     <string name="show_quick_filters_summary">Manga listelerini belirli ölçütlere göre filtreleme imkânı sunar</string>
+    <string name="remember_filters">Filtreleri hatırla</string>
+    <string name="remember_filters_summary">Uygulama kapatıldıktan sonra seçili hızlı filtreleri koru</string>
     <string name="sfw">Güvenli</string>
     <string name="content_warning_mixed">Karma</string>
     <string name="show_extensions">Uzantıları göster</string>
@@ -1063,17 +1072,13 @@
     <string name="popular_in_week">Bu hafta popüler</string>
     <string name="popular_in_month">Bu ay popüler</string>
     <string name="popular_in_year">Bu yıl popüler</string>
-    <string name="original_language">Orijinal dil</string>
     <string name="original_cover">Orijinal kapak</string>
     <string name="copied_to_clipboard">Panoya kopyalandı</string>
     <string name="year">Yıl</string>
-    <string name="demographics">Hedef kitle</string>
     <string name="demographic_shounen">Shounen</string>
     <string name="demographic_shoujo">Shoujo</string>
     <string name="demographic_seinen">Seinen</string>
     <string name="demographic_josei">Josei</string>
-    <string name="years">Yıllar</string>
-    <string name="any">Tümü</string>
     <string name="filter_search_warning">Bu kaynak filtreli aramayı desteklemiyor. Filtreleriniz temizlendi</string>
     <string name="demographic_kodomo">Kodomo</string>
     <string name="content_type_one_shot">Tek bölümlük</string>
@@ -1245,10 +1250,14 @@
     <string name="main_screen_fab_summary">Tek dokunuşla okumaya devam etmenizi sağlar. Gizli moddayken veya geçmiş boşken görünmez</string>
     <string name="error_corrupted_zip">Bozuk ZIP arşivi (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Discord bağlantısı</string>
+    <string name="discord_app_active">Discord uygulaması üzerinden etkin, oturum açmak gerekmez</string>
+    <string name="discord_app_missing">Discord uygulaması bulunamadı. Yüklemek için dokunun</string>
+    <string name="discord_app_outdated">Discord uygulamanız bunun için çok eski. Güncellemek için dokunun</string>
+    <string name="discord_app_unavailable">Discord uygulamasına ulaşılamıyor. Uygulamayı açıp oturum açtığınızdan emin olun</string>
     <string name="discord_rpc_summary">Okuma durumunuzu Discord\'da gösterin</string>
     <string name="discord_rpc_description">ShotenSauce\'da manga okuyor - manga okumak için bir uygulama</string>
     <string name="reading_s">%s okuyor</string>
-    <string name="read_on_s">%s üzerinde oku</string>
     <string name="rpc_skip_nsfw_summary">Yetişkin içerik için RPC kullanma</string>
     <string name="unavailable">Kullanılamıyor</string>
     <string name="manga_restricted_description">Bu manga bu kaynakta okunamıyor. Başka kaynaklarda aramayı veya daha fazla bilgi için tarayıcıda açmayı deneyin</string>
@@ -1279,7 +1288,6 @@
     <string name="developer_status_blocked">Engellendi</string>
     <string name="developer_status_error">Hata</string>
     <string name="developer_status_passed">Geçti</string>
-    <string name="developer_status_skipped">Atlandı</string>
     <string name="private_extensions">Korumalı alan uzantıları</string>
     <string name="private_extensions_summary">Uzantıları uygulamanın korumalı alan depolamasına yükler. Sistem kurulum izni gerekmez, güncellemeler otomatik yapılır ve uzantılar diğer uygulamalara görünmez.</string>
     <string name="private_extensions_migration_title">Korumalı alan moduna geçilsin mi?</string>
@@ -1434,4 +1442,5 @@
     <string name="memory_usage_pattern">%1$s - %2$s</string>
     <string name="new_chapters_pattern">%1$s: %2$d</string>
     <string name="rating">Puan</string>
+    <string name="state">Durum</string>
 </resources>

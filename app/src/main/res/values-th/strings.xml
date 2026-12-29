@@ -8,6 +8,7 @@
     <string name="network_error">ข้อผิดพลาดเครือข่าย</string>
     <string name="details">รายละเอียด</string>
     <string name="chapters">ตอน</string>
+    <string name="chapter_short">ตอนที่ %s</string>
     <string name="list">รายการ</string>
     <string name="detailed_list">แบบละเอียด</string>
     <string name="grid">ตาราง</string>
@@ -255,7 +256,6 @@
     <string name="reverse_list">เรียงย้อนกลับ</string>
     <string name="chapters_grid_view">มุมมองตาราง</string>
     <string name="sign_in">ลงชื่อเข้าใช้</string>
-    <string name="auth_required">ลงชื่อเข้าใช้เพื่อดูเนื้อหานี้</string>
     <string name="next">ถัดไป</string>
     <string name="confirm">ยืนยัน</string>
     <string name="text_clear_search_history_prompt">ลบคำค้นหาล่าสุดทั้งหมดอย่างถาวรใช่ไหม</string>
@@ -264,7 +264,6 @@
     <string name="tracker_warning">อุปกรณ์บางรุ่นมีการจัดการระบบต่างกัน ซึ่งอาจกระทบการทำงานเบื้องหลัง</string>
     <string name="queued">อยู่ในคิว</string>
     <string name="chapter_is_missing">ไม่พบตอนนี้</string>
-    <string name="auth_not_supported_by">%s ไม่รองรับการเข้าสู่ระบบ</string>
     <string name="text_clear_cookies_prompt">ระบบจะออกจากระบบในทุกแหล่งที่มา</string>
     <string name="genres">แนว</string>
     <string name="state_finished">จบแล้ว</string>
@@ -587,7 +586,7 @@
     <string name="resume">ทำต่อ</string>
     <string name="paused">พักไว้</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">ลบรายการที่เสร็จแล้ว</string>
+    <string name="remove_completed">ลบทั้งหมด</string>
     <string name="cancel_all">ยกเลิกทั้งหมด</string>
     <string name="downloads_wifi_only">ดาวน์โหลดผ่าน Wi-Fi เท่านั้น</string>
     <string name="suggestion_manga">แนะนำ: %s</string>
@@ -597,7 +596,8 @@
     <string name="no_thanks">ไม่ล่ะ ขอบคุณ</string>
     <string name="cancel_all_downloads_confirm">การดาวน์โหลดที่กำลังทำงานทั้งหมดจะถูกยกเลิก และข้อมูลที่โหลดค้างไว้จะสูญหาย</string>
     <string name="remove_completed_downloads_confirm">ประวัติการดาวน์โหลดจะถูกลบถาวร แต่ไฟล์ที่ดาวน์โหลดไว้จะไม่ถูกลบ</string>
-    <string name="text_downloads_list_holder">ยังไม่มีรายการดาวน์โหลด</string>
+    <string name="downloads_tab_active">กำลังทำงาน</string>
+    <string name="no_active_downloads">ไม่มีการดาวน์โหลดที่กำลังทำงาน</string>
     <string name="downloads_resumed">ดาวน์โหลดต่อแล้ว</string>
     <string name="downloads_paused">พักการดาวน์โหลดแล้ว</string>
     <string name="downloads_removed">ลบรายการดาวน์โหลดแล้ว</string>
@@ -720,6 +720,7 @@
     <string name="extension_install_permission_required_title">อนุญาตการติดตั้งแอป</string>
     <string name="extension_install_permission_required_message">เปิดสิทธิ์ \"ติดตั้งแอปที่ไม่รู้จัก\" ให้แอปนี้เพื่อติดตั้งหรืออัปเดตส่วนขยาย</string>
     <string name="installed">ติดตั้งแล้ว</string>
+    <string name="added">เพิ่มแล้ว</string>
     <string name="extension_installed">ติดตั้งส่วนขยายแล้ว</string>
     <string name="action_open">เปิด</string>
     <string name="available_to_install">พร้อมให้ติดตั้ง</string>
@@ -736,7 +737,6 @@
     <string name="upscale_open_settings">ตั้งค่าการอัปสเกล</string>
     <string name="reader_optimize">ลดการใช้หน่วยความจำ</string>
     <string name="reader_optimize_summary">ลดคุณภาพของหน้าที่อยู่นอกจอเพื่อประหยัดหน่วยความจำ</string>
-    <string name="state">สถานะ</string>
     <string name="error_multiple_genres_not_supported">แหล่งที่มานี้ไม่รองรับการกรองหลายแนวพร้อมกัน</string>
     <string name="error_multiple_states_not_supported">แหล่งที่มานี้ไม่รองรับการกรองหลายสถานะพร้อมกัน</string>
     <string name="error_search_not_supported">แหล่งที่มานี้ไม่รองรับการค้นหา</string>
@@ -807,6 +807,9 @@
     <string name="config_reset_confirm">รีเซ็ตการตั้งค่ากลับเป็นค่าเริ่มต้นใช่ไหม หากทำแล้วจะย้อนกลับไม่ได้</string>
     <string name="use_two_pages_landscape">แสดงหน้าคู่ในแนวนอน</string>
     <string name="auto_double_foldable">หน้าคู่อัตโนมัติบนจอพับ</string>
+    <string name="swipe_friction">แรงต้านการปัดหน้า</string>
+    <string name="swipe_friction_firm">หนืด</string>
+    <string name="swipe_friction_firmest">หนืดที่สุด</string>
     <string name="two_page_scroll_sensitivity">ความไวการเลื่อนแบบหน้าคู่</string>
     <string name="webtoon_zoom">ซูมในโหมดเว็บตูน</string>
     <string name="webtoon_zoom_summary">อนุญาตให้จีบนิ้วหรือแตะสองครั้งเพื่อซูมในโหมดเว็บตูน</string>
@@ -978,6 +981,10 @@
     <string name="all_languages">ทุกภาษา</string>
     <string name="screenshots_block_incognito">บล็อกในโหมดไม่ระบุตัวตน</string>
     <string name="crop_pages">ตัดขอบหน้า</string>
+    <string name="reader_bar_many_title">มีมากกว่า 6 ปุ่ม</string>
+    <string name="reader_bar_many_text">แถบเครื่องมือตัวอ่านอาจดูแน่นและแถบเลื่อนหน้าอาจสั้นมาก ขึ้นอยู่กับขนาดหน้าจอของคุณ</string>
+    <string name="reader_control_browser_summary">เฉพาะเรื่องออนไลน์เท่านั้น</string>
+    <string name="reader_control_crop_summary">เปิดหรือปิดการตัดขอบสำหรับโหมดการอ่านปัจจุบัน</string>
     <string name="double_tap_zoom">แตะสองครั้งเพื่อซูม</string>
     <string name="double_tap_zoom_summary">ระดับการซูมเมื่อแตะสองครั้งในโหมดอ่านทีละหน้า</string>
     <string name="double_tap_zoom_standard">มาตรฐาน</string>
@@ -1023,6 +1030,8 @@
     <string name="invalid_proxy_configuration">การตั้งค่าพร็อกซีไม่ถูกต้อง</string>
     <string name="show_quick_filters">แสดงตัวกรองด่วน</string>
     <string name="show_quick_filters_summary">ช่วยให้กรองรายการเรื่องตามเงื่อนไขต่างๆ ได้สะดวกรวดเร็ว</string>
+    <string name="remember_filters">จำตัวกรอง</string>
+    <string name="remember_filters_summary">เก็บตัวกรองด่วนที่เลือกไว้หลังปิดแอป</string>
     <string name="sfw">SFW</string>
     <string name="content_warning_mixed">ผสม</string>
     <string name="show_extensions">แสดงส่วนขยาย</string>
@@ -1056,17 +1065,13 @@
     <string name="popular_in_week">ฮิตสัปดาห์นี้</string>
     <string name="popular_in_month">ฮิตเดือนนี้</string>
     <string name="popular_in_year">ฮิตปีนี้</string>
-    <string name="original_language">ภาษาต้นฉบับ</string>
     <string name="original_cover">ปกต้นฉบับ</string>
     <string name="copied_to_clipboard">คัดลอกลงคลิปบอร์ดแล้ว</string>
     <string name="year">ปี</string>
-    <string name="demographics">กลุ่มเป้าหมาย</string>
     <string name="demographic_shounen">โชเน็ง</string>
     <string name="demographic_shoujo">โชโจ</string>
     <string name="demographic_seinen">เซเน็ง</string>
     <string name="demographic_josei">โจเซ</string>
-    <string name="years">ปี</string>
-    <string name="any">ทั้งหมด</string>
     <string name="filter_search_warning">แหล่งที่มานี้ไม่รองรับการค้นหาพร้อมตัวกรอง ระบบจึงล้างตัวกรองออกแล้ว</string>
     <string name="demographic_kodomo">โคโดโมะ</string>
     <string name="content_type_one_shot">ตอนเดียวจบ</string>
@@ -1237,10 +1242,14 @@
     <string name="main_screen_fab_summary">กดอ่านต่อได้ในแตะเดียว ปุ่มนี้จะไม่แสดงในโหมดไม่ระบุตัวตนหรือเมื่อประวัติว่าง</string>
     <string name="error_corrupted_zip">ไฟล์บีบอัด ZIP เสียหาย (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">การเชื่อมต่อ Discord</string>
+    <string name="discord_app_active">ทำงานผ่านแอป Discord ไม่ต้องลงชื่อเข้าใช้</string>
+    <string name="discord_app_missing">ไม่พบแอป Discord แตะเพื่อติดตั้ง</string>
+    <string name="discord_app_outdated">แอป Discord ของคุณเก่าเกินไปสำหรับฟีเจอร์นี้ แตะเพื่ออัปเดต</string>
+    <string name="discord_app_unavailable">เข้าถึงแอป Discord ไม่ได้ เปิดแอปและตรวจสอบว่าคุณลงชื่อเข้าใช้แล้ว</string>
     <string name="discord_rpc_summary">แสดงสถานะการอ่านของคุณบน Discord</string>
     <string name="discord_rpc_description">ดาวน์โหลด DropSauce บน GitHub</string>
     <string name="reading_s">กำลังอ่าน %s</string>
-    <string name="read_on_s">อ่านบน %s</string>
     <string name="rpc_skip_nsfw_summary">ไม่แสดงสถานะ RPC สำหรับเนื้อหา 18+</string>
     <string name="unavailable">ไม่พร้อมใช้งาน</string>
     <string name="manga_restricted_description">เรื่องนี้ไม่พร้อมให้อ่านจากแหล่งที่มานี้ ลองค้นหาในแหล่งอื่นหรือเปิดในเบราว์เซอร์เพื่อดูรายละเอียด</string>
@@ -1271,7 +1280,6 @@
     <string name="developer_status_blocked">ถูกบล็อก</string>
     <string name="developer_status_error">ผิดพลาด</string>
     <string name="developer_status_passed">ผ่าน</string>
-    <string name="developer_status_skipped">ข้าม</string>
     <string name="private_extensions">ส่วนขยายแบบแซนด์บ็อกซ์</string>
     <string name="private_extensions_summary">ติดตั้งส่วนขยายไว้ในพื้นที่แยกของแอปเอง ไม่ต้องขอสิทธิ์ติดตั้งของระบบ อัปเดตอัตโนมัติ และแอปอื่นมองไม่เห็น</string>
     <string name="private_extensions_migration_title">สลับไปโหมดแซนด์บ็อกซ์ไหม</string>
@@ -1414,4 +1422,5 @@
     </plurals>
     <string name="use_system_font">ใช้ฟอนต์ของระบบ</string>
     <string name="use_system_font_summary">ไม่แนะนำ — แทนที่ฟอนต์ของแอปด้วยฟอนต์ของอุปกรณ์ ซึ่งอาจส่งผลต่อการจัดวางข้อความ</string>
+    <string name="state">สถานะ</string>
 </resources>

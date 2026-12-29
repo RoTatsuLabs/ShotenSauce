@@ -1,9 +1,7 @@
 package org.koitharu.kotatsu.settings.tracking
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -40,9 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -72,7 +68,6 @@ import org.koitharu.kotatsu.scrobbling.autotrack.AutoTrackWorker
 import org.koitharu.kotatsu.scrobbling.autotrack.AutoTracker
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.GroupItemPosition
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
@@ -104,23 +99,15 @@ class TrackReviewFragment : BaseComposeSettingsFragment(R.string.auto_track_revi
 
 	private val entries = MutableStateFlow<List<Entry>>(emptyList())
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val items by entries.collectAsState()
-				ReviewScreen(
-					entries = items,
-					imageLoader = coil,
-					onLinkAll = ::confirmLinkAll,
-					onPick = { router.showScrobblingSelectorSheet(it.manga, it.service) },
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val items by entries.collectAsState()
+		ReviewScreen(
+			entries = items,
+			imageLoader = coil,
+			onLinkAll = ::confirmLinkAll,
+			onPick = { router.showScrobblingSelectorSheet(it.manga, it.service) },
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

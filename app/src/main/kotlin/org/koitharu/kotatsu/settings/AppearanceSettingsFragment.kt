@@ -2,15 +2,8 @@ package org.koitharu.kotatsu.settings
 
 import android.content.SharedPreferences
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_WEAK
-import androidx.biometric.BiometricManager.Authenticators.DEVICE_CREDENTIAL
-import androidx.biometric.BiometricManager.BIOMETRIC_SUCCESS
-import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -42,20 +35,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.os.AppShortcutManager
-import org.koitharu.kotatsu.core.prefs.AppProtectionTimeout
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ColorScheme
 import org.koitharu.kotatsu.core.prefs.ListMode
-import org.koitharu.kotatsu.core.prefs.ScreenshotsPolicy
 import org.koitharu.kotatsu.core.prefs.SearchSuggestionType
 import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.core.util.LocaleComparator
@@ -71,8 +60,6 @@ import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.utils.TagsAutoCompleteProvider
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ColorSchemePickerRow
-import org.koitharu.kotatsu.settings.compose.DropSauceFonts
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
@@ -90,7 +77,6 @@ import org.koitharu.kotatsu.settings.compose.rememberReadingIndicatorPref
 import org.koitharu.kotatsu.settings.compose.rememberStringPref
 import org.koitharu.kotatsu.settings.compose.rememberStringSetPref
 import org.koitharu.kotatsu.settings.nav.NavConfigFragment
-import org.koitharu.kotatsu.settings.protect.showProtectMethodDialog
 import javax.inject.Inject
 import org.koitharu.kotatsu.list.ui.GridColumns
 
@@ -109,7 +95,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 	@Inject
 	lateinit var tagsCompletionProvider: TagsAutoCompleteProvider
 
-	private var pendingProtectState: Boolean? = null
 	private var isHandlingThemeSwitch = false
 
 	// Mirror the legacy fragment behavior: color / AMOLED toggles must trigger an activity
@@ -136,10 +121,6 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 			}
 			AppSettings.KEY_COLOR_THEME,
 			AppSettings.KEY_UI_SCALE -> {
-				activityRecreationHandle.recreateAll()
-			}
-			AppSettings.KEY_USE_SYSTEM_FONT -> {
-				DropSauceFonts.useSystemFont = settings.isSystemFontEnabled
 				activityRecreationHandle.recreateAll()
 			}
 			AppSettings.KEY_APP_LOCALE -> {
@@ -184,43 +165,34 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 		)
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				AppearanceScreen(
-					tagsProvider = tagsCompletionProvider,
-					dynamicShortcutsAvailable = appShortcutManager.isDynamicShortcutsAvailable(),
-					onThemeChoiceSelected = ::onThemeChoiceSelected,
-					onOpenDetailsAppearance = {
-						(activity as? SettingsActivity)?.openFragment(
-							PreviewSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenFonts = {
-						(activity as? SettingsActivity)?.openFragment(
-							FontSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenNavConfig = {
-						(activity as? SettingsActivity)?.openFragment(
-							NavConfigFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onProtectToggle = ::onProtectToggle,
+	@Composable
+	override fun Content() {
+		AppearanceScreen(
+			tagsProvider = tagsCompletionProvider,
+			dynamicShortcutsAvailable = appShortcutManager.isDynamicShortcutsAvailable(),
+			onThemeChoiceSelected = ::onThemeChoiceSelected,
+			onOpenDetailsAppearance = {
+				(activity as? SettingsActivity)?.openFragment(
+					PreviewSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
 				)
-			}
-		}
+			},
+			onOpenFonts = {
+				(activity as? SettingsActivity)?.openFragment(
+					FontSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+			onOpenNavConfig = {
+				(activity as? SettingsActivity)?.openFragment(
+					NavConfigFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -230,66 +202,9 @@ class AppearanceSettingsFragment : BaseComposeSettingsFragment(R.string.appearan
 
 	override fun onDestroyView() {
 		settings.unsubscribe(prefListener)
-		if (pendingProtectState != null) {
-			pendingProtectState = null
-		}
 		super.onDestroyView()
 	}
 
-	private fun isAuthenticationSupported(): Boolean {
-		val manager = context?.let { BiometricManager.from(it) } ?: return false
-		return manager.canAuthenticate(BIOMETRIC_WEAK or DEVICE_CREDENTIAL) == BIOMETRIC_SUCCESS
-	}
-
-	/**
-	 * Entry point for the "Require unlock" switch. Turning it off clears any PIN and disables the
-	 * lock; turning it on opens the M3E method chooser (device auth vs. custom PIN).
-	 */
-	private fun onProtectToggle(enable: Boolean) {
-		if (!enable) {
-			settings.isAppProtectionEnabled = false
-			settings.clearAppPassword()
-			return
-		}
-		showProtectMethodDialog(
-			activity = requireActivity(),
-			deviceAuthSupported = isAuthenticationSupported(),
-			onSelectDevice = { startProtectionAuthentication(true) },
-			onPinConfirmed = { pin ->
-				settings.setAppPassword(pin)
-				settings.isAppProtectionEnabled = true
-			},
-		)
-	}
-
-	private fun startProtectionAuthentication(requestedState: Boolean): Boolean {
-		if (!isAuthenticationSupported() || !isAdded) return false
-		val executor = context?.let { ContextCompat.getMainExecutor(it) } ?: return false
-		pendingProtectState = requestedState
-		val prompt = BiometricPrompt(this, executor, object : BiometricPrompt.AuthenticationCallback() {
-			override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-				val state = pendingProtectState ?: return
-				// Device/biometric mode — make sure no stale PIN keeps this in PIN mode.
-				settings.clearAppPassword()
-				settings.isAppProtectionEnabled = state
-				pendingProtectState = null
-			}
-
-			override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-				// keep current state on failure — read-back triggers Compose re-render via
-				// the SharedPreferences listener.
-				pendingProtectState = null
-			}
-		})
-		val promptInfo = BiometricPrompt.PromptInfo.Builder()
-			.setTitle(getString(R.string.app_name))
-			.setSubtitle(getString(R.string.require_unlock))
-			.setAllowedAuthenticators(BIOMETRIC_WEAK or DEVICE_CREDENTIAL)
-			.setConfirmationRequired(false)
-			.build()
-		prompt.authenticate(promptInfo)
-		return true
-	}
 }
 
 @Composable
@@ -300,7 +215,6 @@ private fun AppearanceScreen(
 	onOpenDetailsAppearance: () -> Unit,
 	onOpenFonts: () -> Unit,
 	onOpenNavConfig: () -> Unit,
-	onProtectToggle: (Boolean) -> Unit,
 ) {
 	val ctx = LocalContext.current
 
@@ -324,16 +238,15 @@ private fun AppearanceScreen(
 	var blurCovers by rememberBooleanPref(AppSettings.KEY_BLUR_SENSITIVE_COVERS, false)
 	var blurGenres by rememberStringPref(AppSettings.KEY_BLUR_COVER_GENRES, "")
 	var showBlurGenres by remember { mutableStateOf(false) }
-	var useSystemFont by rememberBooleanPref(AppSettings.KEY_USE_SYSTEM_FONT, false)
 	var hapticFeedback by rememberBooleanPref(AppSettings.KEY_HAPTIC_FEEDBACK, true)
 	var hideStatusBar by rememberBooleanPref(AppSettings.KEY_HIDE_STATUS_BAR, false)
 	var locale by rememberStringPref(AppSettings.KEY_APP_LOCALE, "")
 	var coverColors by rememberBooleanPref(AppSettings.KEY_DETAILS_COVER_COLOR, true)
-	var panoramaCover by rememberBooleanPref(AppSettings.KEY_DETAILS_PANORAMA_COVER, true)
 	var timeFormat by rememberStringPref(AppSettings.KEY_TIME_FORMAT, org.koitharu.kotatsu.core.util.TimeFormat.SYSTEM)
 	var listMode by rememberStringPref(AppSettings.KEY_LIST_MODE, ListMode.GRID.name)
 	var gridSize by rememberIntPref(AppSettings.KEY_GRID_SIZE, 100)
 	var quickFilter by rememberBooleanPref(AppSettings.KEY_QUICK_FILTER, true)
+	var rememberFilters by rememberBooleanPref(AppSettings.KEY_REMEMBER_FILTERS, false)
 	var listCheckpoint by rememberBooleanPref(AppSettings.KEY_LIST_CHECKPOINT, true)
 	var hideFavourites by rememberBooleanPref(AppSettings.KEY_HIDE_FAVOURITES_IN_BROWSE, false)
 	var hideDuplicates by rememberBooleanPref(AppSettings.KEY_HIDE_DUPLICATES_IN_BROWSE, false)
@@ -350,15 +263,6 @@ private fun AppearanceScreen(
 	var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
 	var dynamicShortcuts by rememberBooleanPref(AppSettings.KEY_SHORTCUTS, true)
 
-	var protectApp by rememberBooleanPref(AppSettings.KEY_PROTECT_APP, false)
-	var protectAppTimeout by rememberStringPref(
-		AppSettings.KEY_PROTECT_APP_TIMEOUT,
-		AppProtectionTimeout.INSTANT.name,
-	)
-	var screenshotsPolicy by rememberStringPref(
-		AppSettings.KEY_SCREENSHOTS_POLICY,
-		ScreenshotsPolicy.BLOCK_INCOGNITO.name,
-	)
 
 	SettingsScaffold {
 		item {
@@ -470,16 +374,6 @@ private fun AppearanceScreen(
 						subtitle = stringResource(R.string.details_cover_color_summary),
 						checked = coverColors,
 						onCheckedChange = { coverColors = it },
-						icon = R.drawable.ic_eye,
-						shape = pos.shape,
-					)
-				}
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.details_panorama_cover),
-						subtitle = stringResource(R.string.details_panorama_cover_summary),
-						checked = panoramaCover,
-						onCheckedChange = { panoramaCover = it },
 						icon = R.drawable.ic_eye,
 						shape = pos.shape,
 					)
@@ -601,6 +495,17 @@ private fun AppearanceScreen(
 						icon = R.drawable.ic_filter_menu,
 
 						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.remember_filters),
+						subtitle = stringResource(R.string.remember_filters_summary),
+						checked = rememberFilters,
+						onCheckedChange = { rememberFilters = it },
+						icon = R.drawable.ic_save_clock,
+						shape = pos.shape,
+						enabled = quickFilter,
 					)
 				}
 				item { pos ->
@@ -856,76 +761,6 @@ private fun AppearanceScreen(
 			}
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
-		item {
-			// PIN works without a device screen lock, so the option is always available; the method
-			// chooser greys out the device-auth choice when biometric/credential auth is unsupported.
-			val protectAppSummary = stringResource(R.string.require_unlock_summary)
-			val protectTimeoutEntries = remember {
-				AppProtectionTimeout.entries.map { ctx.getString(it.titleResId) }
-			}
-			val protectTimeoutValues = remember { AppProtectionTimeout.entries.names().toList() }
-			val screenshotsPolicyEntries = remember {
-				ctx.resources.getStringArray(R.array.screenshots_policy).toList()
-			}
-			val screenshotsPolicyValues = remember { ScreenshotsPolicy.entries.names().toList() }
-			SettingsGroup(title = stringResource(R.string.privacy)) {
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.require_unlock),
-						subtitle = protectAppSummary,
-						checked = protectApp,
-						onCheckedChange = { requested ->
-							// The actual pref write happens in the fragment's callback after the
-							// user picks a lock method (or confirms a PIN).
-							onProtectToggle(requested)
-						},
-						icon = R.drawable.ic_lock,
-
-						shape = pos.shape,
-					)
-				}
-				item { pos ->
-					ListSettingsItem(
-						title = stringResource(R.string.require_unlock_after),
-						entries = protectTimeoutEntries,
-						entryValues = protectTimeoutValues,
-						selectedValue = protectAppTimeout,
-						onValueChange = { protectAppTimeout = it },
-						icon = R.drawable.ic_timer,
-
-						shape = pos.shape,
-						enabled = protectApp,
-					)
-				}
-				item { pos ->
-					ListSettingsItem(
-						title = stringResource(R.string.screenshots_policy),
-						entries = screenshotsPolicyEntries,
-						entryValues = screenshotsPolicyValues,
-						selectedValue = screenshotsPolicy,
-						onValueChange = { screenshotsPolicy = it },
-						icon = R.drawable.ic_eye,
-						
-						shape = pos.shape,
-					)
-				}
-			}
-		}
-		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
-		item {
-			SettingsGroup(title = stringResource(R.string.advanced)) {
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.use_system_font),
-						subtitle = stringResource(R.string.use_system_font_summary),
-						checked = useSystemFont,
-						onCheckedChange = { useSystemFont = it },
-						icon = R.drawable.ic_system_font,
-						shape = pos.shape,
-					)
-				}
-			}
-		}
 		item { Spacer(Modifier.height(24.dp).fillMaxWidth()) }
 	}
 }

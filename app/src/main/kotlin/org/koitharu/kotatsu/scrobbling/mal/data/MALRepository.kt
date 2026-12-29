@@ -1,10 +1,9 @@
 package org.koitharu.kotatsu.scrobbling.mal.data
 
-import org.koitharu.kotatsu.scrobbling.common.data.deleteRemote
 import android.content.Context
-import android.util.Base64
 import dagger.hilt.android.qualifiers.ApplicationContext
 import okhttp3.FormBody
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -17,9 +16,11 @@ import org.koitharu.kotatsu.parsers.util.json.getStringOrNull
 import org.koitharu.kotatsu.parsers.util.json.toStringSet
 import org.koitharu.kotatsu.parsers.util.json.mapJSONNotNull
 import org.koitharu.kotatsu.parsers.util.parseJson
-import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerRepository
+import org.koitharu.kotatsu.scrobbling.common.data.BaseScrobblerRepository
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerStorage
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblingEntity
+import org.koitharu.kotatsu.scrobbling.common.data.deleteRemote
+import org.koitharu.kotatsu.scrobbling.common.data.randomBase64Url
 import org.koitharu.kotatsu.scrobbling.common.domain.isTitleMatch
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaInfo
@@ -32,7 +33,6 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerType
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerUser
 import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerListEntry
-import java.security.SecureRandom
 import java.time.LocalDate
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -47,14 +47,14 @@ private val NOVEL_MEDIA_TYPES = setOf("novel", "light_novel")
 @Singleton
 class MALRepository @Inject constructor(
 	@ApplicationContext context: Context,
-	@ScrobblerType(ScrobblerService.MAL) private val okHttp: OkHttpClient,
-	@ScrobblerType(ScrobblerService.MAL) private val storage: ScrobblerStorage,
-	private val db: MangaDatabase,
+	@ScrobblerType(ScrobblerService.MAL) okHttp: OkHttpClient,
+	@ScrobblerType(ScrobblerService.MAL) storage: ScrobblerStorage,
+	db: MangaDatabase,
 	private val settings: AppSettings,
-) : ScrobblerRepository {
+) : BaseScrobblerRepository(ScrobblerService.MAL, okHttp, storage, db) {
 
 	private val clientId = context.getString(R.string.mal_clientId)
-	private val codeVerifier: String by lazy(::generateCodeVerifier)
+	private val codeVerifier: String by lazy { randomBase64Url(50) }
 
 	override val oauthUrl: String
 		get() = "$BASE_WEB_URL/v1/oauth2/authorize?" +
@@ -63,14 +63,6 @@ class MALRepository @Inject constructor(
 			"&redirect_uri=$REDIRECT_URI" +
 			"&code_challenge=$codeVerifier" +
 			"&code_challenge_method=plain"
-
-	override val isAuthorized: Boolean
-		get() = storage.accessToken != null
-
-	override val cachedUser: ScrobblerUser?
-		get() {
-			return storage.user
-		}
 
 	override suspend fun authorize(code: String?) {
 		val body = FormBody.Builder()
@@ -106,10 +98,6 @@ class MALRepository @Inject constructor(
 		okHttp.deleteRemote("$BASE_API_URL/manga/${entity.targetId}/my_list_status")
 	}
 
-	override suspend fun unregister(mangaId: Long) {
-		return db.getScrobblingDao().delete(ScrobblerService.MAL.id, mangaId)
-	}
-
 	/**
 	 * MAL's search has no media type parameter, so the type is filtered out of each page here. That
 	 * makes a page yield fewer than [MANGA_PAGE_SIZE] items, which the caller's offset-based paging
@@ -137,19 +125,13 @@ class MALRepository @Inject constructor(
 		}
 	}
 
-	override suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo {
-		val url = BASE_API_URL.toHttpUrl().newBuilder()
-			.addPathSegment("manga")
-			.addPathSegment(id.toString())
-			.addQueryParameter(
-				"fields",
+	override suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo =
+		ScrobblerMangaInfo(
+			getManga(
+				id,
 				"synopsis,num_chapters,genres,alternative_titles,authors{first_name,last_name},status,start_date,mean,nsfw,media_type",
-			)
-			.build()
-		val request = Request.Builder().url(url)
-		val response = okHttp.newCall(request.build()).await().parseJson()
-		return ScrobblerMangaInfo(response)
-	}
+			),
+		)
 
 	override suspend fun createRate(mangaId: Long, scrobblerMangaId: Long): Boolean {
 		// MAL has no create endpoint, only a blind PUT that would zero the score and force "reading",
@@ -161,45 +143,20 @@ class MALRepository @Inject constructor(
 		val body = FormBody.Builder()
 			.add("status", "reading")
 			.add("score", "0")
-		val url = BASE_API_URL.toHttpUrl().newBuilder()
-			.addPathSegment("manga")
-			.addPathSegment(scrobblerMangaId.toString())
-			.addPathSegment("my_list_status")
-			.addQueryParameter("fields", "synopsis")
-			.build()
-		val request = Request.Builder()
-			.url(url)
-			.put(body.build())
-			.build()
-		val response = okHttp.newCall(request).await().parseJson()
-		saveRate(response, mangaId, scrobblerMangaId)
+		val url = mangaUrl(scrobblerMangaId).addQueryParameter("fields", "synopsis")
+		putListStatus(mangaId, scrobblerMangaId, body, url)
 		return false
 	}
 
 	override suspend fun refreshRate(entity: ScrobblingEntity): ScrobblingEntity {
-		val url = BASE_API_URL.toHttpUrl().newBuilder()
-			.addPathSegment("manga")
-			.addPathSegment(entity.targetId.toString())
-			.addQueryParameter("fields", "my_list_status")
-			.build()
-		val response = okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson()
+		val response = getManga(entity.targetId, "my_list_status")
 		return saveRate(response.getJSONObject("my_list_status"), entity.mangaId, entity.targetId)
 	}
 
 	override suspend fun updateRate(rateId: Int, mangaId: Long, chapter: Int) {
 		val body = FormBody.Builder()
 			.add("num_chapters_read", chapter.toString())
-		val url = BASE_API_URL.toHttpUrl().newBuilder()
-			.addPathSegment("manga")
-			.addPathSegment(rateId.toString())
-			.addPathSegment("my_list_status")
-			.build()
-		val request = Request.Builder()
-			.url(url)
-			.put(body.build())
-			.build()
-		val response = okHttp.newCall(request).await().parseJson()
-		saveRate(response, mangaId, rateId.toLong())
+		putListStatus(mangaId, rateId.toLong(), body)
 	}
 
 	override suspend fun updateRate(
@@ -210,39 +167,49 @@ class MALRepository @Inject constructor(
 		comment: String?,
 		setStartDate: Boolean,
 		setFinishDate: Boolean,
+		chapter: Int?,
 	) {
 		val body = FormBody.Builder()
 			.add("status", status.toString())
 			.add("score", rating.toInt().toString())
 			.add("comments", comment.orEmpty())
+		if (chapter != null) {
+			body.add("num_chapters_read", chapter.toString())
+		}
 		if (setStartDate) {
 			body.add("start_date", LocalDate.now().toString())
 		}
 		if (setFinishDate) {
 			body.add("finish_date", LocalDate.now().toString())
 		}
-		val url = BASE_API_URL.toHttpUrl().newBuilder()
-			.addPathSegment("manga")
-			.addPathSegment(rateId.toString())
-			.addPathSegment("my_list_status")
-			.build()
-		val request = Request.Builder()
-			.url(url)
-			.put(body.build())
-			.build()
-		val response = okHttp.newCall(request).await().parseJson()
-		saveRate(response, mangaId, rateId.toLong())
+		putListStatus(mangaId, rateId.toLong(), body)
 	}
 
 	/** `null` when the series is not on the user's list yet, in which case MAL omits `my_list_status`. */
-	private suspend fun findExistingRate(scrobblerMangaId: Long): JSONObject? {
-		val url = BASE_API_URL.toHttpUrl().newBuilder()
-			.addPathSegment("manga")
-			.addPathSegment(scrobblerMangaId.toString())
-			.addQueryParameter("fields", "my_list_status")
+	private suspend fun findExistingRate(scrobblerMangaId: Long): JSONObject? =
+		getManga(scrobblerMangaId, "my_list_status").optJSONObject("my_list_status")
+
+	private fun mangaUrl(id: Long): HttpUrl.Builder = BASE_API_URL.toHttpUrl().newBuilder()
+		.addPathSegment("manga")
+		.addPathSegment(id.toString())
+
+	private suspend fun getManga(id: Long, fields: String): JSONObject {
+		val url = mangaUrl(id).addQueryParameter("fields", fields).build()
+		return okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson()
+	}
+
+	/** Writes [body] to the user's list on the website and stores the entry MAL answers with. */
+	private suspend fun putListStatus(
+		mangaId: Long,
+		targetId: Long,
+		body: FormBody.Builder,
+		url: HttpUrl.Builder = mangaUrl(targetId),
+	) {
+		val request = Request.Builder()
+			.url(url.addPathSegment("my_list_status").build())
+			.put(body.build())
 			.build()
-		val response = okHttp.newCall(Request.Builder().url(url).get().build()).await().parseJson()
-		return response.optJSONObject("my_list_status")
+		saveRate(okHttp.newCall(request).await().parseJson(), mangaId, targetId)
 	}
 
 	private suspend fun saveRate(
@@ -299,10 +266,6 @@ class MALRepository @Inject constructor(
 			offset += data.length()
 		}
 		return result
-	}
-
-	override fun logout() {
-		storage.clear()
 	}
 
 	private fun jsonToManga(json: JSONObject, sourceTitle: String): ScrobblerManga {
@@ -395,10 +358,4 @@ class MALRepository @Inject constructor(
 		avatar = json.getStringOrNull("picture"),
 		service = ScrobblerService.MAL,
 	)
-
-	private fun generateCodeVerifier(): String {
-		val codeVerifier = ByteArray(50)
-		SecureRandom().nextBytes(codeVerifier)
-		return Base64.encodeToString(codeVerifier, Base64.NO_WRAP or Base64.NO_PADDING or Base64.URL_SAFE)
-	}
 }

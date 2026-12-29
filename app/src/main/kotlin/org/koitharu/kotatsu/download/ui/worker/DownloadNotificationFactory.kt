@@ -1,12 +1,12 @@
 package org.koitharu.kotatsu.download.ui.worker
 
+import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import android.app.Notification
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Drawable
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -23,7 +23,6 @@ import dagger.assisted.AssistedInject
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.prefs.NotificationPrivacy
 import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.model.LocalMangaSource
@@ -150,7 +149,6 @@ class DownloadNotificationFactory @AssistedInject constructor(
 			state.localManga != null -> { // downloaded, final state
 				builder.setProgress(0, 0, false)
 				builder.setContentText(context.getString(R.string.download_complete))
-				builder.setSubText(context.getString(R.string.downloads_section_finished))
 				builder.setContentIntent(createMangaIntent(context, state.localManga.manga))
 				builder.setAutoCancel(true)
 				builder.setSmallIcon(R.drawable.general_notification)
@@ -161,10 +159,9 @@ class DownloadNotificationFactory @AssistedInject constructor(
 				builder.setWhen(System.currentTimeMillis())
 			}
 
-			state.isStopped -> {
+			state.isStopped || state.isQueued -> {
 				builder.setProgress(0, 0, false)
-				builder.setContentText(context.getString(R.string.download_waiting))
-				builder.setSubText(context.getString(R.string.downloads_section_waiting))
+				builder.setContentText(context.getString(R.string.queued))
 				builder.setCategory(NotificationCompat.CATEGORY_PROGRESS)
 				builder.setStyle(null)
 				builder.setOngoing(true)
@@ -191,7 +188,6 @@ class DownloadNotificationFactory @AssistedInject constructor(
 					builder.setContentText(percent)
 				}
 				builder.setCategory(NotificationCompat.CATEGORY_PROGRESS)
-				builder.setSubText(context.getString(R.string.downloads_section_paused))
 				builder.setStyle(null)
 				builder.setOngoing(true)
 				builder.setSmallIcon(R.drawable.ic_stat_paused)
@@ -210,7 +206,7 @@ class DownloadNotificationFactory @AssistedInject constructor(
 			state.error != null -> { // error, final state
 				builder.setProgress(0, 0, false)
 				builder.setSmallIcon(R.drawable.general_notification)
-				builder.setSubText(context.getString(R.string.download_failed))
+				builder.setSubText(context.getString(R.string.error))
 				builder.setContentText(state.errorMessage)
 				builder.setAutoCancel(true)
 				builder.setOngoing(false)
@@ -224,9 +220,8 @@ class DownloadNotificationFactory @AssistedInject constructor(
 			}
 
 			else -> {
-				builder.setProgress(state.max, state.progress, false)
-				builder.setContentText(getInfoLine(state))
-				builder.setSubText(context.getString(R.string.downloads_section_downloading))
+				builder.setProgress(state.max, state.progress, state.isIndeterminate || state.max <= 0)
+				builder.setContentText(getProgressString(state.percent, state.eta, state.isStuck))
 				builder.setCategory(NotificationCompat.CATEGORY_PROGRESS)
 				builder.setStyle(null)
 				builder.setOngoing(true)
@@ -237,40 +232,6 @@ class DownloadNotificationFactory @AssistedInject constructor(
 		return builder.build()
 	}
 
-	/** "12% · 5.3 MB / ~44 MB · 574 kB/s · 16s", the same line the downloads screen shows. */
-	private fun getInfoLine(state: DownloadState): CharSequence? {
-		val parts = ArrayList<String>(4)
-		if (state.percent >= 0f) {
-			parts += context.getString(R.string.percent_string_pattern, (state.percent * 100).format())
-		}
-		if (state.downloadedBytes > 0L) {
-			parts += if (state.estimatedBytes > state.downloadedBytes) {
-				context.getString(
-					R.string.download_size_estimate,
-					Formatter.formatFileSize(context, state.downloadedBytes),
-					Formatter.formatFileSize(context, state.estimatedBytes),
-				)
-			} else {
-				Formatter.formatFileSize(context, state.downloadedBytes)
-			}
-		}
-		if (state.speed > 0L) {
-			parts += context.getString(R.string.download_speed_format, Formatter.formatFileSize(context, state.speed))
-		}
-		if (state.isStuck) {
-			parts += context.getString(R.string.stuck)
-		} else if (state.eta > 0L) {
-			val seconds = ((state.eta - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
-			parts += when {
-				seconds < 60L -> "${seconds}s"
-				seconds < 3600L -> "${seconds / 60}m%02ds".format(seconds % 60)
-				else -> "${seconds / 3600}h%02dm".format(seconds % 3600 / 60)
-			}
-		}
-		return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
-	}
-
-	@Suppress("unused")
 	private fun getProgressString(percent: Float, eta: Long, isStuck: Boolean): CharSequence? {
 		val percentString = if (percent >= 0f) {
 			context.getString(R.string.percent_string_pattern, (percent * 100).format())

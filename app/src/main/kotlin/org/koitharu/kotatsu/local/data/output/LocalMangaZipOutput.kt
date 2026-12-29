@@ -7,7 +7,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.internal.closeQuietly
 import org.koitharu.kotatsu.core.model.isLocal
-import org.koitharu.kotatsu.core.util.MimeTypes
 import org.koitharu.kotatsu.core.util.ext.MimeType
 import org.koitharu.kotatsu.core.util.ext.deleteAwait
 import org.koitharu.kotatsu.core.util.ext.readText
@@ -30,8 +29,18 @@ class LocalMangaZipOutput(
 
 	/** Pages are added one by one, so a chapter is only indexed once [flushChapter] confirms it is complete. */
 	private val pendingChapters = HashMap<Long, IndexedValue<MangaChapter>>()
+	private val writtenPrefixes = HashMap<Long, String>()
+	private val previousIndex by lazy(LazyThreadSafetyMode.NONE) {
+		if (rootFile.exists()) ZipFile(rootFile).use { zip ->
+			zip.getEntry(ENTRY_NAME_INDEX)?.let { MangaIndex(zip.readText(it)) }
+		} else null
+	}
+	private val previousPrefixes by lazy(LazyThreadSafetyMode.NONE) { previousIndex?.pagePrefixes().orEmpty() }
+	private val reservedPrefixes by lazy(LazyThreadSafetyMode.NONE) { previousPrefixes.values.toHashSet() }
+	private val renamedPrefixes = HashMap<String, String>()
 	private var completedChapters = 0
 	private var isFinished = false
+	private var isMergeBroken = false
 
 	init {
 		if (!manga.isLocal) {
@@ -48,13 +57,7 @@ class LocalMangaZipOutput(
 	}
 
 	override suspend fun addCover(file: File, type: MimeType?) = mutex.withLock {
-		val name = buildString {
-			append(FILENAME_PATTERN.format(0, 0, 0))
-			MimeTypes.getExtension(type)?.let { ext ->
-				append('.')
-				append(ext)
-			}
-		}
+		val name = withExtension(PAGE_NAME_PATTERN.format(0, 0, 0), type)
 		runInterruptible(Dispatchers.IO) {
 			output.put(name, file)
 		}
@@ -63,15 +66,15 @@ class LocalMangaZipOutput(
 
 	override suspend fun addPage(chapter: IndexedValue<MangaChapter>, file: File, pageNumber: Int, type: MimeType?) =
 		mutex.withLock {
-			val name = buildString {
-				append(FILENAME_PATTERN.format(chapter.value.branch.hashCode(), chapter.index + 1, pageNumber))
-				MimeTypes.getExtension(type)?.let { ext ->
-					append('.')
-					append(ext)
-				}
-			}
 			runInterruptible(Dispatchers.IO) {
-				output.put(name, file)
+				// Bookmarks use the full page path as their identity. Never give it to a different chapter.
+				val prefix = writtenPrefixes.getOrPut(chapter.value.id) {
+					previousPrefixes[chapter.value.id] ?: run {
+						val base = MangaIndex.pagePrefix(chapter)
+						if (reservedPrefixes.add(base)) base else "${base}_${chapter.value.id}_"
+					}
+				}
+				output.put(withExtension(prefix + "%04d".format(pageNumber), type), file)
 			}
 			pendingChapters[chapter.value.id] = chapter
 		}
@@ -79,7 +82,7 @@ class LocalMangaZipOutput(
 	override suspend fun flushChapter(chapter: MangaChapter): Boolean {
 		mutex.withLock {
 			pendingChapters.remove(chapter.id)?.let {
-				index.addChapter(it, null)
+				index.addChapter(it, null, writtenPrefixes.getValue(chapter.id))
 				completedChapters++
 			}
 		}
@@ -95,7 +98,7 @@ class LocalMangaZipOutput(
 	 * so only the chapter that was in progress is lost.
 	 */
 	override suspend fun cleanup() = mutex.withLock {
-		if (isFinished || completedChapters == 0) {
+		if (isFinished || isMergeBroken || completedChapters == 0) {
 			output.file.deleteAwait()
 			return@withLock
 		}
@@ -124,82 +127,71 @@ class LocalMangaZipOutput(
 
 	@WorkerThread
 	private fun mergeWith(other: File) {
-		var otherIndex: MangaIndex? = null
+		isMergeBroken = true // until it's done: a half copied page must not replace the old download
 		ZipFile(other).use { zip ->
+			val otherIndex = previousIndex
+			val taken = writtenPrefixes.values.toHashSet()
+			if (otherIndex != null) {
+				renamedPrefixes += index.addChaptersFrom(otherIndex, taken, reservedPrefixes)
+			}
 			for (entry in zip.entries()) {
-				if (entry.name == ENTRY_NAME_INDEX) {
-					otherIndex = MangaIndex(
-						zip.getInputStream(entry).use {
-							it.reader().readText()
-						},
-					)
-				} else {
+				if (entry.name == ENTRY_NAME_INDEX) continue
+				val prefix = chapterPrefix(entry.name)
+				val newPrefix = renamedPrefixes[prefix]
+				if (newPrefix != null) {
+					output.copyEntryFrom(zip, entry, newPrefix + entry.name.removePrefix(prefix))
+				} else if (prefix !in taken) {
 					output.copyEntryFrom(zip, entry)
 				}
 			}
 		}
-		otherIndex?.getMangaInfo()?.chapters?.withIndex()?.let { chapters ->
-			for (chapter in chapters) {
-				index.addChapter(chapter, null)
+		isMergeBroken = false
+	}
+
+	/** What the names of all pages of one chapter start with, see [PAGE_NAME_PATTERN]. */
+	private fun chapterPrefix(pageName: String) = pageName.substringBefore('.').dropLast(4)
+
+	companion object {
+
+		suspend fun filterChapters(file: File, manga: Manga, idsToRemove: Set<Long>) {
+			val subject = LocalMangaZipOutput(file, manga)
+			try {
+				runInterruptible(Dispatchers.IO) { subject.writeWithout(idsToRemove) }
+				subject.replaceRootFile(subject.output.file)
+			} catch (e: Throwable) {
+				subject.closeQuietly()
+				subject.output.file.delete()
+				throw e
 			}
 		}
 	}
 
-	companion object {
-
-		private const val FILENAME_PATTERN = "%08d_%04d%04d"
-
-		suspend fun filterChapters(file: File, manga: Manga, idsToRemove: Set<Long>) =
-			runInterruptible(Dispatchers.IO) {
-				val subject = LocalMangaZipOutput(file, manga)
-				try {
-					ZipFile(subject.rootFile).use { zip ->
-						val indexEntry = zip.getEntry(ENTRY_NAME_INDEX)
-							?: throw IOException("Archive does not contain $ENTRY_NAME_INDEX")
-						val index = MangaIndex(zip.readText(indexEntry))
-						idsToRemove.forEach { id -> index.removeChapter(id) }
-						val chapters = index.getMangaInfo()?.chapters
-							?: throw IOException("No chapters found in index")
-						val patterns = chapters.map {
-							index.getChapterNamesPattern(it)
-						}
-						val coverEntryName = index.getCoverEntry()
-						for (entry in zip.entries()) {
-							when {
-								entry.name == ENTRY_NAME_INDEX -> {
-									subject.output.put(ENTRY_NAME_INDEX, index.toString())
-								}
-
-								entry.isDirectory -> {
-									subject.output.addDirectory(entry.name)
-								}
-
-								entry.name == coverEntryName -> {
-									subject.output.copyEntryFrom(zip, entry)
-								}
-
-								else -> {
-									val name = entry.name.substringBefore('.')
-									if (patterns.any { it.matches(name) }) {
-										subject.output.copyEntryFrom(zip, entry)
-									}
-								}
-							}
-						}
-						subject.output.finish()
-						subject.output.close()
-						subject.rootFile.delete()
-						subject.output.file.renameTo(subject.rootFile)
+	@WorkerThread
+	private fun writeWithout(idsToRemove: Set<Long>) = ZipFile(rootFile).use { zip ->
+		val indexEntry = zip.getEntry(ENTRY_NAME_INDEX)
+			?: throw IOException("Archive does not contain $ENTRY_NAME_INDEX")
+		val newIndex = MangaIndex(zip.readText(indexEntry))
+		idsToRemove.forEach { id -> newIndex.removeChapter(id) }
+		val chapters = newIndex.getMangaInfo()?.chapters
+			?: throw IOException("No chapters found in index")
+		val patterns = chapters.map {
+			newIndex.getChapterNamesPattern(it)
+		}
+		val coverEntryName = newIndex.getCoverEntry()
+		for (entry in zip.entries()) {
+			when {
+				entry.name == ENTRY_NAME_INDEX -> output.put(ENTRY_NAME_INDEX, newIndex.toString())
+				entry.isDirectory -> output.addDirectory(entry.name)
+				entry.name == coverEntryName -> output.copyEntryFrom(zip, entry)
+				else -> {
+					val name = entry.name.substringBefore('.')
+					if (patterns.any { it.matches(name) }) {
+						output.copyEntryFrom(zip, entry)
 					}
-				} catch (e: Throwable) {
-					subject.closeQuietly()
-					try {
-						subject.output.file.delete()
-					} catch (e2: Throwable) {
-						e.addSuppressed(e2)
-					}
-					throw e
 				}
 			}
+		}
+		output.finish()
+		output.close()
 	}
 }

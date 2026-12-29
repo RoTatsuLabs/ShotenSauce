@@ -24,7 +24,7 @@ internal class WrappedRecorder(private val file: File, val width: Int, val heigh
 	private val info = MediaCodec.BufferInfo()
 	private val target = Rect(0, 0, width, height)
 	private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-	private lateinit var surface: Surface
+	private val surface: Surface
 	private var track = -1
 	private var firstUs = -1L
 	private var open = true

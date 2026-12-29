@@ -19,6 +19,8 @@ import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
 import org.koitharu.kotatsu.core.prefs.observeAsStateFlow
+import org.koitharu.kotatsu.core.prefs.observeContentFilterOptions
+import org.koitharu.kotatsu.core.prefs.observeTitleTapToRead
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
 import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.core.util.ext.flattenLatest
@@ -56,7 +58,13 @@ class HistoryListViewModel @Inject constructor(
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>,
 ) : MangaListViewModel(settings, dataRepository, localStorageChanges), QuickFilterListener by quickFilter {
 
-	private val sortOrder: StateFlow<ListSortOrder> = settings.observeAsStateFlow(
+	init {
+		quickFilter.remember("history", viewModelScope)
+		// Not awaited: the list is read again once they are loaded
+		mihonExtensionManager.initialize()
+	}
+
+	override val sortOrder: StateFlow<ListSortOrder> = settings.observeAsStateFlow(
 		scope = viewModelScope + Dispatchers.IO,
 		key = AppSettings.KEY_HISTORY_ORDER,
 		valueProducer = { historySortOrder },
@@ -87,11 +95,7 @@ class HistoryListViewModel @Inject constructor(
 		valueProducer = { isStatsEnabled },
 	)
 
-	val isTitleTapToReadEnabled = settings.observeAsStateFlow(
-		scope = viewModelScope + Dispatchers.Default,
-		key = AppSettings.KEY_TITLE_TAP_TO_READ,
-		valueProducer = { isTitleTapToReadEnabled },
-	)
+	val isTitleTapToReadEnabled = settings.observeTitleTapToRead(viewModelScope + Dispatchers.Default)
 
 	private val layout = combine(
 		observeHistory(),
@@ -218,10 +222,7 @@ class HistoryListViewModel @Inject constructor(
 	private fun observeHistory() = combine(
 		sortOrder,
 		quickFilter.appliedOptions,
-		combine(
-			settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
-			settings.observeAsFlow(AppSettings.KEY_MIXED_SOURCE_NAMES) { mixedSourceNames },
-		) { filter, mixed -> settings.effectiveContentFilterOptions(filter, mixed) },
+		settings.observeContentFilterOptions(),
 		// Query again once extensions are loaded: entries read before that carry an unresolved source.
 		mihonExtensionManager.isReady,
 	) { order, userFilters, globalSfw, _ ->

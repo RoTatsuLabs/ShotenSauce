@@ -20,13 +20,15 @@ import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.core.text.parseAsHtml
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePaddingRelative
 import coil3.ImageLoader
 import kotlinx.coroutines.flow.filterNotNull
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.core.ui.BaseActivity
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ScrollbarBox
 import org.koitharu.kotatsu.core.ui.dialog.showTextInputDialog
 import org.koitharu.kotatsu.core.util.markdownToDescription
 import org.koitharu.kotatsu.core.util.ext.end
@@ -34,7 +36,8 @@ import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.isHttpUrl
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
-import org.koitharu.kotatsu.core.util.ext.start
+import org.koitharu.kotatsu.core.util.ext.padTopBar
+import org.koitharu.kotatsu.core.util.ext.systemBarsInsets
 import org.koitharu.kotatsu.core.util.ext.tryLaunch
 import org.koitharu.kotatsu.databinding.ActivityOverrideEditBinding
 import org.koitharu.kotatsu.core.model.titleResId
@@ -97,33 +100,42 @@ class OverrideConfigActivity : BaseActivity<ActivityOverrideEditBinding>(), Acti
 				val data by viewModel.data.collectAsState()
 				val isLoading by viewModel.isLoading.collectAsState()
 				data?.let { (manga, override) ->
-					OverrideEditScreen(
-						manga = manga,
-						coverUrl = override.coverUrl,
-						title = titleText.value.orEmpty(),
-						description = descriptionText.value.orEmpty(),
-						originalDescription = remember(manga) {
-							manga.description?.parseAsHtml()?.toString()?.trim()
-						},
-						genres = genresText.value,
-						authors = authorsText.value,
-						ratingText = ratingText.value,
-						state = stateValue.value,
-						contentRating = contentRatingValue.value,
-						isLoading = isLoading,
-						error = errorText.value,
-						bottomInset = with(density) { bottomInset.intValue.toDp() },
-						imageLoader = coil,
-						onTitleChange = { titleText.value = it },
-						onDescriptionChange = { descriptionText.value = it },
-						onGenresChange = { genresText.value = it },
-						onAuthorsChange = { authorsText.value = it },
-						onRatingChange = { ratingText.value = it },
-						onStateChange = { stateValue.value = it },
-						onContentRatingChange = { contentRatingValue.value = it },
-						onCoverPick = ::onCoverPick,
-						onCoverReset = { viewModel.updateCover(null) },
-					)
+					val scrollState = rememberScrollState()
+					ScrollbarBox(
+						state = scrollState,
+						bottomPadding = with(density) { bottomInset.intValue.toDp() } + 24.dp,
+						topTitle = manga.title,
+					) { sections ->
+						OverrideEditScreen(
+							sections = sections,
+							manga = manga,
+							coverUrl = override.coverUrl,
+							title = titleText.value.orEmpty(),
+							description = descriptionText.value.orEmpty(),
+							originalDescription = remember(manga) {
+								manga.description?.parseAsHtml()?.toString()?.trim()
+							},
+							genres = genresText.value,
+							authors = authorsText.value,
+							ratingText = ratingText.value,
+							state = stateValue.value,
+							contentRating = contentRatingValue.value,
+							isLoading = isLoading,
+							error = errorText.value,
+							bottomInset = with(density) { bottomInset.intValue.toDp() },
+							scrollState = scrollState,
+							imageLoader = coil,
+							onTitleChange = { titleText.value = it },
+							onDescriptionChange = { descriptionText.value = it },
+							onGenresChange = { genresText.value = it },
+							onAuthorsChange = { authorsText.value = it },
+							onRatingChange = { ratingText.value = it },
+							onStateChange = { stateValue.value = it },
+							onContentRatingChange = { contentRatingValue.value = it },
+							onCoverPick = ::onCoverPick,
+							onCoverReset = { viewModel.updateCover(null) },
+						)
+					}
 					val trackers by viewModel.trackers.collectAsState()
 					if (isImportSheetShown.value) {
 						TrackerImportSheet(
@@ -329,12 +341,8 @@ class OverrideConfigActivity : BaseActivity<ActivityOverrideEditBinding>(), Acti
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-		val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-		viewBinding.appbar.updatePaddingRelative(
-			start = bars.start(v),
-			top = bars.top,
-			end = bars.end(v),
-		)
+		val bars = insets.systemBarsInsets
+		viewBinding.appbar.padTopBar(bars)
 		bottomInset.intValue = bars.bottom
 		return insets
 	}

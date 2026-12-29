@@ -8,7 +8,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.internal.closeQuietly
 import org.koitharu.kotatsu.core.model.isLocal
-import org.koitharu.kotatsu.core.util.MimeTypes
 import org.koitharu.kotatsu.core.util.ext.MimeType
 import org.koitharu.kotatsu.core.util.ext.deleteAwait
 import org.koitharu.kotatsu.core.util.ext.takeIfReadable
@@ -40,13 +39,7 @@ class LocalMangaDirOutput(
 	override suspend fun mergeWithExisting() = Unit
 
 	override suspend fun addCover(file: File, type: MimeType?) = mutex.withLock {
-		val name = buildString {
-			append("cover")
-			MimeTypes.getExtension(type)?.let { ext ->
-				append('.')
-				append(ext)
-			}
-		}
+		val name = withExtension("cover", type)
 		runInterruptible(Dispatchers.IO) {
 			file.copyTo(File(rootFile, name), overwrite = true)
 		}
@@ -59,17 +52,10 @@ class LocalMangaDirOutput(
 			val output = chaptersOutput.getOrPut(chapter.value) {
 				ZipOutput(File(rootFile, chapterFileName(chapter) + SUFFIX_TMP))
 			}
-			val name = buildString {
-				append(FILENAME_PATTERN.format(chapter.value.branch.hashCode(), chapter.index + 1, pageNumber))
-				MimeTypes.getExtension(type)?.let { ext ->
-					append('.')
-					append(ext)
-				}
-			}
 			runInterruptible(Dispatchers.IO) {
-				output.put(name, file)
+				output.put(pageEntryName(chapter, pageNumber, type), file)
 			}
-			index.addChapter(chapter, chapterFileName(chapter))
+			index.addChapter(chapter, output.file.name.removeSuffix(SUFFIX_TMP))
 		}
 
 	override suspend fun flushChapter(chapter: MangaChapter): Boolean = mutex.withLock {
@@ -98,6 +84,19 @@ class LocalMangaDirOutput(
 	override suspend fun cleanup() = mutex.withLock {
 		for (output in chaptersOutput.values) {
 			output.file.deleteAwait()
+		}
+		chaptersOutput.clear()
+		// A failed or cancelled download can leave a metadata-only folder (cover + index.json, 0 chapters).
+		if (!index.hasAnyChapter { File(rootFile, it).exists() } && rootFile.isDirectory) {
+			runInterruptible(Dispatchers.IO) {
+				val coverName = index.getCoverEntry()
+				val onlyMetadata = rootFile.listFiles()?.all { child ->
+					child.isFile && (child.name == ENTRY_NAME_INDEX || child.name == coverName || child.name.endsWith(SUFFIX_TMP))
+				} ?: true
+				if (onlyMetadata) {
+					rootFile.deleteRecursively()
+				}
+			}
 		}
 	}
 
@@ -173,7 +172,8 @@ class LocalMangaDirOutput(
 		var i = 0
 		while (true) {
 			val name = (if (i == 0) baseName else baseName + "_$i") + ".cbz"
-			if (!File(rootFile, name).exists()) {
+			// Another chapter being written right now holds its name too
+			if (!File(rootFile, name).exists() && chaptersOutput.values.none { it.file.name == name + SUFFIX_TMP }) {
 				return name
 			}
 			i++
@@ -187,6 +187,5 @@ class LocalMangaDirOutput(
 	companion object {
 
 		private const val MAX_TITLE_BYTES = 80
-		private const val FILENAME_PATTERN = "%08d_%04d%04d"
 	}
 }

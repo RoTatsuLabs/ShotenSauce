@@ -1,10 +1,6 @@
 package org.koitharu.kotatsu.settings
 
 import android.content.pm.ActivityInfo
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,9 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -37,9 +31,7 @@ import org.koitharu.kotatsu.core.prefs.ReaderMode
 import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.reader.ReaderBarSettingsFragment
 import org.koitharu.kotatsu.settings.compose.CategoryPalette
-import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
@@ -60,34 +52,26 @@ import org.koitharu.kotatsu.settings.compose.rememberStringSetPref
 @AndroidEntryPoint
 class ReaderSettingsFragment : BaseComposeSettingsFragment(R.string.reader_settings) {
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				ReaderScreen(
-					onTapActions = router::openReaderTapGridSettings,
-					onOpenCategories = router::openFavoriteCategories,
-					onTranslate = {
-						(activity as? SettingsActivity)?.openFragment(
-							TranslateSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onReaderBar = {
-						(activity as? SettingsActivity)?.openFragment(
-							ReaderBarSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
+	@Composable
+	override fun Content() {
+		ReaderScreen(
+			onTapActions = router::openReaderTapGridSettings,
+			onOpenCategories = router::openFavoriteCategories,
+			onTranslate = {
+				(activity as? SettingsActivity)?.openFragment(
+					TranslateSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
 				)
-			}
-		}
+			},
+			onReaderBar = {
+				(activity as? SettingsActivity)?.openFragment(
+					ReaderBarSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+		)
 	}
 
 }
@@ -142,6 +126,7 @@ private fun ReaderScreen(
 	var readerVolumeButtons by rememberBooleanPref(AppSettings.KEY_READER_VOLUME_BUTTONS, false)
 	var readerNavigationInverted by rememberBooleanPref(AppSettings.KEY_READER_NAVIGATION_INVERTED, false)
 	var readerAnimation by rememberStringPref(AppSettings.KEY_READER_ANIMATION, ReaderAnimation.DEFAULT.name)
+	var swipeFriction by rememberIntPref(AppSettings.KEY_READER_SWIPE_FRICTION, 0)
 	var webtoonPullGesture by rememberBooleanPref(AppSettings.KEY_WEBTOON_PULL_GESTURE, false)
 	var enhancedColors by rememberBooleanPref(AppSettings.KEY_32BIT_COLOR, false)
 	var readerOptimize by rememberBooleanPref(AppSettings.KEY_READER_OPTIMIZE, false)
@@ -460,6 +445,20 @@ private fun ReaderScreen(
 						onCheckedChange = { readerNavigationInverted = it },
 						icon = R.drawable.ic_revert,
 						
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					val levels = stringArrayResource(R.array.swipe_friction)
+					SliderSettingsItem(
+						title = stringResource(R.string.swipe_friction),
+						value = swipeFriction.coerceIn(levels.indices),
+						valueFrom = 0,
+						valueTo = levels.lastIndex,
+						stepSize = 1,
+						valueLabel = { levels[it] },
+						onValueChange = { swipeFriction = it },
+						icon = R.drawable.ic_swipe_left,
 						shape = pos.shape,
 					)
 				}

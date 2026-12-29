@@ -3,8 +3,6 @@ package org.koitharu.kotatsu.list.ui.model
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.list.domain.ReadingProgress
-import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
-import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_PROGRESS_CHANGED
 import org.koitharu.kotatsu.parsers.model.Manga
 
 data class MangaDetailedListModel(
@@ -16,19 +14,10 @@ data class MangaDetailedListModel(
 	val isSaved: Boolean,
 	val tags: List<ChipsView.ChipModel>,
 	val isPinned: Boolean = false,
+	val lastReadChapterNumber: Float? = null,
+	val lastReadChapterName: String? = null,
+	val lastReadAt: Long = 0L,
+	val totalChapters: Int = 0,
 	/** Name of the source this title is already favourited from, when that is not this one. */
 	val favouriteElsewhere: String? = null,
-) : MangaListModel() {
-
-	override fun getChangePayload(previousState: ListModel): Any? = when {
-		previousState !is MangaDetailedListModel || !isSameManga(previousState.manga) -> null
-
-		previousState.progress != progress -> PAYLOAD_PROGRESS_CHANGED
-		previousState.isFavorite != isFavorite ||
-			previousState.isSaved != isSaved ||
-			previousState.isPinned != isPinned ||
-			previousState.favouriteElsewhere != favouriteElsewhere -> PAYLOAD_ANYTHING_CHANGED
-
-		else -> super.getChangePayload(previousState)
-	}
-}
+) : MangaListModel()

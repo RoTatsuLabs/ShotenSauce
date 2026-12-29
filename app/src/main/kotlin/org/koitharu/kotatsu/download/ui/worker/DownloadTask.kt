@@ -1,13 +1,10 @@
 package org.koitharu.kotatsu.download.ui.worker
 
-import android.os.Parcelable
 import androidx.work.Data
-import kotlinx.parcelize.Parcelize
 import org.koitharu.kotatsu.core.prefs.DownloadFormat
 import org.koitharu.kotatsu.parsers.util.find
 import java.io.File
 
-@Parcelize
 class DownloadTask(
 	val mangaId: Long,
 	val isPaused: Boolean,
@@ -16,27 +13,42 @@ class DownloadTask(
 	val destination: File?,
 	val format: DownloadFormat?,
 	val allowMeteredNetwork: Boolean,
-) : Parcelable {
+) {
 
 	constructor(data: Data) : this(
 		mangaId = data.getLong(MANGA_ID, 0L),
 		isPaused = data.getBoolean(START_PAUSED, false),
 		isSilent = data.getBoolean(IS_SILENT, false),
-		chaptersIds = data.getLongArray(CHAPTERS)?.takeUnless(LongArray::isEmpty),
+		chaptersIds = data.getString(CHAPTERS_FILE)?.let { readChapters(File(it)) }
+			?: data.getLongArray(CHAPTERS)?.takeUnless(LongArray::isEmpty),
 		destination = data.getString(DESTINATION)?.let { File(it) },
 		format = data.getString(FORMAT)?.let { DownloadFormat.entries.find(it) },
 		allowMeteredNetwork = data.getBoolean(ALLOW_METERED, true),
 	)
 
-	fun toData(): Data = Data.Builder()
-		.putLong(MANGA_ID, mangaId)
-		.putBoolean(START_PAUSED, isPaused)
-		.putBoolean(IS_SILENT, isSilent)
-		.putLongArray(CHAPTERS, chaptersIds ?: LongArray(0))
-		.putString(DESTINATION, destination?.path)
-		.putString(FORMAT, format?.name)
-		.putBoolean(ALLOW_METERED, allowMeteredNetwork)
-		.build()
+	fun copy(
+		isPaused: Boolean = this.isPaused,
+		allowMeteredNetwork: Boolean = this.allowMeteredNetwork,
+	) = DownloadTask(mangaId, isPaused, isSilent, chaptersIds, destination, format, allowMeteredNetwork)
+
+	/** WorkManager takes at most 10 KB, so a long chapter list is saved to [chaptersFile] instead. */
+	fun toData(chaptersFile: File): Data {
+		val longList = chaptersIds?.takeIf { it.size > MAX_INLINE_CHAPTERS }
+		if (longList != null) {
+			chaptersFile.parentFile?.mkdirs()
+			chaptersFile.writeText(longList.joinToString("\n"))
+		}
+		return Data.Builder()
+			.putLong(MANGA_ID, mangaId)
+			.putBoolean(START_PAUSED, isPaused)
+			.putBoolean(IS_SILENT, isSilent)
+			.putLongArray(CHAPTERS, chaptersIds?.takeIf { longList == null } ?: LongArray(0))
+			.putString(CHAPTERS_FILE, chaptersFile.path.takeIf { longList != null })
+			.putString(DESTINATION, destination?.path)
+			.putString(FORMAT, format?.name)
+			.putBoolean(ALLOW_METERED, allowMeteredNetwork)
+			.build()
+	}
 
 	override fun equals(other: Any?): Boolean {
 		if (this === other) return true
@@ -72,6 +84,13 @@ class DownloadTask(
 		const val IS_SILENT = "silent"
 		const val START_PAUSED = "paused"
 		const val CHAPTERS = "chapters"
+		const val CHAPTERS_FILE = "chapters_file"
+		const val MAX_INLINE_CHAPTERS = 1000
+
+		/** Empty rather than null if the file is gone: null would download the whole title. */
+		fun readChapters(file: File): LongArray =
+			if (file.exists()) file.readLines().map(String::toLong).toLongArray() else LongArray(0)
+
 		const val DESTINATION = "dest"
 		const val FORMAT = "format"
 		const val ALLOW_METERED = "metered"

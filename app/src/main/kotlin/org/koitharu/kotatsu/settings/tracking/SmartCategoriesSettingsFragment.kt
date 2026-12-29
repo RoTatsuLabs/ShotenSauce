@@ -1,9 +1,5 @@
 package org.koitharu.kotatsu.settings.tracking
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,8 +11,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dagger.hilt.android.AndroidEntryPoint
@@ -29,7 +23,6 @@ import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
@@ -47,26 +40,18 @@ class SmartCategoriesSettingsFragment : BaseComposeSettingsFragment(R.string.sma
 	@Inject
 	lateinit var favourites: FavouritesRepository
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val categories by favourites.observeCategories().collectAsState(emptyList())
-				SmartCategoriesScreen(
-					categories = categories,
-					bindings = remember {
-						mutableStateMapOf<ScrobblingStatus, Long>().apply {
-							ScrobblingStatus.entries.forEach { put(it, settings.getSmartCategory(it)) }
-						}
-					},
-					onBind = settings::setSmartCategory,
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val categories by favourites.observeCategories().collectAsState(emptyList())
+		SmartCategoriesScreen(
+			categories = categories,
+			bindings = remember {
+				mutableStateMapOf<ScrobblingStatus, Long>().apply {
+					ScrobblingStatus.entries.forEach { put(it, settings.getSmartCategory(it)) }
+				}
+			},
+			onBind = settings::setSmartCategory,
+		)
 	}
 }
 

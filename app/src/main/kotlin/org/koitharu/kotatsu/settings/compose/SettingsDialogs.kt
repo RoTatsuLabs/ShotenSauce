@@ -1,38 +1,22 @@
 package org.koitharu.kotatsu.settings.compose
 
 import androidx.annotation.DrawableRes
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.dialog.DialogCornerAction
+import org.koitharu.kotatsu.core.ui.dialog.ExpressiveChoiceRow
 import org.koitharu.kotatsu.core.ui.dialog.ExpressiveDialogCard
-import org.koitharu.kotatsu.core.ui.dialog.ExpressiveOptionGroupItem
 import org.koitharu.kotatsu.core.ui.dialog.ExpressivePillButton
+import org.koitharu.kotatsu.core.ui.dialog.TextInputDialogCard
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
 
@@ -74,7 +58,6 @@ fun ChoiceDialogCard(
 	@DrawableRes icon: Int? = null,
 ) {
 	val haptic = rememberHapticEffect()
-	val colors = MaterialTheme.colorScheme
 	val select: (Int) -> Unit = { index ->
 		haptic(HapticEffect.CONFIRM)
 		onSelect(index)
@@ -90,22 +73,13 @@ fun ChoiceDialogCard(
 		),
 	) {
 		entries.forEachIndexed { index, entry ->
-			val isSelected = index == selectedIndex
-			ExpressiveOptionGroupItem(
+			ExpressiveChoiceRow(
 				index = index,
 				count = entries.size,
+				text = entry,
+				isSelected = index == selectedIndex,
 				onClick = { select(index) },
-			) {
-				RadioButton(selected = isSelected, onClick = null)
-				Spacer(Modifier.width(12.dp))
-				Text(
-					text = entry,
-					style = MaterialTheme.typography.bodyLarge,
-					fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
-					color = if (isSelected) colors.primary else colors.onSurface,
-					modifier = Modifier.weight(1f),
-				)
-			}
+			)
 		}
 	}
 }
@@ -124,7 +98,6 @@ fun MultiChoiceDialog(
 ) {
 	var current by remember { mutableStateOf(selectedIndices) }
 	val haptic = rememberHapticEffect()
-	val colors = MaterialTheme.colorScheme
 	val toggle: (Int, Boolean) -> Unit = { index, checked ->
 		haptic(if (checked) HapticEffect.TOGGLE_OFF else HapticEffect.TOGGLE_ON)
 		current = if (checked) current - index else current + index
@@ -147,21 +120,14 @@ fun MultiChoiceDialog(
 		) {
 			entries.forEachIndexed { index, entry ->
 				val checked = index in current
-				ExpressiveOptionGroupItem(
+				ExpressiveChoiceRow(
 					index = index,
 					count = entries.size,
+					text = entry,
+					isSelected = checked,
+					isMulti = true,
 					onClick = { toggle(index, checked) },
-				) {
-					Checkbox(checked = checked, onCheckedChange = null)
-					Spacer(Modifier.width(12.dp))
-					Text(
-						text = entry,
-						style = MaterialTheme.typography.bodyLarge,
-						fontWeight = if (checked) FontWeight.Medium else FontWeight.Normal,
-						color = if (checked) colors.primary else colors.onSurface,
-						modifier = Modifier.weight(1f),
-					)
-				}
+				)
 			}
 		}
 	}
@@ -184,47 +150,24 @@ fun TextInputDialog(
 	isPassword: Boolean = false,
 	isValid: (String) -> Boolean = { true },
 ) {
-	var value by remember { mutableStateOf(initialValue) }
-	val submit = {
-		if (isValid(value)) {
-			onConfirm(value)
-			onDismiss()
-		}
-	}
 	Dialog(
 		onDismissRequest = onDismiss,
 		properties = DialogProperties(usePlatformDefaultWidth = false),
 	) {
-		ExpressiveDialogCard(
+		TextInputDialogCard(
 			icon = icon?.let { painterResource(it) },
 			title = title,
 			message = message,
-			cornerAction = DialogCornerAction(
-				icon = painterResource(R.drawable.ic_check),
-				label = stringResource(android.R.string.ok),
-				enabled = isValid(value),
-				onClick = submit,
-			),
-		) {
-			OutlinedTextField(
-				value = value,
-				onValueChange = { value = it },
-				placeholder = if (hint != null) {
-					{ Text(hint) }
-				} else {
-					null
-				},
-				singleLine = true,
-				visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-				keyboardOptions = KeyboardOptions(
-					keyboardType = if (isPassword) KeyboardType.Password else keyboardType,
-					imeAction = ImeAction.Done,
-				),
-				keyboardActions = KeyboardActions(onDone = { submit() }),
-				shape = RoundedCornerShape(16.dp),
-				modifier = Modifier.fillMaxWidth(),
-			)
-		}
+			initialValue = initialValue,
+			hint = hint,
+			keyboardType = keyboardType,
+			isPassword = isPassword,
+			isValid = isValid,
+			onSubmit = {
+				onConfirm(it)
+				onDismiss()
+			},
+		)
 	}
 }
 

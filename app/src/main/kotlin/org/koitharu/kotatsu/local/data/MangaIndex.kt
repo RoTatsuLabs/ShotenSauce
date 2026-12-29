@@ -99,9 +99,37 @@ class MangaIndex(source: String?) {
 		)
 	}.getOrNull()
 
+	/**
+	 * Hands the downloaded chapters over to [manga]. A chapter listed in [chapterIds] takes the id and
+	 * metadata of its counterpart; the rest stay as they are, so they can still be read offline.
+	 */
+	fun relink(manga: Manga, chapterIds: Map<Long, Long>) {
+		setMangaInfo(manga)
+		val targets = manga.chapters.orEmpty().associateBy { it.id }
+		val old = json.getJSONObject(KEY_CHAPTERS)
+		val result = JSONObject()
+		for (key in old.keys()) {
+			val entry = old.getJSONObject(key)
+			val target = targets[chapterIds[key.toLong()]]
+			if (target == null || result.has(target.id.toString())) {
+				result.put(key, entry)
+				continue
+			}
+			entry.put(KEY_NUMBER, target.number)
+			entry.put(KEY_VOLUME, target.volume)
+			entry.put(KEY_URL, target.url)
+			entry.put(KEY_NAME, target.title.orEmpty())
+			entry.put(KEY_UPLOAD_DATE, target.uploadDate)
+			entry.put(KEY_SCANLATOR, target.scanlator)
+			entry.put(KEY_BRANCH, target.branch)
+			result.put(target.id.toString(), entry)
+		}
+		json.put(KEY_CHAPTERS, result)
+	}
+
 	fun getCoverEntry(): String? = json.getStringOrNull(KEY_COVER_ENTRY)
 
-	fun addChapter(chapter: IndexedValue<MangaChapter>, filename: String?) {
+	fun addChapter(chapter: IndexedValue<MangaChapter>, filename: String?, pagePrefix: String = pagePrefix(chapter)) {
 		val chapters = json.getJSONObject(KEY_CHAPTERS)
 		if (!chapters.has(chapter.value.id.toString())) {
 			val jo = JSONObject()
@@ -112,10 +140,45 @@ class MangaIndex(source: String?) {
 			jo.put(KEY_UPLOAD_DATE, chapter.value.uploadDate)
 			jo.put(KEY_SCANLATOR, chapter.value.scanlator)
 			jo.put(KEY_BRANCH, chapter.value.branch)
-			jo.put(KEY_ENTRIES, "%08d_%04d\\d{4}".format(chapter.value.branch.hashCode(), chapter.index + 1))
+			jo.put(KEY_ENTRIES, pagePrefix + PAGE_NUMBER_REGEX)
 			jo.put(KEY_FILE, filename)
 			chapters.put(chapter.value.id.toString(), jo)
 		}
+	}
+
+	fun pagePrefixes(): Map<Long, String> {
+		val chapters = json.optJSONObject(KEY_CHAPTERS) ?: return emptyMap()
+		return buildMap {
+			for (key in chapters.keys()) {
+				val pattern = chapters.getJSONObject(key).getString(KEY_ENTRIES)
+				if (!pattern.endsWith(PAGE_NUMBER_REGEX)) continue
+				val prefix = pattern.removeSuffix(PAGE_NUMBER_REGEX)
+				if (prefix.isNotEmpty() && prefix.all { it.isDigit() || it == '_' || it == '-' }) put(key.toLong(), prefix)
+			}
+		}
+	}
+
+	/** Keep older chapters, including a complete copy if a re-download stopped halfway. */
+	fun addChaptersFrom(other: MangaIndex, takenPrefixes: Set<String>, oldPrefixes: Set<String>): Map<String, String> {
+		val chapters = json.getJSONObject(KEY_CHAPTERS)
+		val otherChapters = other.json.optJSONObject(KEY_CHAPTERS) ?: return emptyMap()
+		val renamed = HashMap<String, String>()
+		for (id in otherChapters.keys()) {
+			if (chapters.has(id)) continue
+			val chapter = otherChapters.getJSONObject(id)
+			val prefix = chapter.getString(KEY_ENTRIES).removeSuffix(PAGE_NUMBER_REGEX)
+			if (prefix in takenPrefixes) {
+				val newPrefix = renamed.getOrPut(prefix) {
+					// From the end, where the source's next chapters won't need the name soon
+					(9999 downTo 1).asSequence()
+						.map { prefix.substringBefore('_') + "_%04d".format(it) }
+						.first { it !in takenPrefixes && it !in oldPrefixes && it !in renamed.values }
+				}
+				chapter.put(KEY_ENTRIES, newPrefix + PAGE_NUMBER_REGEX)
+			}
+			chapters.put(id, chapter)
+		}
+		return renamed
 	}
 
 	fun removeChapter(id: Long): Boolean {
@@ -124,6 +187,21 @@ class MangaIndex(source: String?) {
 
 	fun getChapterFileName(chapterId: Long): String? {
 		return json.optJSONObject(KEY_CHAPTERS)?.optJSONObject(chapterId.toString())?.getStringOrNull(KEY_FILE)
+	}
+
+	fun hasChapters(): Boolean = (json.optJSONObject(KEY_CHAPTERS)?.length() ?: 0) > 0
+
+	/** True when at least one indexed chapter either lives inline (no separate file) or satisfies [exists]. */
+	fun hasAnyChapter(exists: (String) -> Boolean): Boolean {
+		val chapters = json.optJSONObject(KEY_CHAPTERS) ?: return false
+		if (chapters.length() == 0) return false
+		for (k in chapters.keys()) {
+			val file = chapters.optJSONObject(k)?.getStringOrNull(KEY_FILE)
+			if (file == null || exists(file)) {
+				return true
+			}
+		}
+		return false
 	}
 
 	fun setCoverEntry(name: String) {
@@ -165,6 +243,10 @@ class MangaIndex(source: String?) {
 
 	companion object {
 
+		fun pagePrefix(chapter: IndexedValue<MangaChapter>) =
+			"%08d_%04d".format(chapter.value.branch.hashCode(), chapter.index + 1)
+
+		private const val PAGE_NUMBER_REGEX = "\\d{4}"
 		private const val KEY_ID = "id"
 		private const val KEY_TITLE = "title"
 		private const val KEY_TITLE_ALT = "title_alt"

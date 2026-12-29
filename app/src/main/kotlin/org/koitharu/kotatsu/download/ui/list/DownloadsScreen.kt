@@ -1,409 +1,207 @@
 package org.koitharu.kotatsu.download.ui.list
 
-import android.text.format.Formatter
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.ExperimentalFoundationApi
-import org.koitharu.kotatsu.core.ui.compose.MascotEmptyState
-import org.koitharu.kotatsu.core.ui.image.coverBlur
-import org.koitharu.kotatsu.core.ui.menu.PopupEntry
-import org.koitharu.kotatsu.core.ui.menu.PopupMenuBox
-import androidx.compose.foundation.background
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.stopScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.foundation.lazy.items
-import androidx.compose.ui.text.font.FontWeight
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import org.koitharu.kotatsu.settings.compose.groupItemShape
-import org.koitharu.kotatsu.settings.compose.LegendItem
-import org.koitharu.kotatsu.settings.compose.SegmentedBar
-import org.koitharu.kotatsu.settings.compose.BarSegment
-import org.koitharu.kotatsu.explore.ui.PagerSwitcherPill
-import org.koitharu.kotatsu.core.util.FileSize
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.unit.Dp
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.zIndex
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.work.WorkInfo
 import coil3.ImageLoader
-import coil3.compose.AsyncImage
-import coil3.request.ImageRequest
-import coil3.request.crossfade
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
-import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
+import org.koitharu.kotatsu.core.ui.list.PinnedHeader
+import org.koitharu.kotatsu.core.ui.list.PinnedSection
+import org.koitharu.kotatsu.core.ui.list.clipBelowPinnedHeader
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
+import org.koitharu.kotatsu.core.ui.list.rememberPinnedHeaderState
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
+import org.koitharu.kotatsu.explore.ui.PagerSwitcherPill
+import org.koitharu.kotatsu.list.ui.compose.CardJoinedGap
+import org.koitharu.kotatsu.list.ui.compose.CardOuterCorner
+import org.koitharu.kotatsu.list.ui.compose.ExpressiveEmptyState
+import org.koitharu.kotatsu.list.ui.compose.ItemFadeInSpec
+import org.koitharu.kotatsu.list.ui.compose.ItemFadeOutSpec
+import org.koitharu.kotatsu.list.ui.compose.SectionLabel
+import org.koitharu.kotatsu.list.ui.compose.SectionTopGap
+import org.koitharu.kotatsu.list.ui.compose.rememberRowPlacementSpec
+import org.koitharu.kotatsu.list.ui.model.EmptyState
+import org.koitharu.kotatsu.list.ui.model.ListHeader
+import org.koitharu.kotatsu.list.ui.model.ListModel
+import kotlin.math.roundToInt
 
-/** Actions a row or the storage card can request. The toolbar menu and the selection bar are handled by the activity. */
-class DownloadsCallbacks(
-	val onOpen: (DownloadItemModel) -> Unit,
-	val onExpand: (DownloadItemModel) -> Unit,
-	val onPause: (DownloadItemModel) -> Unit,
-	val onResume: (DownloadItemModel) -> Unit,
-	val onRetry: (DownloadItemModel) -> Unit,
-	val onSolveCaptcha: (DownloadItemModel) -> Unit,
-	val onCancel: (DownloadItemModel) -> Unit,
-	val onSkip: (DownloadItemModel) -> Unit,
-	val onSkipAll: (DownloadItemModel) -> Unit,
-	val onRemoveSelected: (Set<Long>) -> Unit,
-	val onMoveTop: (Set<Long>) -> Unit,
-	val onMoveEnd: (Set<Long>) -> Unit,
-	val onMoveUp: (DownloadItemModel) -> Unit,
-	val onMoveDown: (DownloadItemModel) -> Unit,
-	val onDownloadMissing: (DownloadItemModel) -> Unit,
-	val onDeleteStored: (StorageEntry) -> Unit,
-)
-
-private val ROW_COVER = 52.dp
-
-/** Where a download sits in the list. Also the filter chips and the section headers. */
-internal enum class Bucket(@StringRes val title: Int) {
-	DOWNLOADING(R.string.downloads_section_downloading),
-	WAITING(R.string.downloads_section_waiting),
-	PAUSED(R.string.downloads_section_paused),
-	FAILED(R.string.downloads_section_failed),
-	FINISHED(R.string.downloads_section_finished),
+@Stable
+interface DownloadActions {
+	fun onItemClick(item: DownloadItemModel)
+	fun onItemLongClick(item: DownloadItemModel)
+	fun onExpandClick(item: DownloadItemModel)
+	fun onCancelClick(item: DownloadItemModel)
+	fun onPauseClick(item: DownloadItemModel)
+	fun onResumeClick(item: DownloadItemModel)
+	fun onRetryClick(item: DownloadItemModel)
+	fun onSolveCaptchaClick(item: DownloadItemModel)
+	fun onSkipClick(item: DownloadItemModel)
+	fun onSkipAllClick(item: DownloadItemModel)
 }
 
-enum class DownloadSort(@StringRes val title: Int) {
-	QUEUE(R.string.downloads_sort_queue),
-	TITLE(R.string.downloads_sort_title),
-	NEWEST(R.string.downloads_sort_newest),
-}
+private const val SCROLL_TO_TOP_DURATION_MS = 450L
 
-internal fun DownloadItemModel.bucket(): Bucket = when {
-	workState == WorkInfo.State.FAILED -> Bucket.FAILED
-	isFinished -> Bucket.FINISHED
-	workState == WorkInfo.State.RUNNING && isPaused -> Bucket.PAUSED
-	workState == WorkInfo.State.RUNNING && !isQueued -> Bucket.DOWNLOADING
-	else -> Bucket.WAITING
-}
-
-internal enum class Page(@StringRes val title: Int, @StringRes val empty: Int) {
-	ACTIVE(R.string.downloads_tab_active, R.string.downloads_empty_active),
-	FAILED(R.string.downloads_tab_failed, R.string.downloads_empty_failed),
-	DONE(R.string.downloads_tab_done, R.string.downloads_empty_done),
-}
-
-internal fun Bucket.page(): Page = when (this) {
-	Bucket.FAILED -> Page.FAILED
-	Bucket.FINISHED -> Page.DONE
-	else -> Page.ACTIVE
-}
-
-/** Every download on the same tab as [item], used by "select all". */
-internal fun List<DownloadItemModel>.onSamePageAs(item: DownloadItemModel): List<DownloadItemModel> {
-	val page = item.bucket().page()
-	return filter { it.bucket().page() == page }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun DownloadsScreen(
-	models: List<DownloadItemModel>?,
+internal fun DownloadsScreen(
+	uiState: DownloadsUiState,
+	selectedIds: Set<Long>,
 	imageLoader: ImageLoader,
-	storage: StorageSummary?,
-	sort: DownloadSort,
-	selected: Set<Long>,
-	onSelectedChange: (Set<Long>) -> Unit,
 	bottomInset: Dp,
-	callbacks: DownloadsCallbacks,
+	actions: DownloadActions,
+	onTabChanged: (Int) -> Unit,
+	onScrollToTop: () -> Unit,
 ) {
-	val all = models.orEmpty()
-	LaunchedEffect(models) {
-		val present = all.mapTo(HashSet()) { it.id.mostSignificantBits }
-		if (!present.containsAll(selected)) {
-			onSelectedChange(selected.filterTo(HashSet()) { it in present })
-		}
-	}
-	val byPage = all.groupBy { it.bucket().page() }
-	val pager = rememberPagerState(pageCount = { Page.entries.size })
+	val context = LocalContext.current
+	val colors = MaterialTheme.colorScheme
+	val motion = MaterialTheme.motionScheme
 	val scope = rememberCoroutineScope()
-	// Open on the first tab that has content.
-	var opened by remember { mutableStateOf(false) }
-	LaunchedEffect(models != null) {
-		if (models != null && !opened) {
-			opened = true
-			val first = Page.entries.firstOrNull { byPage[it].orEmpty().isNotEmpty() }
-			if (first != null && first != Page.ACTIVE) pager.scrollToPage(first.ordinal)
+	val pagerState = rememberPagerState(initialPage = 0, pageCount = { 2 })
+	val activeListState = rememberLazyListState()
+	val historyListState = rememberLazyListState()
+	val isSelecting = selectedIds.isNotEmpty()
+	var scrollTopJob by remember { mutableStateOf<Job?>(null) }
+
+	LaunchedEffect(pagerState) {
+		snapshotFlow { pagerState.currentPage }.collect { page ->
+			onTabChanged(page)
 		}
 	}
-	LaunchedEffect(pager.currentPage) {
-		if (selected.isNotEmpty()) onSelectedChange(emptySet())
+
+	val currentItems = if (pagerState.currentPage == 0) uiState.activeItems else uiState.historyItems
+	LaunchedEffect(uiState.isLoading, currentItems.singleOrNull()) {
+		if (uiState.isLoading || currentItems.singleOrNull() is EmptyState) {
+			onScrollToTop()
+		}
 	}
-	val titles = Page.entries.map { stringResource(it.title) }
-	val counts = Page.entries.map { byPage[it].orEmpty().size }
-	// Nothing here sits in a Surface, so without this the text color falls back to black.
-	CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-	Column(Modifier.fillMaxSize()) {
-		Box(Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp)) {
-			PagerSwitcherPill(
-				titles = titles,
-				counts = counts,
-				pagerState = pager,
+
+	fun scrollCurrentTabToTop() {
+		val targetListState = if (pagerState.currentPage == 0) activeListState else historyListState
+		scrollTopJob?.cancel()
+		scrollTopJob = scope.launch {
+			targetListState.stopScroll()
+			onScrollToTop()
+			targetListState.smoothScrollToTop(animated = context.isAnimationsEnabled)
+		}
+	}
+
+	Box(Modifier.fillMaxSize()) {
+		if (uiState.isLoading) {
+			LoadingIndicator(
+				modifier = Modifier
+					.align(Alignment.Center)
+					.padding(bottom = bottomInset),
 			)
-		}
-		if (models == null) {
-			Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
 		} else {
-			HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { index ->
-				val page = Page.entries[index]
-				PageList(
-					page = page,
-					items = byPage[page].orEmpty(),
-					sort = sort,
-					storage = storage,
-					selected = selected,
+			HorizontalPager(
+				state = pagerState,
+				beyondViewportPageCount = 1,
+				userScrollEnabled = !isSelecting,
+				modifier = Modifier.fillMaxSize(),
+			) { page ->
+				DownloadsTabPage(
+					items = if (page == 0) uiState.activeItems else uiState.historyItems,
+					listState = if (page == 0) activeListState else historyListState,
+					selectedIds = selectedIds,
+					isSelecting = isSelecting,
 					imageLoader = imageLoader,
-					callbacks = callbacks,
 					bottomInset = bottomInset,
-					onToggle = { id -> onSelectedChange(if (id in selected) selected - id else selected + id) },
+					actions = actions,
 				)
 			}
-		}
-	}
-	}
-}
 
-@Composable
-private fun PageList(
-	page: Page,
-	items: List<DownloadItemModel>,
-	sort: DownloadSort,
-	storage: StorageSummary?,
-	selected: Set<Long>,
-	imageLoader: ImageLoader,
-	callbacks: DownloadsCallbacks,
-	bottomInset: Dp,
-	onToggle: (Long) -> Unit,
-) {
-	val hasStorage = page == Page.DONE && storage != null && storage.mangaCount > 0
-	if (items.isEmpty() && !hasStorage) {
-		Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-			MascotEmptyState(text = stringResource(page.empty))
-		}
-		return
-	}
-	val sections = when (page) {
-		Page.ACTIVE -> listOf(Bucket.DOWNLOADING, Bucket.WAITING, Bucket.PAUSED)
-		Page.FAILED -> listOf(Bucket.FAILED)
-		Page.DONE -> listOf(Bucket.FINISHED)
-	}.mapNotNull { bucket ->
-		val part = items.filter { it.bucket() == bucket }
-		if (part.isEmpty()) {
-			null
-		} else {
-			bucket to when (sort) {
-				DownloadSort.QUEUE -> part
-				DownloadSort.TITLE -> part.sortedBy { it.manga?.title?.lowercase().orEmpty() }
-				DownloadSort.NEWEST -> part.sortedByDescending { it.timestamp }
+			val showTop by remember(pagerState, activeListState, historyListState) {
+				derivedStateOf {
+					val state = if (pagerState.currentPage == 0) activeListState else historyListState
+					state.firstVisibleItemIndex >= 6
+				}
 			}
-		}
-	}
-	LazyColumn(
-		modifier = Modifier.fillMaxSize(),
-		contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 24.dp + bottomInset),
-		verticalArrangement = Arrangement.spacedBy(2.dp),
-	) {
-		if (page == Page.ACTIVE) {
-			item(key = "speed") { SpeedStrip(items) }
-		}
-		if (hasStorage) {
-			item(key = "storage") { StorageMeter(storage, callbacks.onDeleteStored) }
-		}
-		sections.forEach { (bucket, part) ->
-			if (page == Page.ACTIVE) {
-				item(key = "header-$bucket") { SectionHeader(stringResource(bucket.title), part.size) }
-			}
-			itemsIndexed(part, key = { _, it -> it.id }) { index, item ->
-				val id = item.id.mostSignificantBits
-				DownloadRow(
-					item = item,
-					imageLoader = imageLoader,
-					isSelected = id in selected,
-					shape = groupItemShape(index, part.size),
-					callbacks = callbacks,
-					onClick = { if (selected.isNotEmpty()) onToggle(id) else callbacks.onExpand(item) },
-					onOpenManga = { if (selected.isNotEmpty()) onToggle(id) else callbacks.onOpen(item) },
-					onLongClick = { onToggle(id) },
-					canDrag = sort == DownloadSort.QUEUE && selected.isEmpty(),
-					modifier = Modifier.animateItem(),
-				)
-			}
-		}
-	}
-}
 
-@Composable
-private fun SectionHeader(title: String, count: Int) {
-	Text(
-		text = "$title · $count",
-		style = MaterialTheme.typography.titleSmall,
-		fontWeight = FontWeight.SemiBold,
-		color = MaterialTheme.colorScheme.primary,
-		modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, bottom = 6.dp),
-	)
-}
-
-@Composable
-private fun SpeedStrip(active: List<DownloadItemModel>) {
-	val context = LocalContext.current
-	val running = active.filter { it.bucket() == Bucket.DOWNLOADING }
-	val speed = running.sumOf { it.speed }
-	val waiting = active.count { it.bucket() == Bucket.WAITING }
-	val paused = active.count { it.bucket() == Bucket.PAUSED }
-	Surface(
-		shape = groupItemShape(0, 1),
-		color = MaterialTheme.colorScheme.surfaceContainer,
-		modifier = Modifier.fillMaxWidth(),
-	) {
-		Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-			Box(
-				Modifier.size(44.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-				contentAlignment = Alignment.Center,
-			) {
-				Icon(
-					painterResource(R.drawable.ic_download),
-					contentDescription = null,
-					tint = MaterialTheme.colorScheme.onPrimaryContainer,
-				)
-			}
-			Spacer(Modifier.width(14.dp))
-			Column {
-				Text(
-					text = context.getString(R.string.download_speed_format, Formatter.formatFileSize(context, speed)),
-					style = MaterialTheme.typography.titleMedium,
-				)
-				Text(
-					text = buildList {
-						add(stringResource(R.string.download_summary_downloading, running.size))
-						if (waiting > 0) add(stringResource(R.string.download_summary_waiting, waiting))
-						if (paused > 0) add(stringResource(R.string.download_summary_paused, paused))
-					}.joinToString(" · "),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
-			}
-		}
-	}
-}
-
-/** Saved-manga card split by manga. Tapping it lists the largest entries. */
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun StorageMeter(storage: StorageSummary, onDelete: (StorageEntry) -> Unit) {
-	val context = LocalContext.current
-	val cs = MaterialTheme.colorScheme
-	var open by remember { mutableStateOf(false) }
-	val colors = listOf(cs.primary, cs.tertiary, cs.secondary, cs.error, cs.outline)
-	val total = storage.totalBytes.coerceAtLeast(1L).toFloat()
-	val listed = storage.largest.sumOf { it.bytes }
-	Surface(
-		shape = groupItemShape(0, 1),
-		color = cs.surfaceContainer,
-		modifier = Modifier.fillMaxWidth(),
-	) {
-		Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 			Row(
-				Modifier.fillMaxWidth().combinedClickable(onClick = { open = !open }),
+				modifier = Modifier
+					.align(Alignment.BottomCenter)
+					.padding(start = 16.dp, end = 16.dp, bottom = bottomInset + 14.dp),
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Column(Modifier.weight(1f)) {
-					Text(stringResource(R.string.saved_manga), style = MaterialTheme.typography.titleMedium)
-					Text(
-						text = "${FileSize.BYTES.format(context, storage.totalBytes)} · " +
-							stringResource(R.string.downloads_storage_summary, storage.mangaCount),
-						style = MaterialTheme.typography.bodyMedium,
-						color = cs.onSurfaceVariant,
-					)
-				}
-				Icon(
-					painterResource(if (open) R.drawable.ic_expand_more else R.drawable.ic_expand),
-					contentDescription = null,
-					tint = cs.onSurfaceVariant,
+				PagerSwitcherPill(
+					titles = listOf(
+						stringResource(R.string.downloads_tab_active),
+						stringResource(R.string.history),
+					),
+					pagerState = pagerState,
+					enabled = !isSelecting,
+					containerColor = colors.surfaceContainer,
+					border = BorderStroke(1.dp, colors.outlineVariant),
+					shadowElevation = 6.dp,
+					onTabReselected = { scrollCurrentTabToTop() },
 				)
-			}
-			SegmentedBar(
-				segments = storage.largest.mapIndexed { i, entry ->
-					BarSegment(entry.bytes / total, colors[i % colors.size])
-				} + BarSegment((storage.totalBytes - listed).coerceAtLeast(0L) / total, cs.outlineVariant),
-			)
-			AnimatedVisibility(open) {
-				Column {
-					storage.largest.forEachIndexed { i, entry ->
-						Row(verticalAlignment = Alignment.CenterVertically) {
-							Box(Modifier.weight(1f)) {
-								LegendItem(
-									label = entry.manga.title,
-									value = FileSize.BYTES.format(context, entry.bytes),
-									color = colors[i % colors.size],
-								)
-							}
-							IconButton(onClick = { onDelete(entry) }) {
-								Icon(painterResource(R.drawable.ic_delete), stringResource(R.string.delete))
-							}
+				AnimatedVisibility(
+					visible = showTop,
+					enter = expandHorizontally(motion.fastSpatialSpec()) +
+						scaleIn(motion.fastSpatialSpec(), initialScale = 0.8f) +
+						fadeIn(motion.fastEffectsSpec()),
+					exit = shrinkHorizontally(motion.fastSpatialSpec()) +
+						scaleOut(motion.fastSpatialSpec(), targetScale = 0.8f) +
+						fadeOut(motion.fastEffectsSpec()),
+				) {
+					Box(modifier = Modifier.padding(start = 10.dp)) {
+						SmallFloatingActionButton(
+							onClick = ::scrollCurrentTabToTop,
+							modifier = Modifier.size(46.dp),
+							shape = CircleShape,
+						) {
+							Icon(painterResource(R.drawable.ic_arrow_up), stringResource(R.string.back_to_top))
 						}
 					}
 				}
@@ -412,367 +210,215 @@ private fun StorageMeter(storage: StorageSummary, onDelete: (StorageEntry) -> Un
 	}
 }
 
-private class RingAction(@DrawableRes val icon: Int, @StringRes val label: Int, val onClick: () -> Unit)
-
 @Composable
-private fun ActionRing(item: DownloadItemModel, hasError: Boolean, callbacks: DownloadsCallbacks) {
-	val action: RingAction? = when {
-		item.canPause -> RingAction(R.drawable.ic_action_pause, R.string.pause) { callbacks.onPause(item) }
-		item.canResume -> if (hasError) {
-			RingAction(R.drawable.ic_retry, R.string.retry) { callbacks.onResume(item) }
-		} else {
-			RingAction(R.drawable.ic_action_resume, R.string.resume) { callbacks.onResume(item) }
-		}
-		item.canRetry -> RingAction(R.drawable.ic_retry, R.string.retry) { callbacks.onRetry(item) }
-		else -> null
-	}
-	if (action == null) return
-	val running = item.workState == WorkInfo.State.RUNNING && !item.isQueued
-	Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-		if (running && !item.isIndeterminate) {
-			CircularProgressIndicator(
-				progress = { item.percent.coerceIn(0f, 1f) },
-				modifier = Modifier.fillMaxSize().padding(4.dp),
-				strokeWidth = 3.dp,
-				color = if (item.isPaused) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary,
-				trackColor = MaterialTheme.colorScheme.surfaceVariant,
-			)
-		} else if (running && !item.isPaused) {
-			CircularProgressIndicator(
-				modifier = Modifier.fillMaxSize().padding(4.dp),
-				strokeWidth = 3.dp,
-			)
-		}
-		IconButton(onClick = action.onClick, modifier = Modifier.size(38.dp)) {
-			Icon(
-				painterResource(action.icon),
-				contentDescription = stringResource(action.label),
-				tint = if (item.canRetry) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
-				modifier = Modifier.size(22.dp),
-			)
-		}
-	}
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DownloadRow(
-	item: DownloadItemModel,
+private fun DownloadsTabPage(
+	items: List<ListModel>,
+	listState: LazyListState,
+	selectedIds: Set<Long>,
+	isSelecting: Boolean,
 	imageLoader: ImageLoader,
-	isSelected: Boolean,
-	shape: Shape,
-	callbacks: DownloadsCallbacks,
-	onClick: () -> Unit,
-	onOpenManga: () -> Unit,
-	onLongClick: () -> Unit,
-	canDrag: Boolean,
-	modifier: Modifier = Modifier,
+	bottomInset: Dp,
+	actions: DownloadActions,
 ) {
 	val context = LocalContext.current
-	// Drag to reorder: moving past half of the row's height swaps it with its neighbour.
-	var dragY by remember { mutableFloatStateOf(0f) }
-	var dragging by remember { mutableStateOf(false) }
-	var rowHeight by remember { mutableIntStateOf(0) }
-	val container by animateColorAsState(
-		when {
-			dragging -> MaterialTheme.colorScheme.surfaceContainerHighest
-			isSelected -> MaterialTheme.colorScheme.secondaryContainer
-			else -> MaterialTheme.colorScheme.surfaceContainer
-		},
-		label = "row_bg",
-	)
-	val chapters by item.chapters.collectAsState()
-	val hasChapters = !chapters.isNullOrEmpty()
-	val hasError = item.error != null
-	val openManga = Modifier.combinedClickable(onClick = onOpenManga, onLongClick = onLongClick)
-	val statusColor = when (item.bucket()) {
-		Bucket.FAILED -> MaterialTheme.colorScheme.error
-		Bucket.DOWNLOADING -> MaterialTheme.colorScheme.primary
-		else -> MaterialTheme.colorScheme.onSurfaceVariant
-	}
-	Column(
-		modifier = modifier
-			.fillMaxWidth()
-			.onSizeChanged { rowHeight = it.height }
-			.zIndex(if (dragging) 1f else 0f)
-			.graphicsLayer { translationY = dragY }
-			.clip(shape)
-			.background(container)
-			.combinedClickable(onClick = onClick, onLongClick = onLongClick),
-	) {
-		Row(
-			Modifier.padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			Box(Modifier.size(ROW_COVER).clip(RoundedCornerShape(12.dp)).then(openManga)) {
-				item.manga?.let { manga ->
-					AsyncImage(
-						model = remember(manga) {
-							ImageRequest.Builder(context)
-								.data(manga.coverUrl)
-								.crossfade(true)
-								.mangaSourceExtra(manga.source)
-								.stableMangaCoverKey(manga, manga.coverUrl)
-								.build()
-						},
-						imageLoader = imageLoader,
-						contentDescription = null,
-						contentScale = ContentScale.Crop,
-						modifier = Modifier.fillMaxSize().coverBlur(manga),
-					)
-				}
-				if (isSelected) {
-					Box(
-						Modifier.fillMaxSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)),
-						contentAlignment = Alignment.Center,
-					) {
-						Icon(
-							painterResource(R.drawable.ic_check),
-							contentDescription = null,
-							tint = MaterialTheme.colorScheme.onPrimary,
-						)
-					}
-				}
-			}
-			Spacer(Modifier.width(12.dp))
-			Column(Modifier.weight(1f)) {
-				Text(
-					text = item.manga?.title ?: stringResource(R.string.unknown),
-					style = MaterialTheme.typography.bodyLarge,
-					fontWeight = FontWeight.Medium,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-					modifier = openManga,
-				)
-				Spacer(Modifier.height(2.dp))
-				Text(
-					text = item.getInfoLine(context),
-					style = MaterialTheme.typography.bodySmall,
-					color = statusColor,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-				if (item.workState == WorkInfo.State.RUNNING && !item.isQueued) {
-					Spacer(Modifier.height(8.dp))
-					SegmentedProgress(item, barHeight = 4.dp)
-					if (item.pageStates.isNotEmpty() && !item.isPaused && !item.isIndeterminate) {
-						Spacer(Modifier.height(4.dp))
-						PageSegments(item.pageStates)
-					}
-				}
-				if (hasError) {
-					Spacer(Modifier.height(2.dp))
-					Text(
-						text = item.error.orEmpty(),
-						style = MaterialTheme.typography.bodySmall,
-						color = MaterialTheme.colorScheme.error,
-						maxLines = 2,
-						overflow = TextOverflow.Ellipsis,
-					)
-				}
-				if (hasError && (item.isPaused || item.isCaptchaError)) {
-					Row {
-						// A captcha has to be solved in a browser before the download can go on
-						if (item.isCaptchaError) {
-							TextButton(onClick = { callbacks.onSolveCaptcha(item) }) {
-								Text(stringResource(R.string.captcha_solve))
-							}
-						}
-						if (item.isPaused) {
-							TextButton(onClick = { callbacks.onSkip(item) }) { Text(stringResource(R.string.skip)) }
-							TextButton(onClick = { callbacks.onSkipAll(item) }) { Text(stringResource(R.string.skip_all)) }
-						}
-					}
-				}
-			}
-			if (canDrag && item.canReorder) {
-				Icon(
-					painterResource(R.drawable.ic_reorder_handle),
-					contentDescription = stringResource(R.string.downloads_drag_to_reorder),
-					tint = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier
-						.size(40.dp)
-						.padding(8.dp)
-						.pointerInput(item.id) {
-							detectDragGestures(
-								onDragStart = { dragging = true },
-								onDragEnd = { dragging = false; dragY = 0f },
-								onDragCancel = { dragging = false; dragY = 0f },
-							) { change, amount ->
-								change.consume()
-								dragY += amount.y
-								val half = rowHeight / 2f
-								if (dragY > half) {
-									callbacks.onMoveDown(item)
-									dragY -= rowHeight
-								} else if (dragY < -half) {
-									callbacks.onMoveUp(item)
-									dragY += rowHeight
-								}
-							}
-						},
-				)
-			}
-			ActionRing(item, hasError, callbacks)
-			PopupMenuBox(entries = {
-				buildList {
-					if (item.manga != null) {
-						add(PopupEntry(context.getString(R.string.downloads_open_manga), R.drawable.ic_open_external) { callbacks.onOpen(item) })
-					}
-					if (item.isFinished && item.manga != null) {
-						add(PopupEntry(context.getString(R.string.download_missing), R.drawable.ic_download) { callbacks.onDownloadMissing(item) })
-					}
-					if (item.canReorder) {
-						val ids = setOf(item.id.mostSignificantBits)
-						add(PopupEntry(context.getString(R.string.download_move_top), R.drawable.ic_arrow_up) { callbacks.onMoveTop(ids) })
-						add(PopupEntry(context.getString(R.string.download_move_up), R.drawable.ic_arrow_up) { callbacks.onMoveUp(item) })
-						add(PopupEntry(context.getString(R.string.download_move_down), R.drawable.ic_arrow_down) { callbacks.onMoveDown(item) })
-						add(PopupEntry(context.getString(R.string.download_move_end), R.drawable.ic_arrow_down) { callbacks.onMoveEnd(ids) })
-					}
-					if (hasChapters) {
-						add(
-							PopupEntry(
-								context.getString(if (item.isExpanded) R.string.downloads_hide_chapters else R.string.downloads_show_chapters),
-								R.drawable.ic_list,
-							) { callbacks.onExpand(item) },
-						)
-					}
-					add(PopupEntry(context.getString(R.string.downloads_select), R.drawable.ic_select_group) { onLongClick() })
-					if (!item.isFinished) {
-						add(PopupEntry(context.getString(android.R.string.cancel), R.drawable.ic_close) { callbacks.onCancel(item) })
-					} else {
-						add(PopupEntry(context.getString(R.string.remove), R.drawable.ic_delete) {
-							callbacks.onRemoveSelected(setOf(item.id.mostSignificantBits))
-						})
-					}
-				}
-			}, modifier = Modifier.size(40.dp)) { open ->
-				IconButton(onClick = open, modifier = Modifier.size(40.dp)) {
-					Icon(painterResource(R.drawable.ic_more_vert), stringResource(R.string.more))
-				}
-			}
-		}
-		AnimatedVisibility(item.isExpanded && hasChapters) {
-			Column(
-				Modifier
-					.fillMaxWidth()
-					.heightIn(max = 240.dp)
-					.verticalScroll(rememberScrollState())
-					.padding(start = 76.dp, end = 16.dp, bottom = 8.dp),
-			) {
-				chapters.orEmpty().forEach { chapter ->
-					Row(Modifier.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-						if (chapter.isDownloaded) {
-							Icon(
-								painterResource(R.drawable.ic_check),
-								contentDescription = null,
-								tint = MaterialTheme.colorScheme.primary,
-								modifier = Modifier.size(18.dp),
-							)
-						} else {
-							Spacer(Modifier.size(18.dp))
-						}
-						Spacer(Modifier.width(8.dp))
-						Text(
-							text = listOfNotNull(chapter.number, chapter.name.ifEmpty { null }).joinToString("  "),
-							style = MaterialTheme.typography.bodyMedium,
-							maxLines = 1,
-							overflow = TextOverflow.Ellipsis,
-						)
-					}
-				}
-			}
-		}
-	}
-}
-
-/** One segment per chapter, filled as each chapter finishes. */
-@Composable
-private fun SegmentedProgress(item: DownloadItemModel, barHeight: Dp = 8.dp) {
-	val track = MaterialTheme.colorScheme.surfaceVariant
-	val fill = if (item.isPaused) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.primary
-	val total = item.totalChapters
-	if (item.isIndeterminate || total <= 0) {
-		LinearProgressIndicator(
-			modifier = Modifier
-				.fillMaxWidth()
-				.height(barHeight)
-				.clip(RoundedCornerShape(barHeight / 2)),
-		)
-		return
-	}
-	val done = item.chaptersDownloaded.coerceIn(0, total)
-	val current = item.chapterProgress.coerceIn(0f, 1f)
-	Canvas(
-		Modifier
-			.fillMaxWidth()
-			.height(barHeight)
-			.clip(RoundedCornerShape(barHeight / 2)),
-	) {
-		val h = size.height
-		if (total > MAX_SEGMENTS) {
-			drawRect(track, size = size)
-			drawRect(fill, size = Size(size.width * ((done + current) / total).coerceAtMost(1f), h))
+	val single = items.singleOrNull()
+	Box(Modifier.fillMaxSize()) {
+		if (single is EmptyState) {
+			ExpressiveEmptyState(
+				state = single,
+				onActionClick = {},
+				modifier = Modifier
+					.align(Alignment.Center)
+					.padding(bottom = bottomInset + 56.dp),
+			)
 		} else {
-			val gap = 2.dp.toPx()
-			val w = (size.width - gap * (total - 1)) / total
-			for (i in 0 until total) {
-				val x = i * (w + gap)
-				drawRect(track, Offset(x, 0f), Size(w, h))
-				val amount = when {
-					i < done -> 1f
-					i == done -> current
-					else -> 0f
+			val itemKeys = remember(items, context) {
+				val seen = HashSet<String>(items.size)
+				items.mapIndexed { index, row ->
+					val base = when (row) {
+						is DownloadItemModel -> row.id.toString()
+						is ListHeader -> "header_${row.getText(context)?.toString().orEmpty()}"
+						else -> "${row::class.simpleName}_$index"
+					}
+					if (seen.add(base)) base else "${base}_$index"
 				}
-				if (amount > 0f) {
-					drawRect(fill, Offset(x, 0f), Size(w * amount, h))
+			}
+			// Keep the top aligned when a new card is inserted at index 0 while already at the top.
+			var wasAtTop by remember { mutableStateOf(true) }
+			LaunchedEffect(listState) {
+				snapshotFlow {
+					listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+				}.collect { wasAtTop = it }
+			}
+			val firstKey = itemKeys.firstOrNull()
+			var lastFirstKey by remember { mutableStateOf(firstKey) }
+			LaunchedEffect(firstKey) {
+				if (firstKey != null && firstKey != lastFirstKey) {
+					if (wasAtTop) {
+						listState.scrollToItem(0, 0)
+					}
+					lastFirstKey = firstKey
 				}
+			}
+			val placementSpec = rememberRowPlacementSpec(
+				ids = remember(items) { items.mapNotNullTo(HashSet()) { (it as? DownloadItemModel)?.id } },
+				unfoldedIds = remember(items) {
+					items.mapNotNullTo(HashSet()) { (it as? DownloadItemModel)?.takeIf { d -> d.isExpanded }?.id }
+				},
+				foldMillis = 420L,
+			)
+			val sections = remember(items) {
+				items.mapIndexedNotNull { index, row ->
+					if (row is ListHeader) PinnedSection(index, topGap = if (index == 0) 0.dp else SectionTopGap) else null
+				}
+			}
+			val pinnedHeader = rememberPinnedHeaderState(listState, sections)
+
+			Box(Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())) {
+				LazyColumn(
+					state = listState,
+					contentPadding = PaddingValues(
+						top = if (items.firstOrNull() is ListHeader) 0.dp else 8.dp,
+						bottom = bottomInset + 84.dp,
+					),
+					modifier = Modifier
+						.fillMaxSize()
+						.clipBelowPinnedHeader(pinnedHeader, radius = CardOuterCorner, ListMarginStart, ListMarginEnd),
+				) {
+					itemsIndexed(
+						items = items,
+						key = { index, _ -> itemKeys[index] },
+						contentType = { _, row -> row::class },
+					) { index, row ->
+						when (row) {
+							is ListHeader -> SectionLabel(
+								title = row.getText(context)?.toString().orEmpty(),
+								modifier = Modifier
+									.animateItem(
+										fadeInSpec = ItemFadeInSpec,
+										placementSpec = placementSpec,
+										fadeOutSpec = ItemFadeOutSpec,
+									)
+									.padding(start = ListMarginStart, top = if (index == 0) 0.dp else SectionTopGap, end = ListMarginEnd),
+							)
+
+							is DownloadItemModel -> {
+								val prev = items.getOrNull(index - 1) as? DownloadItemModel
+								val next = items.getOrNull(index + 1) as? DownloadItemModel
+								val hasAbove = prev != null
+								val hasBelow = next != null
+								val isSelected = row.id.mostSignificantBits in selectedIds
+								DownloadCard(
+									item = row,
+									hasAbove = hasAbove,
+									hasBelow = hasBelow,
+									isSelected = isSelected,
+									hasSelectedAbove = isSelected && prev != null && prev.id.mostSignificantBits in selectedIds,
+									hasSelectedBelow = isSelected && next != null && next.id.mostSignificantBits in selectedIds,
+									isSelecting = isSelecting,
+									imageLoader = imageLoader,
+									actions = actions,
+									modifier = Modifier
+										.animateItem(
+											fadeInSpec = ItemFadeInSpec,
+											placementSpec = placementSpec,
+											fadeOutSpec = ItemFadeOutSpec,
+										)
+										.padding(
+											start = ListMarginStart,
+											end = ListMarginEnd,
+											bottom = if (hasBelow) CardJoinedGap else 0.dp,
+										),
+								)
+							}
+						}
+					}
+				}
+				PinnedHeader(pinnedHeader, Modifier.padding(start = ListMarginStart, end = ListMarginEnd)) { index ->
+					(items.getOrNull(index) as? ListHeader)?.let {
+						SectionLabel(it.getText(context)?.toString().orEmpty())
+					}
+				}
+				ComposeFastScroller(
+					listState = listState,
+					totalItemsCount = items.size,
+					sectionTitleAt = { target ->
+						(target.coerceAtMost(items.lastIndex) downTo 0)
+							.firstNotNullOfOrNull { (items[it] as? ListHeader)?.getText(context)?.toString() }
+							?: (items.getOrNull(target) as? DownloadItemModel)?.manga?.title
+					},
+					pinnedHeader = pinnedHeader,
+				)
 			}
 		}
 	}
 }
 
 /**
- * One segment per page of the chapter being downloaded. Finished pages are filled, and pages
- * being fetched are striped and animated.
+ * Single-curve scroll to item 0 that self-corrects against variable-height cards on every frame,
+ * avoiding Compose's built-in `animateScrollToItem(0)` mid-flight stop when item 0 enters view.
  */
-@Composable
-private fun PageSegments(states: String) {
-	val track = MaterialTheme.colorScheme.surfaceVariant
-	val fill = MaterialTheme.colorScheme.primary
-	val phase by rememberInfiniteTransition(label = "pages").animateFloat(
-		initialValue = 0f,
-		targetValue = 1f,
-		animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
-		label = "stripes",
-	)
-	Canvas(
-		Modifier
-			.fillMaxWidth()
-			.height(6.dp)
-			.clip(RoundedCornerShape(3.dp)),
-	) {
-		val h = size.height
-		val count = states.length
-		val gap = if (count > 60) 1.dp.toPx() else 2.dp.toPx()
-		val w = (size.width - gap * (count - 1)) / count
-		val step = 6.dp.toPx()
-		for (i in 0 until count) {
-			val x = i * (w + gap)
-			drawRect(track, Offset(x, 0f), Size(w, h))
-			when (states[i]) {
-				'2' -> drawRect(fill, Offset(x, 0f), Size(w, h))
-				'1' -> clipRect(x, 0f, x + w, h) {
-					drawRect(fill.copy(alpha = 0.35f), Offset(x, 0f), Size(w, h))
-					var sx = x - step + phase * step
-					while (sx < x + w + h) {
-						drawLine(fill, Offset(sx, h), Offset(sx + h, 0f), strokeWidth = step / 3f)
-						sx += step
+private suspend fun LazyListState.smoothScrollToTop(animated: Boolean) {
+	if (!animated) {
+		scrollToItem(0)
+		return
+	}
+	if (firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0) return
+	val durationNanos = SCROLL_TO_TOP_DURATION_MS * 1_000_000f
+	coroutineScope {
+		val job = coroutineContext[Job]
+		val dragWatch = launch {
+			interactionSource.interactions.first { it is DragInteraction.Start }
+			job?.cancel()
+		}
+		try {
+			val startNanos = withFrameNanos { it }
+			var prevRemainingFraction = 1f
+			while (true) {
+				val elapsedNanos = (withFrameNanos { it } - startNanos).coerceAtLeast(0L)
+				if (isScrollInProgress) return@coroutineScope
+				if (firstVisibleItemIndex == 0 && firstVisibleItemScrollOffset == 0) break
+
+				val t = (elapsedNanos / durationNanos).coerceIn(0f, 1f)
+				val remainingFraction = (1f - FastOutSlowInEasing.transform(t)).coerceAtLeast(0f)
+				val stepFraction = if (prevRemainingFraction > 0f) {
+					((prevRemainingFraction - remainingFraction) / prevRemainingFraction).coerceIn(0f, 1f)
+				} else {
+					1f
+				}
+				prevRemainingFraction = remainingFraction
+
+				val visible = layoutInfo.visibleItemsInfo
+				if (visible.isEmpty()) {
+					scrollToItem(0)
+					break
+				}
+				val avgItemHeight = (visible.sumOf { it.size }.toFloat() / visible.size).coerceAtLeast(1f)
+				val liveRemainingPx = if (firstVisibleItemIndex == 0) {
+					firstVisibleItemScrollOffset.toFloat()
+				} else {
+					firstVisibleItemIndex * avgItemHeight + firstVisibleItemScrollOffset
+				}
+				val delta = liveRemainingPx * stepFraction
+				if (delta > 0f) {
+					if (firstVisibleItemIndex == 0 || delta <= avgItemHeight * 1.5f) {
+						scrollBy(-delta)
+					} else {
+						val nextPx = (liveRemainingPx - delta).coerceAtLeast(0f)
+						val nextIndex = (nextPx / avgItemHeight).toInt()
+						val nextOffset = (nextPx - nextIndex * avgItemHeight).roundToInt().coerceAtLeast(0)
+						scrollToItem(nextIndex, nextOffset)
 					}
 				}
+				if (t >= 1f) {
+					if (firstVisibleItemIndex > 0 || firstVisibleItemScrollOffset > 0) {
+						scrollToItem(0, 0)
+					}
+					break
+				}
 			}
+		} finally {
+			dragWatch.cancel()
 		}
 	}
 }
-
-private const val MAX_SEGMENTS = 80

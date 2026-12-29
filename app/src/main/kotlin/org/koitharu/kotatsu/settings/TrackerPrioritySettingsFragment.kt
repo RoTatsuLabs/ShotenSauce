@@ -1,9 +1,5 @@
 package org.koitharu.kotatsu.settings
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -20,9 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -35,7 +29,6 @@ import org.koitharu.kotatsu.scrobbling.common.domain.TrackerPriority
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.groupItemShape
@@ -55,18 +48,10 @@ class TrackerPrioritySettingsFragment : BaseComposeSettingsFragment(R.string.tra
 	@Inject
 	lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val tracked = remember { ScrobblerService.values().filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
-				TrackerPriorityScreen(tracked)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val tracked = remember { ScrobblerService.values().filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
+		TrackerPriorityScreen(tracked)
 	}
 }
 

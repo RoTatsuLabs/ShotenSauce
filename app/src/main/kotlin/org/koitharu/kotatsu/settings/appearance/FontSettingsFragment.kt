@@ -3,9 +3,6 @@ package org.koitharu.kotatsu.settings.appearance
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
@@ -26,9 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -46,7 +41,6 @@ import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.GoogleSansRounded
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsItem
@@ -81,24 +75,16 @@ class FontSettingsFragment : BaseComposeSettingsFragment(R.string.app_font) {
 		fonts = AppFont.library(requireContext())
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				FontScreen(
-					fonts = fonts,
-					onSelect = ::select,
-					onDelete = ::delete,
-					onAdd = { picker.launch(FONT_MIME_TYPES) },
-					onRoleChange = ::setRole,
-					onRolesReset = ::resetRoles,
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		FontScreen(
+			fonts = fonts,
+			onSelect = ::select,
+			onDelete = ::delete,
+			onAdd = { picker.launch(FONT_MIME_TYPES) },
+			onRoleChange = ::setRole,
+			onRolesReset = ::resetRoles,
+		)
 	}
 
 	private fun addFont(uri: Uri) {

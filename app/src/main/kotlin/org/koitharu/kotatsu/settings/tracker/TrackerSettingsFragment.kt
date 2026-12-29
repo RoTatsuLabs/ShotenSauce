@@ -1,13 +1,8 @@
 package org.koitharu.kotatsu.settings.tracker
 
-import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
-import android.os.Bundle
 import android.provider.Settings as SystemSettings
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +13,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.fragment.app.viewModels
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,12 +23,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
+import org.koitharu.kotatsu.core.os.isDozeIgnoreAvailable
+import org.koitharu.kotatsu.core.os.requestIgnoreDoze
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.koitharu.kotatsu.core.util.ext.powerManager
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
 import org.koitharu.kotatsu.settings.compose.PlainInfoSettingsItem
@@ -64,41 +56,33 @@ class TrackerSettingsFragment : BaseComposeSettingsFragment(R.string.check_for_n
 	private val startForDozeResult = registerForActivityResult(
 		ActivityResultContracts.StartActivityForResult(),
 	) {
-		dozeAvailableState.value = isDozeIgnoreAvailable()
+		dozeAvailableState.value = context?.isDozeIgnoreAvailable() == true
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		val notificationsEnabledStateFlow = notificationsEnabledState.asStateFlow()
-		val dozeAvailableStateFlow = dozeAvailableState.asStateFlow()
-		setContent {
-			DropSauceTheme {
-				val notificationsEnabled by notificationsEnabledStateFlow.collectAsState()
-				val categories by viewModel.categories.collectAsState()
-				val dozeAvailable by dozeAvailableStateFlow.collectAsState()
-				TrackerScreen(
-					notificationsEnabled = notificationsEnabled,
-					categories = categories,
-					dozeAvailable = dozeAvailable,
-					onTrackCategoriesChange = viewModel::setTrackingCategories,
-					onNotificationsSettings = ::openNotificationsSettings,
-					onTrackerDebug = {
-						startActivity(Intent(requireContext(), TrackerDebugActivity::class.java))
-					},
-					onIgnoreDoze = ::startIgnoreDoseActivity,
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val notificationsEnabledStateFlow = remember { notificationsEnabledState.asStateFlow() }
+		val dozeAvailableStateFlow = remember { dozeAvailableState.asStateFlow() }
+		val notificationsEnabled by notificationsEnabledStateFlow.collectAsState()
+		val categories by viewModel.categories.collectAsState()
+		val dozeAvailable by dozeAvailableStateFlow.collectAsState()
+		TrackerScreen(
+			notificationsEnabled = notificationsEnabled,
+			categories = categories,
+			dozeAvailable = dozeAvailable,
+			onTrackCategoriesChange = viewModel::setTrackingCategories,
+			onNotificationsSettings = ::openNotificationsSettings,
+			onTrackerDebug = {
+				startActivity(Intent(requireContext(), TrackerDebugActivity::class.java))
+			},
+			onIgnoreDoze = ::startIgnoreDozeActivity,
+		)
 	}
 
 	override fun onResume() {
 		super.onResume()
 		notificationsEnabledState.value = notificationHelper.getAreNotificationsEnabled()
-		dozeAvailableState.value = isDozeIgnoreAvailable()
+		dozeAvailableState.value = requireContext().isDozeIgnoreAvailable()
 	}
 
 	private fun openNotificationsSettings() {
@@ -111,24 +95,8 @@ class TrackerSettingsFragment : BaseComposeSettingsFragment(R.string.check_for_n
 		}
 	}
 
-	private fun isDozeIgnoreAvailable(): Boolean {
-		val ctx = context ?: return false
-		val pm = ctx.powerManager ?: return false
-		return !pm.isIgnoringBatteryOptimizations(ctx.packageName)
-	}
-
-	@SuppressLint("BatteryLife")
-	private fun startIgnoreDoseActivity() {
-		val ctx = context ?: return
-		val pm = ctx.powerManager ?: return
-		if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) return
-		try {
-			val intent = Intent(
-				SystemSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-				"package:${ctx.packageName}".toUri(),
-			)
-			startForDozeResult.launch(intent)
-		} catch (_: ActivityNotFoundException) {
+	private fun startIgnoreDozeActivity() {
+		if (!requireContext().requestIgnoreDoze(startForDozeResult)) {
 			Snackbar.make(requireView(), R.string.operation_not_supported, Snackbar.LENGTH_SHORT).show()
 		}
 	}

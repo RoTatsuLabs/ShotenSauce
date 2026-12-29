@@ -1,29 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 project(slopsauce_native C CXX)
 
-# --- Discord Social SDK bridge ---
-# The Discord Social SDK ships as an AAR (app/libs/discord_partner_sdk.aar, not stored in the repository)
-# with a prefab package, which supplies discordpp.h and the shared library.
-find_package(discord_partner_sdk REQUIRED CONFIG)
-
-add_library(
-        slopsauce_discord
-        SHARED
-        discord_bridge.cpp
-)
-
-target_link_libraries(
-        slopsauce_discord
-        discord_partner_sdk::discord_partner_sdk
-        log
-)
-
-target_compile_features(
-        slopsauce_discord
-        PUBLIC
-        cxx_std_17
-)
-
 # --- JPEG XL decoder ---
 # Built by Gradle for every ABI (externalNativeBuild), so F-Droid builds it from source too.
 # The flags below keep the output byte-identical between machines (reproducible builds).

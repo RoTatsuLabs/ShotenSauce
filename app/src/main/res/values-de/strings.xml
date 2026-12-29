@@ -8,6 +8,7 @@
     <string name="network_error">Netzwerkfehler</string>
     <string name="details">Details</string>
     <string name="chapters">Kapitel</string>
+    <string name="chapter_short">Kap. %s</string>
     <string name="list">Liste</string>
     <string name="detailed_list">Detailliert</string>
     <string name="grid">Raster</string>
@@ -255,7 +256,6 @@
     <string name="reverse_list">Liste umkehren</string>
     <string name="chapters_grid_view">Rasteransicht</string>
     <string name="sign_in">Anmelden</string>
-    <string name="auth_required">Melde dich an, um diesen Inhalt zu sehen</string>
     <string name="next">Weiter</string>
     <string name="confirm">Bestätigen</string>
     <string name="text_clear_search_history_prompt">Alle letzten Suchanfragen dauerhaft entfernen?</string>
@@ -264,7 +264,6 @@
     <string name="tracker_warning">Auf manchen Geräten können Energiesparfunktionen des Systems Hintergrundaufgaben blockieren.</string>
     <string name="queued">In Warteschlange</string>
     <string name="chapter_is_missing">Dieses Kapitel fehlt</string>
-    <string name="auth_not_supported_by">Anmeldung bei %s wird nicht unterstützt</string>
     <string name="text_clear_cookies_prompt">Du wirst bei allen Quellen abgemeldet</string>
     <string name="genres">Genres</string>
     <string name="state_finished">Abgeschlossen</string>
@@ -588,7 +587,7 @@
     <string name="resume">Fortsetzen</string>
     <string name="paused">Pausiert</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">Fertige entfernen</string>
+    <string name="remove_completed">Alle entfernen</string>
     <string name="cancel_all">Alle abbrechen</string>
     <string name="downloads_wifi_only">Nur über WLAN laden</string>
     <string name="suggestion_manga">Vorschlag: %s</string>
@@ -598,7 +597,8 @@
     <string name="no_thanks">Nein danke</string>
     <string name="cancel_all_downloads_confirm">Alle aktiven Downloads werden abgebrochen, unvollständige Daten gehen verloren</string>
     <string name="remove_completed_downloads_confirm">Dein Download-Verlauf wird dauerhaft gelöscht. Heruntergeladene Dateien bleiben erhalten</string>
-    <string name="text_downloads_list_holder">Keine Downloads vorhanden</string>
+    <string name="downloads_tab_active">Aktiv</string>
+    <string name="no_active_downloads">Keine aktiven Downloads</string>
     <string name="downloads_resumed">Downloads fortgesetzt</string>
     <string name="downloads_paused">Downloads pausiert</string>
     <string name="downloads_removed">Downloads entfernt</string>
@@ -721,6 +721,7 @@
     <string name="extension_install_permission_required_title">App-Installationen erlauben</string>
     <string name="extension_install_permission_required_message">Aktiviere „Unbekannte Apps installieren“ für diese App, um Erweiterungen zu installieren oder zu aktualisieren.</string>
     <string name="installed">Installiert</string>
+    <string name="added">Hinzugefügt</string>
     <string name="extension_installed">Erweiterung installiert</string>
     <string name="action_open">Öffnen</string>
     <string name="available_to_install">Zur Installation verfügbar</string>
@@ -737,7 +738,6 @@
     <string name="upscale_open_settings">Upscaling-Einstellungen</string>
     <string name="reader_optimize">Speicherverbrauch senken</string>
     <string name="reader_optimize_summary">Qualität nicht sichtbarer Seiten verringern, um Arbeitsspeicher zu sparen</string>
-    <string name="state">Status</string>
     <string name="error_multiple_genres_not_supported">Filtern nach mehreren Genres wird von dieser Manga-Quelle nicht unterstützt</string>
     <string name="error_multiple_states_not_supported">Filtern nach mehreren Status wird von dieser Manga-Quelle nicht unterstützt</string>
     <string name="error_search_not_supported">Suche wird von dieser Manga-Quelle nicht unterstützt</string>
@@ -809,6 +809,9 @@
     <string name="config_reset_confirm">Einstellungen auf Standardwerte zurücksetzen? Das kann nicht rückgängig gemacht werden.</string>
     <string name="use_two_pages_landscape">Doppelseiten im Querformat</string>
     <string name="auto_double_foldable">Auto-Doppelseite (Foldable)</string>
+    <string name="swipe_friction">Wischwiderstand beim Blättern</string>
+    <string name="swipe_friction_firm">Stark</string>
+    <string name="swipe_friction_firmest">Am stärksten</string>
     <string name="two_page_scroll_sensitivity">Scroll-Empfindlichkeit (Doppelseite)</string>
     <string name="webtoon_zoom">Webtoon-Zoom</string>
     <string name="webtoon_zoom_summary">Zoomen per Geste oder Doppeltipp im Webtoon-Modus erlauben</string>
@@ -985,6 +988,10 @@
     <string name="all_languages">Alle Sprachen</string>
     <string name="screenshots_block_incognito">Im Inkognito-Modus blockieren</string>
     <string name="crop_pages">Ränder zuschneiden</string>
+    <string name="reader_bar_many_title">Mehr als 6 Schaltflächen</string>
+    <string name="reader_bar_many_text">Je nach Bildschirmgröße wirkt die Reader-Leiste womöglich gedrängt und der Seiten-Schieberegler wird sehr kurz</string>
+    <string name="reader_control_browser_summary">Nur für Online-Titel</string>
+    <string name="reader_control_crop_summary">Schaltet das Zuschneiden für den aktuellen Lesemodus ein oder aus</string>
     <string name="double_tap_zoom">Doppeltipp-Zoom</string>
     <string name="double_tap_zoom_summary">Wie stark ein Doppeltipp im Seitenmodus heranzoomt</string>
     <string name="double_tap_zoom_standard">Standard</string>
@@ -1030,6 +1037,8 @@
     <string name="invalid_proxy_configuration">Ungültige Proxy-Konfiguration</string>
     <string name="show_quick_filters">Schnellfilter anzeigen</string>
     <string name="show_quick_filters_summary">Ermöglicht das Filtern von Manga-Listen nach bestimmten Kriterien</string>
+    <string name="remember_filters">Filter merken</string>
+    <string name="remember_filters_summary">Ausgewählte Schnellfilter nach dem Schließen der App beibehalten</string>
     <string name="sfw">SFW</string>
     <string name="content_warning_mixed">Gemischt</string>
     <string name="show_extensions">Erweiterungen anzeigen</string>
@@ -1063,17 +1072,13 @@
     <string name="popular_in_week">Diese Woche beliebt</string>
     <string name="popular_in_month">Diesen Monat beliebt</string>
     <string name="popular_in_year">Dieses Jahr beliebt</string>
-    <string name="original_language">Originalsprache</string>
     <string name="original_cover">Original-Cover</string>
     <string name="copied_to_clipboard">In die Zwischenablage kopiert</string>
     <string name="year">Jahr</string>
-    <string name="demographics">Zielgruppen</string>
     <string name="demographic_shounen">Shounen</string>
     <string name="demographic_shoujo">Shoujo</string>
     <string name="demographic_seinen">Seinen</string>
     <string name="demographic_josei">Josei</string>
-    <string name="years">Jahre</string>
-    <string name="any">Beliebig</string>
     <string name="filter_search_warning">Diese Quelle unterstützt keine Suche mit Filtern. Deine Filter wurden zurückgesetzt</string>
     <string name="demographic_kodomo">Kodomo</string>
     <string name="content_type_one_shot">One-Shot</string>
@@ -1245,10 +1250,14 @@
     <string name="main_screen_fab_summary">Ermöglicht das Weiterlesen mit einem Tipp. Wird im Inkognito-Modus und bei leerem Verlauf ausgeblendet</string>
     <string name="error_corrupted_zip">Beschädigtes ZIP-Archiv (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Discord-Verbindung</string>
+    <string name="discord_app_active">Aktiv über die Discord-App, keine Anmeldung nötig</string>
+    <string name="discord_app_missing">Discord-App nicht gefunden. Tippe, um sie zu installieren</string>
+    <string name="discord_app_outdated">Deine Discord-App ist dafür zu alt. Tippe, um sie zu aktualisieren</string>
+    <string name="discord_app_unavailable">Die Discord-App ist nicht erreichbar. Öffne sie und prüfe, ob du angemeldet bist</string>
     <string name="discord_rpc_summary">Deinen Lesestatus auf Discord anzeigen</string>
     <string name="discord_rpc_description">DropSauce auf GitHub holen</string>
     <string name="reading_s">Liest %s</string>
-    <string name="read_on_s">Auf %s lesen</string>
     <string name="rpc_skip_nsfw_summary">RPC für Erwachseneninhalte nicht verwenden</string>
     <string name="unavailable">Nicht verfügbar</string>
     <string name="manga_restricted_description">Dieser Manga kann in dieser Quelle nicht gelesen werden. Suche ihn in anderen Quellen oder öffne die Website für mehr Infos</string>
@@ -1279,7 +1288,6 @@
     <string name="developer_status_blocked">Blockiert</string>
     <string name="developer_status_error">Fehler</string>
     <string name="developer_status_passed">Bestanden</string>
-    <string name="developer_status_skipped">Übersprungen</string>
     <string name="private_extensions">Sandbox-Erweiterungen</string>
     <string name="private_extensions_summary">Erweiterungen im abgeschotteten App-Speicher installieren. Keine System-Installationsrechte nötig, Updates laufen automatisch und andere Apps sehen die Erweiterungen nicht.</string>
     <string name="private_extensions_migration_title">Zum Sandbox-Modus wechseln?</string>
@@ -1432,4 +1440,5 @@
     <string name="use_system_font_summary">Nicht empfohlen — ersetzt die App-Schriftart durch die deines Geräts, was das Textlayout beeinträchtigen kann</string>
     <string name="percent_string_pattern">%1$s%%</string>
     <string name="memory_usage_pattern">%1$s - %2$s</string>
+    <string name="state">Status</string>
 </resources>

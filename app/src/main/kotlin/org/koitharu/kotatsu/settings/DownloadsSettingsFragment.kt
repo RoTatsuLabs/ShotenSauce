@@ -1,15 +1,9 @@
 package org.koitharu.kotatsu.settings
 
-import android.annotation.SuppressLint
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.content.SharedPreferences
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings as SystemSettings
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,12 +15,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
@@ -40,11 +31,12 @@ import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.os.OpenDocumentTreeHelper
+import org.koitharu.kotatsu.core.os.isDozeIgnoreAvailable
+import org.koitharu.kotatsu.core.os.requestIgnoreDoze
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.DownloadFormat
 import org.koitharu.kotatsu.core.prefs.TriStateOption
 import org.koitharu.kotatsu.core.util.ext.getQuantityStringSafe
-import org.koitharu.kotatsu.core.util.ext.powerManager
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.resolveFile
 import org.koitharu.kotatsu.core.util.ext.tryLaunch
@@ -53,7 +45,6 @@ import org.koitharu.kotatsu.local.data.LocalStorageManager
 import org.koitharu.kotatsu.parsers.util.names
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
@@ -134,52 +125,44 @@ class DownloadsSettingsFragment :
 	private val startForDozeResult = registerForActivityResult(
 		ActivityResultContracts.StartActivityForResult(),
 	) {
-		dozeAvailable.value = isDozeIgnoreAvailable()
+		dozeAvailable.value = context?.isDozeIgnoreAvailable() == true
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		val storageSummaryFlow = storageSummary.asStateFlow()
-		val directoryCountFlow = directoryCount.asStateFlow()
-		val pagesDirSummaryFlow = pagesDirSummary.asStateFlow()
-		val dozeAvailableFlow = dozeAvailable.asStateFlow()
-		val categoriesFlow = categories.asStateFlow()
-		setContent {
-			DropSauceTheme {
-				DownloadsScreen(
-					storageSummary = storageSummaryFlow,
-					directoryCount = directoryCountFlow,
-					pagesDirSummary = pagesDirSummaryFlow,
-					dozeAvailable = dozeAvailableFlow,
-					categories = categoriesFlow,
-					onDownloadCategoriesChange = ::setNewChaptersDownloadCategories,
-					onOpenSpeed = {
-						(activity as? SettingsActivity)?.openFragment(
-							DownloadSpeedSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onPickLocalManga = { router.openDirectoriesSettings() },
-					onPickLocalStorage = { router.showDirectorySelectDialog() },
-					onMeteredChanged = { updateDownloadsConstraints() },
-					onPickPagesDir = ::launchPagesDirPicker,
-					onIgnoreDoze = ::startIgnoreDoseActivity,
-					onRebuildDownloadsIndex = ::rebuildDownloadsIndex,
+	@Composable
+	override fun Content() {
+		val storageSummaryFlow = remember { storageSummary.asStateFlow() }
+		val directoryCountFlow = remember { directoryCount.asStateFlow() }
+		val pagesDirSummaryFlow = remember { pagesDirSummary.asStateFlow() }
+		val dozeAvailableFlow = remember { dozeAvailable.asStateFlow() }
+		val categoriesFlow = remember { categories.asStateFlow() }
+		DownloadsScreen(
+			storageSummary = storageSummaryFlow,
+			directoryCount = directoryCountFlow,
+			pagesDirSummary = pagesDirSummaryFlow,
+			dozeAvailable = dozeAvailableFlow,
+			categories = categoriesFlow,
+			onDownloadCategoriesChange = ::setNewChaptersDownloadCategories,
+			onOpenSpeed = {
+				(activity as? SettingsActivity)?.openFragment(
+					DownloadSpeedSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
 				)
-			}
-		}
+			},
+			onPickLocalManga = { router.openDirectoriesSettings() },
+			onPickLocalStorage = { router.showDirectorySelectDialog() },
+			onMeteredChanged = { updateDownloadsConstraints() },
+			onPickPagesDir = ::launchPagesDirPicker,
+			onIgnoreDoze = ::startIgnoreDozeActivity,
+			onRebuildDownloadsIndex = ::rebuildDownloadsIndex,
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
 		settings.subscribe(this)
 		refreshAsync()
-		dozeAvailable.value = isDozeIgnoreAvailable()
+		dozeAvailable.value = view.context.isDozeIgnoreAvailable()
 		viewLifecycleOwner.lifecycleScope.launch {
 			favouritesRepository.observeCategories().collect { categories.value = it }
 		}
@@ -254,24 +237,8 @@ class DownloadsSettingsFragment :
 		}
 	}
 
-	private fun isDozeIgnoreAvailable(): Boolean {
-		val ctx = context ?: return false
-		val pm = ctx.powerManager ?: return false
-		return !pm.isIgnoringBatteryOptimizations(ctx.packageName)
-	}
-
-	@SuppressLint("BatteryLife")
-	private fun startIgnoreDoseActivity() {
-		val ctx = context ?: return
-		val pm = ctx.powerManager ?: return
-		if (pm.isIgnoringBatteryOptimizations(ctx.packageName)) return
-		try {
-			val intent = Intent(
-				SystemSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-				"package:${ctx.packageName}".toUri(),
-			)
-			startForDozeResult.launch(intent)
-		} catch (e: ActivityNotFoundException) {
+	private fun startIgnoreDozeActivity() {
+		if (!requireContext().requestIgnoreDoze(startForDozeResult)) {
 			Snackbar.make(
 				requireView(),
 				R.string.operation_not_supported,

@@ -9,6 +9,7 @@
     <string name="network_error">Network error</string>
     <string name="details">Details</string>
     <string name="chapters">Chapters</string>
+    <string name="chapter_short">Ch. %s</string>
     <string name="list">List</string>
     <string name="detailed_list">Detailed</string>
     <string name="grid">Grid</string>
@@ -256,7 +257,6 @@
     <string name="reverse_list">Reverse List</string>
     <string name="chapters_grid_view">Grid view</string>
     <string name="sign_in">Sign in</string>
-    <string name="auth_required">Sign in to view this content</string>
     <string name="next">Next</string>
     <string name="confirm">Confirm</string>
     <string name="text_clear_search_history_prompt">Remove all recent search queries permanently?</string>
@@ -265,7 +265,6 @@
     <string name="tracker_warning">Some devices have different system behavior, which may break background tasks.</string>
     <string name="queued">Queued</string>
     <string name="chapter_is_missing">The chapter is missing</string>
-    <string name="auth_not_supported_by">Logging in on %s is not supported</string>
     <string name="text_clear_cookies_prompt">You will be logged out from all sources</string>
     <string name="genres">Genres</string>
     <string name="state_finished">Finished</string>
@@ -596,7 +595,7 @@
     <string name="resume">Resume</string>
     <string name="paused">Paused</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">Clear finished</string>
+    <string name="remove_completed">Remove all</string>
     <string name="cancel_all">Cancel all</string>
     <string name="downloads_wifi_only">Download only via Wi-Fi</string>
     <string name="suggestion_manga">Suggestion: %s</string>
@@ -606,7 +605,8 @@
     <string name="no_thanks">No thanks</string>
     <string name="cancel_all_downloads_confirm">Cancel every active download? Data that was already downloaded for them is lost.</string>
     <string name="remove_completed_downloads_confirm">Clear the finished downloads from this list? The downloaded files stay on your device.</string>
-    <string name="text_downloads_list_holder">No downloads yet</string>
+    <string name="downloads_tab_active">Active</string>
+    <string name="no_active_downloads">No active downloads</string>
     <string name="downloads_resumed">Downloads resumed</string>
     <string name="downloads_paused">Downloads paused</string>
     <string name="downloads_removed">Downloads removed</string>
@@ -732,6 +732,7 @@
     <string name="extension_install_permission_required_title">Allow app installs</string>
     <string name="extension_install_permission_required_message">Enable \"Install unknown apps\" for this app to install or update extensions.</string>
     <string name="installed">Installed</string>
+    <string name="added">Added</string>
     <string name="extension_installed">Extension installed</string>
     <string name="action_open">Open</string>
     <string name="available_to_install">Available to install</string>
@@ -748,7 +749,6 @@
     <string name="upscale_open_settings">Upscaling settings</string>
     <string name="reader_optimize">Reduce memory consumption</string>
     <string name="reader_optimize_summary">Reduce offscreen pages quality to use less memory</string>
-    <string name="state">State</string>
     <string name="error_multiple_genres_not_supported">Filtering by multiple genres is not supported by this manga source</string>
     <string name="error_multiple_states_not_supported">Filtering by multiple states is not supported by this manga source</string>
     <string name="error_search_not_supported">Search is not supported by this manga source</string>
@@ -820,6 +820,9 @@
     <string name="config_reset_confirm">Reset settings to default values? This action cannot be undone.</string>
     <string name="use_two_pages_landscape">Use two pages layout on landscape orientation</string>
     <string name="auto_double_foldable">Auto Two-Page On Foldable</string>
+    <string name="swipe_friction">Page swipe friction</string>
+    <string name="swipe_friction_firm">Firm</string>
+    <string name="swipe_friction_firmest">Firmest</string>
     <string name="two_page_scroll_sensitivity">Two-Page Scroll Sensitivity</string>
     <string name="webtoon_zoom">Webtoon zoom</string>
     <string name="webtoon_zoom_summary">Allow zoom in gesture or using double tap in webtoon mode</string>
@@ -939,7 +942,6 @@
     <string name="skipped">Skipped</string>
     <string name="migration_pick_match">Pick a match</string>
     <string name="migration_pick_match_summary">\"%1$s\" on %2$s</string>
-    <string name="migration_search_manually">Search by another title</string>
     <string name="migration_skip_title">Don\'t migrate this one</string>
     <string name="migration_progress_pattern" translatable="false">%1$d / %2$d</string>
     <string name="migration_progress_summary">%1$d replaced, %2$d failed</string>
@@ -1004,6 +1006,10 @@
     <string name="screenshots_block_incognito">Block when incognito mode</string>
     <string name="inline_preference_pattern" translatable="false">%1$s: %2$s</string>
     <string name="crop_pages">Crop pages</string>
+    <string name="reader_bar_many_title">More than 6 buttons</string>
+    <string name="reader_bar_many_text">Depending on your screen size, the reader dock may look cramped and the page slider may get very short</string>
+    <string name="reader_control_browser_summary">Online titles only</string>
+    <string name="reader_control_crop_summary">Switches cropping on or off for the current reading mode</string>
     <string name="double_tap_zoom">Double-tap zoom</string>
     <string name="double_tap_zoom_summary">How far a double tap zooms in paged mode</string>
     <string name="double_tap_zoom_standard">Standard</string>
@@ -1051,6 +1057,8 @@
     <string name="invalid_proxy_configuration">Invalid proxy configuration</string>
     <string name="show_quick_filters">Show quick filters</string>
     <string name="show_quick_filters_summary">Provides the ability to filter manga lists by certain parameters</string>
+    <string name="remember_filters">Remember filters</string>
+    <string name="remember_filters_summary">Keep the selected quick filters after closing the app</string>
     <string name="sfw">SFW</string>
     <string name="content_warning_mixed">Mixed</string>
     <string name="show_extensions">Show extensions</string>
@@ -1084,17 +1092,13 @@
     <string name="popular_in_week">Popular this week</string>
     <string name="popular_in_month">Popular this month</string>
     <string name="popular_in_year">Popular this year</string>
-    <string name="original_language">Original language</string>
     <string name="original_cover">Original cover</string>
     <string name="copied_to_clipboard">Copied to clipboard</string>
     <string name="year">Year</string>
-    <string name="demographics">Demographics</string>
     <string name="demographic_shounen">Shounen</string>
     <string name="demographic_shoujo">Shoujo</string>
     <string name="demographic_seinen">Seinen</string>
     <string name="demographic_josei">Josei</string>
-    <string name="years">Years</string>
-    <string name="any">Any</string>
     <string name="filter_search_warning">This source does not support search with filters. Your filters have been cleared</string>
     <string name="demographic_kodomo">Kodomo</string>
     <string name="content_type_one_shot">One shot</string>
@@ -1105,6 +1109,8 @@
     <string name="debug">Debug</string>
     <string name="source_code">Source code</string>
     <string name="user_manual">User manual</string>
+    <string name="licenses" translatable="false">Licenses</string>
+    <string name="licenses_summary" translatable="false">Other projects whose code and fonts are used in the app</string>
     <string name="error_image_format">Unsupported image format: %s</string>
     <string name="error_not_image">Invalid format: expected image but got %s</string>
     <string name="start">Start</string>
@@ -1269,10 +1275,14 @@
     <string name="error_corrupted_zip">Corrupted ZIP archive (%s)</string>
     <string name="discord" translatable="false">Discord</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Discord connection</string>
+    <string name="discord_app_active">Active through the Discord app, no sign-in needed</string>
+    <string name="discord_app_missing">Discord app not found. Tap to install it</string>
+    <string name="discord_app_outdated">Your Discord app is too old for this. Tap to update it</string>
+    <string name="discord_app_unavailable">Can\'t reach the Discord app. Open it and check you\'re signed in</string>
     <string name="discord_rpc_summary">Show your reading status on Discord</string>
     <string name="discord_rpc_description">Reading manga on ShotenSauce - a manga reader app</string>
     <string name="reading_s">Reading %s</string>
-    <string name="read_on_s">Read on %s</string>
     <string name="rpc_skip_nsfw_summary">Do not use RPC for adult content</string>
     <string name="unavailable">Unavailable</string>
     <string name="manga_restricted_description">This manga is not available to read in this source. Try searching for it in other sources or opening it in a browser for more information</string>
@@ -1303,7 +1313,6 @@
 	<string name="developer_status_blocked">Blocked</string>
 	<string name="developer_status_error">Error</string>
 	<string name="developer_status_passed">Passed</string>
-    <string name="developer_status_skipped">Skipped</string>
     <string name="private_extensions">Sandbox extensions</string>
     <string name="private_extensions_summary">Install extensions inside the app\'s sandboxed storage. No system install permissions needed, updates are automatic, and extensions are invisible to other apps.</string>
     <string name="private_extensions_migration_title">Switch to sandbox mode?</string>
@@ -1452,6 +1461,7 @@
         <item quantity="one">%d chapter missing</item>
         <item quantity="other">%d chapters missing</item>
     </plurals>
+    <string name="migration_search_manually">Search by another title</string>
     <string name="download_waiting">Waiting</string>
     <string name="downloads_group_storage">Storage</string>
     <string name="downloads_group_network">Network and speed</string>
@@ -1472,7 +1482,6 @@
     <string name="source_auto_delete_on">Always delete</string>
     <string name="source_auto_delete_off">Never delete</string>
     <string name="downloads_sort_current">Sort: %1$s</string>
-    <string name="downloads_tab_active">Active</string>
     <string name="downloads_tab_failed">Failed</string>
     <string name="downloads_tab_done">Completed</string>
     <string name="downloads_empty_active">Nothing is downloading</string>
@@ -2091,4 +2100,5 @@
     <string name="translate_info">Speech bubbles are found and read on your phone by the models below, then the text goes to the provider you picked, with your own key. The page picture is only sent when Send the page image is on.\n\nIn the reader, tap a translate button to translate, tap again to see the original, and again to bring the translation back. Hold the button to translate again. Translate on screen only works on what you can see, the chapter button on every page.</string>
     <string name="tracking_info">Auto-track favourites links a title on your signed-in trackers when you add it to favourites. Send progress again goes through your favourites in the background, as fast as the trackers allow.\n\nOnly clear matches are linked on their own. The rest wait in Needs review, where you tap a title to choose its entry.</string>
     <string name="secret_info">The secret space has its own library, history and settings, apart from the main app. It opens with the secret code or by holding Incognito, depending on the entry method, and locks again after the time set in Auto-lock.\n\nA duress PIN opens an empty space and deletes the real one. Export a backup now and then: it is locked with its own password.</string>
+    <string name="state">State</string>
 </resources>

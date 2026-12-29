@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
@@ -37,7 +38,10 @@ import org.koitharu.kotatsu.core.util.ext.getCauseUrl
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.explore.data.MangaSourcesRepository
 import org.koitharu.kotatsu.explore.domain.ExploreRepository
+import org.koitharu.kotatsu.favourites.ui.list.FavouritesPageState
+import org.koitharu.kotatsu.favourites.ui.list.toPageState
 import org.koitharu.kotatsu.filter.ui.FilterCoordinator
+import org.koitharu.kotatsu.filter.ui.FilterHeaderProducer
 import org.koitharu.kotatsu.list.domain.MangaListMapper
 import org.koitharu.kotatsu.list.ui.MangaListViewModel
 import org.koitharu.kotatsu.list.ui.model.ButtonFooter
@@ -45,6 +49,8 @@ import org.koitharu.kotatsu.list.ui.model.EmptyState
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.LoadingFooter
 import org.koitharu.kotatsu.list.ui.model.LoadingState
+import org.koitharu.kotatsu.list.ui.model.QuickFilter
+import org.koitharu.kotatsu.list.ui.model.TipModel
 import org.koitharu.kotatsu.list.ui.model.toErrorFooter
 import org.koitharu.kotatsu.list.ui.model.toErrorState
 import org.koitharu.kotatsu.local.data.LocalStorageChanges
@@ -60,6 +66,16 @@ import javax.inject.Inject
 
 private const val FILTER_MIN_INTERVAL = 250L
 
+/** Stays above the list for as long as the source's extension has an update waiting. */
+private val EXTENSION_UPDATE_TIP = TipModel(
+	key = "extension_update",
+	title = R.string.extension_update_available,
+	text = R.string.extension_update_available_summary,
+	icon = R.drawable.ic_extension_update,
+	primaryButtonText = R.string.update,
+	secondaryButtonText = 0,
+)
+
 @HiltViewModel
 open class RemoteListViewModel @Inject constructor(
 	savedStateHandle: SavedStateHandle,
@@ -71,6 +87,7 @@ open class RemoteListViewModel @Inject constructor(
 	sourcesRepository: MangaSourcesRepository,
 	private val mangaDataRepository: MangaDataRepository,
 	private val extensionStoreManager: ExtensionStoreManager,
+	filterHeaderProducer: FilterHeaderProducer,
 	@LocalStorageChanges localStorageChanges: SharedFlow<LocalManga?>
 ) : MangaListViewModel(settings, mangaDataRepository, localStorageChanges), FilterCoordinator.Owner {
 
@@ -97,7 +114,7 @@ open class RemoteListViewModel @Inject constructor(
 	@Volatile
 	private var hiddenAny = false
 	// a pull-to-refresh shows only its own spinner, not the full-screen loading state
-	private val isRefreshing = MutableStateFlow(false)
+	protected val isRefreshing = MutableStateFlow(false)
 	private var loadingJob: Job? = null
 
 	override val content = combine(
@@ -146,6 +163,19 @@ open class RemoteListViewModel @Inject constructor(
 		}
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Lazily, listOf(LoadingState))
 
+	override val state: StateFlow<FavouritesPageState> by lazy {
+		combine(
+			content,
+			filterHeaderProducer.observeHeader(filterCoordinator),
+			extensionUpdatePackage,
+		) { rows, header, updatePackage ->
+			rows.toPageState().copy(
+				quickFilter = header.chips.takeIf { it.isNotEmpty() }?.let(::QuickFilter),
+				tip = updatePackage?.let { EXTENSION_UPDATE_TIP },
+			)
+		}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Lazily, FavouritesPageState())
+	}
+
 	init {
 		// Only filter/sort changes need coalescing: debouncing the first value too held back every
 		// source's first page by the full interval. A filter preset by the opener lands right after
@@ -191,6 +221,10 @@ open class RemoteListViewModel @Inject constructor(
 		listError.value = null
 		hasNextPage.value = false
 		loadList(filterCoordinator.snapshot(), append = false)
+	}
+
+	override suspend fun awaitRefresh() {
+		isRefreshing.first { !it }
 	}
 
 	override fun onRetry() {
@@ -282,7 +316,7 @@ open class RemoteListViewModel @Inject constructor(
 		destination: MutableCollection<in ListModel>,
 		manga: Collection<Manga>,
 		mode: ListMode
-	) = mangaListMapper.toListModelList(destination, manga, mode)
+	) = mangaListMapper.toListModelList(destination, manga, mode, MangaListMapper.NO_UNREAD)
 
 	protected open fun getFooter(): ButtonFooter? {
 		val filter = filterCoordinator.snapshot().listFilter

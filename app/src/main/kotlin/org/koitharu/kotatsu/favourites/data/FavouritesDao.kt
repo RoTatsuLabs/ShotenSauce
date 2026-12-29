@@ -1,6 +1,5 @@
 package org.koitharu.kotatsu.favourites.data
 
-import android.database.DatabaseUtils.sqlEscapeString
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Embedded
@@ -14,13 +13,15 @@ import androidx.room.Transaction
 import androidx.room.Upsert
 import androidx.sqlite.db.SimpleSQLiteQuery
 import androidx.sqlite.db.SupportSQLiteQuery
-import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.map
 import org.intellij.lang.annotations.Language
 import org.koitharu.kotatsu.core.db.MangaQueryBuilder
 import org.koitharu.kotatsu.core.db.TABLE_FAVOURITES
+import org.koitharu.kotatsu.core.db.dao.MangaSearchDao
+import org.koitharu.kotatsu.core.db.dumpInPages
+import org.koitharu.kotatsu.core.db.toSqlCondition
+import org.koitharu.kotatsu.core.db.toTitleCondition
 import org.koitharu.kotatsu.core.db.entity.MangaEntity
 import org.koitharu.kotatsu.core.db.entity.MangaTagsEntity
 import org.koitharu.kotatsu.core.db.entity.MangaWithTags
@@ -35,7 +36,7 @@ import org.koitharu.kotatsu.local.data.index.LocalMangaIndexEntity
 data class FavouriteIndexRow(val id: Long, val initial: String?)
 
 @Dao
-abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
+abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback, MangaSearchDao {
 
 	/** SELECT **/
 
@@ -57,7 +58,7 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 
 	@Transaction
 	@Query("SELECT DISTINCT manga.* FROM favourites LEFT JOIN manga ON manga.manga_id = favourites.manga_id WHERE favourites.deleted_at = 0 AND (manga.title LIKE :query OR manga.alt_title LIKE :query) LIMIT :limit")
-	abstract suspend fun searchByTitle(query: String, limit: Int): List<MangaWithTags>
+	abstract override suspend fun searchByTitle(query: String, limit: Int): List<MangaWithTags>
 
 	/**
 	 * Coarse net for duplicate detection: favourites whose title contains [query] or is contained by it,
@@ -82,11 +83,11 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 
 	@Transaction
 	@Query("SELECT DISTINCT manga.* FROM favourites LEFT JOIN manga ON manga.manga_id = favourites.manga_id WHERE favourites.deleted_at = 0 AND (manga.author LIKE :query) LIMIT :limit")
-	abstract suspend fun searchByAuthor(query: String, limit: Int): List<MangaWithTags>
+	abstract override suspend fun searchByAuthor(query: String, limit: Int): List<MangaWithTags>
 
 	@Transaction
 	@Query("SELECT DISTINCT manga.* FROM favourites LEFT JOIN manga ON manga.manga_id = favourites.manga_id WHERE favourites.deleted_at = 0 AND EXISTS(SELECT 1 FROM tags LEFT JOIN manga_tags ON manga_tags.tag_id = tags.tag_id WHERE manga_tags.manga_id = manga.manga_id AND tags.title LIKE :query) LIMIT :limit")
-	abstract suspend fun searchByTag(query: String, limit: Int): List<MangaWithTags>
+	abstract override suspend fun searchByTag(query: String, limit: Int): List<MangaWithTags>
 
 	@Transaction
 	@Query("SELECT * FROM favourites WHERE deleted_at = 0 ORDER BY created_at DESC LIMIT :limit OFFSET :offset")
@@ -295,23 +296,8 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 	@Query("SELECT rowid, favourites.* FROM favourites WHERE deleted_at = 0 AND rowid > :lastRowId ORDER BY rowid ASC LIMIT :limit")
 	protected abstract suspend fun findDumpAfter(lastRowId: Long, limit: Int): List<FavouriteDumpRow>
 
-	fun dump(): Flow<FavouriteManga> = flow {
-		val window = DUMP_PAGE_SIZE
-		var lastRowId = 0L
-		while (currentCoroutineContext().isActive) {
-			val list = findDumpAfter(lastRowId, window)
-			if (list.isEmpty()) {
-				break
-			}
-			for (row in list) {
-				emit(FavouriteManga(row.favourite, row.manga, row.tags))
-			}
-			if (list.size < window) {
-				break
-			}
-			lastRowId = list.last().rowId
-		}
-	}
+	fun dump(): Flow<FavouriteManga> = dumpInPages(FavouriteDumpRow::rowId, ::findDumpAfter)
+		.map { FavouriteManga(it.favourite, it.manga, it.tags) }
 
 	/** INSERT **/
 
@@ -396,21 +382,12 @@ abstract class FavouritesDao : MangaQueryBuilder.ConditionCallback {
 	override fun getCondition(option: ListFilterOption): String? = when (option) {
 		ListFilterOption.Macro.COMPLETED -> "EXISTS(SELECT * FROM history WHERE history.manga_id = favourites.manga_id AND history.percent >= $PROGRESS_COMPLETED AND history.deleted_at = 0)"
 		ListFilterOption.Macro.NEW_CHAPTERS -> "(SELECT chapters_new FROM tracks WHERE tracks.manga_id = favourites.manga_id) > 0"
-		ListFilterOption.Macro.NSFW -> "manga.nsfw = 1"
-		is ListFilterOption.Tag -> "EXISTS(SELECT * FROM manga_tags WHERE favourites.manga_id = manga_tags.manga_id AND tag_id = ${option.tagId})"
 		ListFilterOption.Downloaded -> "EXISTS(SELECT * FROM local_index WHERE local_index.manga_id = favourites.manga_id)"
-		is ListFilterOption.Source -> "manga.source = ${sqlEscapeString(option.mangaSource.name)}"
-		is ListFilterOption.ExcludeSources -> if (option.sourceNames.isEmpty()) {
-			"1"
-		} else {
-			"manga.source NOT IN (${option.sourceNames.joinToString(",") { sqlEscapeString(it) }})"
-		}
-		is ListFilterOption.State -> option.state?.let { "manga.state = ${sqlEscapeString(it.name)}" }
-		else -> null
+		is ListFilterOption.ContentKind -> option.toSqlCondition()
+		else -> option.toTitleCondition("favourites", isMangaJoined = true)
 	}
 
 	private companion object {
 		const val SQL_IN_CHUNK_SIZE = 500
-		const val DUMP_PAGE_SIZE = 200
 	}
 }

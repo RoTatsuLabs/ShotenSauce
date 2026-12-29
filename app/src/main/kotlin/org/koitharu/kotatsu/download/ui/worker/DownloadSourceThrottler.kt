@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.download.ui.worker
 
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import android.content.Context
 import android.os.SystemClock
 import androidx.collection.MutableObjectLongMap
@@ -7,17 +8,18 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.SourceSettings
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Limits in-flight requests per source across the whole app, plus an optional per-source slowdown.
+ * Keeps every running download polite to the site it reads from: a limit on requests in flight per
+ * source across the whole app, plus the optional per-source slowdown.
  *
- * Page parallelism inside one download does not know about other downloads. Without a shared limit,
- * several downloads from the same site multiply it and risk a rate-limit block.
+ * The per-chapter page parallelism inside a download is unaware of other downloads, so without a
+ * shared limit two or three downloads from the same site would multiply it and earn a rate-limit
+ * block, which costs far more time than it saves.
  */
 @Singleton
 class DownloadSourceThrottler @Inject constructor(
@@ -40,15 +42,11 @@ class DownloadSourceThrottler @Inject constructor(
 		return if (own > 0) own else appSettings.downloadConnections
 	}
 
-	private fun settingsFor(source: MangaSource): SourceSettings = synchronized(settingsMap) {
-		settingsMap.getOrPut(source) { SourceSettings(context, source) }
-	}
-
 	/** Runs [block] as one request against [source], waiting for a free slot first. */
 	suspend fun <T> withRequestPermit(source: MangaSource, block: suspend () -> T): T {
 		val limit = connectionsFor(source)
 		val semaphore = synchronized(semaphores) {
-			// Rebuilt when the limit setting changes; running requests keep their old permit.
+			// Rebuilt when the limit setting changes; running requests keep their old permit
 			val current = semaphores[source]
 			if (current != null && current.first == limit) {
 				current.second
@@ -60,6 +58,10 @@ class DownloadSourceThrottler @Inject constructor(
 			awaitSlot(source)
 			block()
 		}
+	}
+
+	private fun settingsFor(source: MangaSource): SourceSettings = synchronized(settingsMap) {
+		settingsMap.getOrPut(source) { SourceSettings(context, source) }
 	}
 
 	private suspend fun awaitSlot(source: MangaSource) {

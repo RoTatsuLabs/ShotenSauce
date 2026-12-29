@@ -1,10 +1,6 @@
 package org.koitharu.kotatsu.settings.appearance
 
 import android.os.Build
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
@@ -56,9 +52,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.painterResource
@@ -84,12 +78,10 @@ import org.koitharu.kotatsu.details.ui.SectionCard
 import org.koitharu.kotatsu.details.ui.luminanceIsLight
 import org.koitharu.kotatsu.parsers.model.MangaState
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SettingsSearchHighlight
 import org.koitharu.kotatsu.settings.compose.SliderSettingsItem
-import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.compose.rememberDetailsBackdropBlurPref
 import org.koitharu.kotatsu.settings.compose.rememberStringPref
@@ -97,25 +89,15 @@ import org.koitharu.kotatsu.settings.compose.rememberStringPref
 @AndroidEntryPoint
 class PreviewSettingsFragment : BaseComposeSettingsFragment(R.string.details_appearance) {
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				DetailsAppearanceScreen()
-			}
-		}
-	}
+	@Composable
+	override fun Content() = DetailsAppearanceScreen()
 }
 
 @Composable
 private fun DetailsAppearanceScreen() {
 	val ctx = LocalContext.current
 	var uiMode by rememberStringPref(AppSettings.KEY_DETAILS_UI, DetailsUiMode.COMPACT.name)
-	var backdrop by rememberBooleanPref(AppSettings.KEY_DETAILS_BACKDROP, true)
+	val backdrop = rememberBooleanPref(AppSettings.KEY_DETAILS_BACKDROP, true)
 	var backdropBlurAmount by rememberDetailsBackdropBlurPref(AppSettings.KEY_DETAILS_BACKDROP_BLUR_AMOUNT, 2)
 
 	SettingsScaffold {
@@ -123,23 +105,14 @@ private fun DetailsAppearanceScreen() {
 			DetailsStylePicker(
 				selected = uiMode,
 				onSelect = { uiMode = it },
-				backdrop = backdrop,
+				backdrop = backdrop.value,
 				blurAmount = backdropBlurAmount,
 			)
 		}
-		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		gap()
 		item {
 			SettingsGroup {
-				item { pos ->
-					SwitchSettingsItem(
-						title = stringResource(R.string.details_backdrop),
-						subtitle = stringResource(R.string.details_backdrop_summary),
-						checked = backdrop,
-						onCheckedChange = { backdrop = it },
-						icon = R.drawable.ic_images,
-						shape = pos.shape,
-					)
-				}
+				switchItem(backdrop, R.string.details_backdrop, R.drawable.ic_images, R.string.details_backdrop_summary)
 				item { pos ->
 					SliderSettingsItem(
 						title = stringResource(R.string.details_backdrop_blur),
@@ -150,7 +123,7 @@ private fun DetailsAppearanceScreen() {
 						onValueChange = { backdropBlurAmount = it },
 						icon = R.drawable.ic_images,
 						shape = pos.shape,
-						enabled = backdrop,
+						enabled = backdrop.value,
 						valueLabel = { valVal ->
 							when (valVal) {
 								0 -> ctx.getString(R.string.details_backdrop_blur_none)
@@ -162,7 +135,7 @@ private fun DetailsAppearanceScreen() {
 				}
 			}
 		}
-		item { Spacer(Modifier.height(24.dp).fillMaxWidth()) }
+		gap(24.dp)
 	}
 }
 

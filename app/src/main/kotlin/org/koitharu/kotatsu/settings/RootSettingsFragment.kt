@@ -1,16 +1,13 @@
 package org.koitharu.kotatsu.settings
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
 import com.google.android.material.snackbar.Snackbar
-import android.view.ViewGroup
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,11 +21,9 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -48,7 +43,6 @@ import org.koitharu.kotatsu.settings.search.SettingsSearchViewModel
 import org.koitharu.kotatsu.settings.about.AboutSettingsFragment
 import org.koitharu.kotatsu.secret.SecretSpace
 import org.koitharu.kotatsu.settings.compose.CategoryPalette
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.PlainInfoSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsItem
@@ -65,25 +59,17 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 
 	private val searchViewModel: SettingsSearchViewModel by activityViewModels()
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val update by appUpdateRepository.observeAvailableUpdate().collectAsState()
-				RootSettingsContent(
-					appVersion = BuildConfig.VERSION_NAME,
-					updateAvailable = update != null,
-					selected = (activity as? SettingsActivity)?.selectedSection?.value,
-					onSectionClick = { section -> openSection(section) },
-					onUpdateClick = { router.openAppUpdate() },
-					onOpenGithub = ::openGithub,
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val update by appUpdateRepository.observeAvailableUpdate().collectAsState()
+		RootSettingsContent(
+			appVersion = BuildConfig.VERSION_NAME,
+			updateAvailable = update != null,
+			selected = (activity as? SettingsActivity)?.selectedSection?.value,
+			onSectionClick = { section -> openSection(section) },
+			onUpdateClick = { router.openAppUpdate() },
+			onOpenGithub = ::openGithub,
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -184,7 +170,7 @@ private fun RootSettingsContent(
 			item {
 				UpdateBanner(onClick = onUpdateClick)
 			}
-			item { Spacer(Modifier.height(12.dp).fillMaxWidth()) }
+			gap(12.dp)
 		}
 		item {
 			SettingsGroup {
@@ -213,9 +199,9 @@ private fun RootSettingsContent(
 				}
 			}
 		}
-		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		gap()
 		item { GithubStarNote(onOpenGithub = onOpenGithub) }
-		item { Spacer(Modifier.height(24.dp).fillMaxWidth()) }
+		gap(24.dp)
 	}
 }
 

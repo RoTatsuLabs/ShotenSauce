@@ -8,7 +8,6 @@ import android.content.SharedPreferences
 import android.content.pm.ActivityInfo
 import android.net.ConnectivityManager
 import android.net.Uri
-import android.os.Build
 import androidx.annotation.FloatRange
 import androidx.annotation.IntRange
 import androidx.appcompat.app.AppCompatDelegate
@@ -62,7 +61,6 @@ import org.koitharu.kotatsu.parsers.util.find
 import org.koitharu.kotatsu.parsers.util.mapNotNullToSet
 import org.koitharu.kotatsu.parsers.util.mapToSet
 import org.koitharu.kotatsu.parsers.util.nullIfEmpty
-import org.koitharu.kotatsu.scrobbling.discord.data.DiscordAccount
 import org.koitharu.kotatsu.reader.domain.ReaderColorFilter
 import org.koitharu.kotatsu.scrobbling.common.domain.model.TrackerTitleLanguage
 import java.io.File
@@ -123,10 +121,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 				putBoolean(KEY_APP_ICON_STATIC_RESET, true)
 			}
 		}
-		// The old full-access Discord account token is no longer used (also stripped from old backups,
-		// see SENSITIVE_BACKUP_KEYS): drop it from storage.
-		if (prefs.contains(KEY_DISCORD_TOKEN_LEGACY)) {
-			prefs.edit { remove(KEY_DISCORD_TOKEN_LEGACY) }
+		// Discord status no longer uses the account token (also stripped from old backups, see SENSITIVE_BACKUP_KEYS)
+		if (prefs.contains(KEY_DISCORD_TOKEN_OLD)) {
+			prefs.edit { remove(KEY_DISCORD_TOKEN_OLD) }
 		}
 	}
 	private val onboardingInstallId: String
@@ -302,6 +299,27 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isQuickFilterEnabled: Boolean
 		get() = prefs.getBoolean(KEY_QUICK_FILTER, true)
 
+	val isFiltersRemembered: Boolean
+		get() = prefs.getBoolean(KEY_REMEMBER_FILTERS, false)
+
+	// Every page's filters share one set, as "page|filter"
+	fun getSavedFilters(page: String): List<String> = prefs.getStringSet(KEY_SAVED_FILTERS, null).orEmpty()
+		.filter { it.startsWith("$page|") }
+		.map { it.substringAfter('|') }
+
+	@Synchronized
+	fun saveFilters(page: String, filters: Collection<String>) {
+		val saved = prefs.getStringSet(KEY_SAVED_FILTERS, null).orEmpty()
+		val updated = saved.filterNotTo(HashSet()) { it.startsWith("$page|") }
+		filters.mapTo(updated) { "$page|$it" }
+		if (updated != saved) prefs.edit { putStringSet(KEY_SAVED_FILTERS, updated) }
+	}
+
+	@Synchronized
+	fun clearSavedFilters() {
+		if (KEY_SAVED_FILTERS in prefs) prefs.edit { remove(KEY_SAVED_FILTERS) }
+	}
+
 	val isBackdropEnabled: Boolean
 		get() = prefs.getBoolean(KEY_DETAILS_BACKDROP, true)
 
@@ -406,6 +424,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var readerDoublePagesSensitivity: Float
 		get() = prefs.getFloat(KEY_READER_DOUBLE_PAGES_SENSITIVITY, 0.5f)
 		set(@FloatRange(0.0, 1.0) value) = prefs.edit { putFloat(KEY_READER_DOUBLE_PAGES_SENSITIVITY, value) }
+
+	val readerSwipeFriction: Int
+		get() = prefs.getInt(KEY_READER_SWIPE_FRICTION, 0).coerceIn(0, 2)
 
 	val readerScreenOrientation: Int
 		get() = prefs.getString(KEY_READER_ORIENTATION, null)?.toIntOrNull()
@@ -767,10 +788,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 
 	val isFeedSwipeGesturesEnabled: Boolean
 		get() = prefs.getBoolean(KEY_FEED_SWIPE_GESTURES, true)
-
-	var isFeedUnreadOnly: Boolean
-		get() = prefs.getBoolean(KEY_FEED_UNREAD_ONLY, false)
-		set(value) = prefs.edit { putBoolean(KEY_FEED_UNREAD_ONLY, value) }
 
 	/** Mark the Feed tab with a plain dot instead of the exact number of unread updates. */
 	val isFeedCounterAsDot: Boolean
@@ -1503,59 +1520,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isDiscordRpcSkipNsfw: Boolean
 		get() = prefs.getBoolean(KEY_DISCORD_RPC_SKIP_NSFW, false)
 
-	/** Name shown after "Watching" in the Rich Presence. Blank means the app name. */
-	val discordActivityName: String
-		get() = prefs.getString(KEY_DISCORD_RPC_ACTIVITY_NAME, null)?.trim().orEmpty()
-
-	val isDiscordRpcShowTimestamp: Boolean
-		get() = prefs.getBoolean(KEY_DISCORD_RPC_SHOW_TIMESTAMP, true)
-
-	/** Do Not Disturb while reading, Idle with the app in the background, Online again after leaving the reader. */
-	val isDiscordReadingPresence: Boolean
-		get() = prefs.getBoolean(KEY_DISCORD_RPC_READING_PRESENCE, false)
-
-	val isDiscordButton1Enabled: Boolean
-		get() = prefs.getBoolean(KEY_DISCORD_RPC_BUTTON1_ENABLED, true)
-
-	/** Blank means the default label. */
-	val discordButton1Label: String
-		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON1_LABEL, null).orEmpty()
-
-	/** Blank means the default link. */
-	val discordButton1Url: String
-		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON1_URL, null).orEmpty()
-
-	val isDiscordButton2Enabled: Boolean
-		get() = prefs.getBoolean(KEY_DISCORD_RPC_BUTTON2_ENABLED, false)
-
-	val discordButton2Label: String
-		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON2_LABEL, null).orEmpty()
-
-	val discordButton2Url: String
-		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON2_URL, null).orEmpty()
-
-	/**
-	 * The Discord account that older versions kept in these preferences in plain text, or null.
-	 * [removeLegacyDiscordAccount] deletes it once it has been moved to the encrypted store.
-	 */
-	fun readLegacyDiscordAccount(): DiscordAccount? {
-		val access = prefs.getString(KEY_DISCORD_ACCESS_TOKEN, null)?.trim()?.nullIfEmpty() ?: return null
-		return DiscordAccount(
-			accessToken = access,
-			refreshToken = prefs.getString(KEY_DISCORD_REFRESH_TOKEN, null)?.trim()?.nullIfEmpty(),
-			expiresAtMillis = prefs.getLong(KEY_DISCORD_TOKEN_EXPIRES_AT, 0L),
-			userName = prefs.getString(KEY_DISCORD_USER_NAME, null)?.nullIfEmpty(),
-		)
-	}
-
-	fun hasLegacyDiscordAccount(): Boolean = LEGACY_DISCORD_KEYS.any { prefs.contains(it) }
-
-	fun removeLegacyDiscordAccount() {
-		if (hasLegacyDiscordAccount()) {
-			prefs.edit { LEGACY_DISCORD_KEYS.forEach { remove(it) } }
-		}
-	}
-
 	var isVerboseLoggingEnabled: Boolean
 		get() = prefs.getBoolean(KEY_VERBOSE_LOGGING, false)
 		set(value) = prefs.edit { putBoolean(KEY_VERBOSE_LOGGING, value) }
@@ -1592,6 +1556,13 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		}
 		val needle = if (mode == ReaderMode.WEBTOON) READER_CROP_WEBTOON else READER_CROP_PAGED
 		return needle.toString() in rawValue
+	}
+
+	/** Turns page cropping on or off for [mode], leaving the other mode's choice as it is. */
+	fun setPagesCropEnabled(mode: ReaderMode, isEnabled: Boolean) {
+		val needle = (if (mode == ReaderMode.WEBTOON) READER_CROP_WEBTOON else READER_CROP_PAGED).toString()
+		val current = prefs.getStringSet(KEY_READER_CROP, null).orEmpty()
+		prefs.edit { putStringSet(KEY_READER_CROP, if (isEnabled) current + needle else current - needle) }
 	}
 
 	fun isTipEnabled(tip: String): Boolean {
@@ -1802,11 +1773,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	}
 
 	private fun isBackgroundNetworkRestricted(): Boolean {
-		return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-			connectivityManager.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
-		} else {
-			false
-		}
+		return connectivityManager.restrictBackgroundStatus == ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED
 	}
 
 	/**
@@ -1940,6 +1907,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_LOCAL_STORAGE = "local_storage"
 		const val KEY_READER_DOUBLE_PAGES = "reader_double_pages"
 		const val KEY_READER_DOUBLE_PAGES_SENSITIVITY = "reader_double_pages_sensitivity_2"
+		const val KEY_READER_SWIPE_FRICTION = "reader_swipe_friction"
 		const val KEY_READER_DOUBLE_FOLDABLE = "reader_double_foldable"
 		const val KEY_READER_ZOOM_BUTTONS = "reader_zoom_buttons"
 		const val KEY_READER_CONTROL_LTR = "reader_taps_ltr"
@@ -1956,7 +1924,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_TRACKER_SMART_UPDATE = "tracker_smart_update"
 		const val KEY_FEED_SWIPE_GESTURES = "feed_swipe_gestures"
 		const val KEY_FEED_COUNTER_DOT = "feed_counter_dot"
-		const val KEY_FEED_UNREAD_ONLY = "feed_unread_only"
 		const val KEY_TRACKER_DOWNLOAD = "tracker_download"
 		const val KEY_READER_ANIMATION = "reader_animation2"
 		const val KEY_READER_CONTROLS = "reader_controls_order"
@@ -2163,6 +2130,8 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			"Adventure", "Isekai", "Slice of Life", "Horror", "Mystery",
 		)
 		const val KEY_QUICK_FILTER = "quick_filter"
+		const val KEY_REMEMBER_FILTERS = "remember_filters"
+		const val KEY_SAVED_FILTERS = "saved_filters"
 		const val KEY_COLLAPSE_DESCRIPTION = "description_collapse"
 		const val KEY_MANGA_LIST_BADGES = "manga_list_badges"
 		const val KEY_NOVEL_SOURCE_IDS = "novel_source_ids"
@@ -2181,32 +2150,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_LAST_EXTENSION_UPDATE_NOTIFICATION_TIME = "last_extension_update_notification_time"
 		const val KEY_DISCORD_RPC = "discord_rpc"
 		const val KEY_DISCORD_RPC_SKIP_NSFW = "discord_rpc_skip_nsfw"
-		const val KEY_DISCORD_RPC_ACTIVITY_NAME = "discord_rpc_activity_name"
-		const val KEY_DISCORD_RPC_SHOW_TIMESTAMP = "discord_rpc_show_timestamp"
-		const val KEY_DISCORD_RPC_READING_PRESENCE = "discord_rpc_reading_presence"
-		const val KEY_DISCORD_RPC_BUTTON1_ENABLED = "discord_rpc_button1_enabled"
-		const val KEY_DISCORD_RPC_BUTTON1_LABEL = "discord_rpc_button1_label"
-		const val KEY_DISCORD_RPC_BUTTON1_URL = "discord_rpc_button1_url"
-		const val KEY_DISCORD_RPC_BUTTON2_ENABLED = "discord_rpc_button2_enabled"
-		const val KEY_DISCORD_RPC_BUTTON2_LABEL = "discord_rpc_button2_label"
-		const val KEY_DISCORD_RPC_BUTTON2_URL = "discord_rpc_button2_url"
-		private const val KEY_DISCORD_ACCESS_TOKEN = "discord_access_token"
-		private const val KEY_DISCORD_REFRESH_TOKEN = "discord_refresh_token"
-		private const val KEY_DISCORD_TOKEN_EXPIRES_AT = "discord_token_expires_at"
-		private const val KEY_DISCORD_USER_NAME = "discord_user_name"
-
-		/** Key of the user token the removed token login stored. Only ever cleared, never read. */
-		private const val KEY_DISCORD_TOKEN_LEGACY = "discord_token"
-
-		/** Every key an older version kept the Discord account under, in plain text. */
-		private val LEGACY_DISCORD_KEYS = listOf(
-			KEY_DISCORD_ACCESS_TOKEN,
-			KEY_DISCORD_REFRESH_TOKEN,
-			KEY_DISCORD_TOKEN_EXPIRES_AT,
-			KEY_DISCORD_USER_NAME,
-			KEY_DISCORD_TOKEN_LEGACY,
-		)
-
+		private const val KEY_DISCORD_TOKEN_OLD = "discord_token"
 		const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 		const val KEY_ONBOARDING_INSTALL_ID = "onboarding_install_id"
 
@@ -2227,16 +2171,12 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			KEY_INCOGNITO_MODE,
 			KEY_ONBOARDING_COMPLETED,
 			KEY_ONBOARDING_INSTALL_ID,
-			KEY_DISCORD_ACCESS_TOKEN,
-			KEY_DISCORD_REFRESH_TOKEN,
-			KEY_DISCORD_TOKEN_EXPIRES_AT,
-			KEY_DISCORD_USER_NAME,
-			KEY_DISCORD_TOKEN_LEGACY,
+			KEY_DISCORD_TOKEN_OLD,
 		)
 
 		/**
 		 * Kept out of local backups (and sync, through [SYNC_LOCAL_KEYS]): folder access and installers that
-		 * only work on this device, a font file the backup doesn't carry, a login token and install state.
+		 * only work on this device, a font file the backup doesn't carry and install state.
 		 */
 		val BACKUP_LOCAL_KEYS = setOf(
 			KEY_LOCAL_STORAGE,
@@ -2255,11 +2195,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			KEY_BACKUP_PERIODICAL_OUTPUT,
 			KEY_SHIZUKU_INSTALLER,
 			KEY_PRIVATE_INSTALLER,
-			KEY_DISCORD_ACCESS_TOKEN,
-			KEY_DISCORD_REFRESH_TOKEN,
-			KEY_DISCORD_TOKEN_EXPIRES_AT,
-			KEY_DISCORD_USER_NAME,
-			KEY_DISCORD_TOKEN_LEGACY,
 			KEY_EXTENSION_UPDATES_AVAILABLE,
 			KEY_LAST_EXTENSION_UPDATE_NOTIFICATION_TIME,
 			KEY_APP_VERSION,
@@ -2305,11 +2240,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			KEY_WEBTOON_ZOOM_OUT, // depends on the screen size
 			KEY_FAVOURITES_DEFAULT_CATEGORY, // a category id, which is different on every device
 			KEY_FAVOURITES_QUICK_ADD, // goes with the category above
-			KEY_DISCORD_ACCESS_TOKEN,
-			KEY_DISCORD_REFRESH_TOKEN,
-			KEY_DISCORD_TOKEN_EXPIRES_AT,
-			KEY_DISCORD_USER_NAME,
-			KEY_DISCORD_TOKEN_LEGACY,
+			KEY_SAVED_FILTERS, // has category ids too
 			KEY_EXTENSION_UPDATES_AVAILABLE,
 			KEY_LAST_EXTENSION_UPDATE_NOTIFICATION_TIME,
 			KEY_MIHON_REPO_INFOS,

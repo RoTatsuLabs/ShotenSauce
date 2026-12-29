@@ -1,9 +1,11 @@
 package org.koitharu.kotatsu.settings.tracking
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,9 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -52,7 +52,6 @@ import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsGroupScope
 import org.koitharu.kotatsu.settings.compose.SettingsItem
@@ -88,73 +87,65 @@ class TrackingSettingsFragment : BaseComposeSettingsFragment(R.string.tracking_o
 	private val reviewCount = MutableStateFlow(0)
 	private val autoTrackProgress = MutableStateFlow<AutoTrackWorker.Progress?>(null)
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val status by autoTrackStatus.collectAsState()
-				val reviewTotal by reviewCount.collectAsState()
-				val progress by autoTrackProgress.collectAsState()
-				// Opened fresh each time, so it already reflects the trackers signed in on the Services screen
-				val tracked = remember { ScrobblerService.entries.filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
-				val info by isHelpVisible.collectAsState()
-				TrackingScreen(
-					isInfoOpen = info,
-					tracked = tracked,
-					autoTrackStatus = status,
-					autoTrackProgress = progress,
-					reviewCount = reviewTotal,
-					onTrackUntracked = ::resendProgress,
-					onOpenBulkTrack = {
-						(activity as? SettingsActivity)?.openFragment(
-							BulkTrackFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onCancelTrack = { viewLifecycleOwner.lifecycleScope.launch { autoTrackScheduler.stop() } },
-					onOpenImport = {
-						(activity as? SettingsActivity)?.openFragment(
-							TrackerImportSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenPriority = {
-						(activity as? SettingsActivity)?.openFragment(
-							TrackerPrioritySettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenSmartCategories = {
-						(activity as? SettingsActivity)?.openFragment(
-							SmartCategoriesSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenSmartStatus = {
-						(activity as? SettingsActivity)?.openFragment(
-							SmartStatusSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenReview = {
-						(activity as? SettingsActivity)?.openFragment(
-							TrackReviewFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
+	@Composable
+	override fun Content() {
+		val status by autoTrackStatus.collectAsState()
+		val reviewTotal by reviewCount.collectAsState()
+		val progress by autoTrackProgress.collectAsState()
+		// Opened fresh each time, so it already reflects the trackers signed in on the Services screen
+		val tracked = remember { ScrobblerService.entries.filter { scrobblerAuthHelper.isAuthorized(it) }.toSet() }
+		val info by isHelpVisible.collectAsState()
+		TrackingScreen(
+			isInfoOpen = info,
+			tracked = tracked,
+			autoTrackStatus = status,
+			autoTrackProgress = progress,
+			reviewCount = reviewTotal,
+			onTrackUntracked = ::resendProgress,
+			onOpenBulkTrack = {
+				(activity as? SettingsActivity)?.openFragment(
+					BulkTrackFragment::class.java,
+					null,
+					isFromRoot = false,
 				)
-			}
-		}
+			},
+			onCancelTrack = { viewLifecycleOwner.lifecycleScope.launch { autoTrackScheduler.stop() } },
+			onOpenImport = {
+				(activity as? SettingsActivity)?.openFragment(
+					TrackerImportSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+			onOpenPriority = {
+				(activity as? SettingsActivity)?.openFragment(
+					TrackerPrioritySettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+			onOpenSmartCategories = {
+				(activity as? SettingsActivity)?.openFragment(
+					SmartCategoriesSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+			onOpenSmartStatus = {
+				(activity as? SettingsActivity)?.openFragment(
+					SmartStatusSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+			onOpenReview = {
+				(activity as? SettingsActivity)?.openFragment(
+					TrackReviewFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -253,7 +244,12 @@ private fun TrackingScreen(
 
 	SettingsScaffold {
 		item {
-			AnimatedVisibility(visible = isInfoOpen) {
+			AnimatedVisibility(
+				visible = isInfoOpen,
+				// A list item is no Column, so without these it grows out of a corner
+				enter = expandVertically() + fadeIn(),
+				exit = shrinkVertically() + fadeOut(),
+			) {
 				InfoBlock(text = stringResource(R.string.tracking_info))
 			}
 		}

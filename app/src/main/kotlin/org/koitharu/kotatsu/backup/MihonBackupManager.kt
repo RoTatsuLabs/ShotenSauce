@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.backup
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
@@ -561,6 +562,15 @@ class MihonBackupManager @Inject constructor(
                     is MihonStringPreferenceValue -> putString(pref.key, value.value)
                     is MihonStringSetPreferenceValue -> putStringSet(pref.key, value.value)
                 }
+    private fun SharedPreferences.putAll(preferences: List<MihonBackupPreference>) = edit {
+        preferences.forEach { pref ->
+            when (val value = pref.value) {
+                is MihonBooleanPreferenceValue -> putBoolean(pref.key, value.value)
+                is MihonFloatPreferenceValue -> putFloat(pref.key, value.value)
+                is MihonIntPreferenceValue -> putInt(pref.key, value.value)
+                is MihonLongPreferenceValue -> putLong(pref.key, value.value)
+                is MihonStringPreferenceValue -> putString(pref.key, value.value)
+                is MihonStringSetPreferenceValue -> putStringSet(pref.key, value.value)
             }
         }
     }
@@ -570,19 +580,8 @@ class MihonBackupManager @Inject constructor(
             val sourceId = parseSourceIdFromPreferenceKey(sourcePreferences.sourceKey)
                 ?: return@forEach
             val sourceName = resolveStoredSourceName(sourceId)
-            val prefs = context.getSharedPreferences(SourceSettings.getStorageName(sourceName), Context.MODE_PRIVATE)
-            prefs.edit {
-                sourcePreferences.prefs.forEach { pref ->
-                    when (val value = pref.value) {
-                        is MihonBooleanPreferenceValue -> putBoolean(pref.key, value.value)
-                        is MihonFloatPreferenceValue -> putFloat(pref.key, value.value)
-                        is MihonIntPreferenceValue -> putInt(pref.key, value.value)
-                        is MihonLongPreferenceValue -> putLong(pref.key, value.value)
-                        is MihonStringPreferenceValue -> putString(pref.key, value.value)
-                        is MihonStringSetPreferenceValue -> putStringSet(pref.key, value.value)
-                    }
-                }
-            }
+            context.getSharedPreferences(SourceSettings.getStorageName(sourceName), Context.MODE_PRIVATE)
+                .putAll(sourcePreferences.prefs)
         }
     }
 

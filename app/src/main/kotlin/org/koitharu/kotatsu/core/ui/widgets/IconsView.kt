@@ -13,14 +13,12 @@ import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.ui.image.FaviconView
-import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.history.ui.util.ReadingProgressView
 import kotlin.math.roundToInt
 
 /**
  * The frosted "saved / favourite" pill shown over manga covers. Always exactly as tall as the
- * reading-progress pill (including its compact size), with the icons scaled to fit.
+ * reading-progress pill, with the icons scaled to fit.
  */
 class IconsView @JvmOverloads constructor(
 	context: Context,
@@ -28,12 +26,9 @@ class IconsView @JvmOverloads constructor(
 ) : LinearLayout(context, attrs) {
 
 	private var iconSpacing = 0
-	private var isSmall = false
 	private var iconSize = 0
-	private var sourceView: FaviconView? = null
 	private val savedTint = ContextCompat.getColor(context, R.color.list_badge_saved)
 	private val favouriteTint = ContextCompat.getColor(context, R.color.list_badge_favourite)
-	private val duplicateTint = ContextCompat.getColor(context, R.color.list_badge_duplicate)
 
 	init {
 		context.withStyledAttributes(attrs, R.styleable.IconsView) {
@@ -42,30 +37,15 @@ class IconsView @JvmOverloads constructor(
 		applySize()
 	}
 
-	fun setMangaBadges(
-		isSaved: Boolean,
-		isFavorite: Boolean,
-		isDuplicate: Boolean = false,
-		duplicateSource: MangaSource? = null,
-	) {
+	fun setMangaBadges(isSaved: Boolean, isFavorite: Boolean) {
 		repeat(childCount) { i -> getChildAt(i).isVisible = false }
 		if (isFavorite) addIcon(R.drawable.ic_heart, favouriteTint)
 		if (isSaved) addIcon(R.drawable.ic_storage_filled, savedTint)
-		if (isDuplicate) addIcon(R.drawable.ic_duplicate, duplicateTint)
-		if (isDuplicate && duplicateSource != null) showSource(duplicateSource)
-		isVisible = isSaved || isFavorite || isDuplicate
-	}
-
-	/** Mirrors [ReadingProgressView.setSmall] for compact grid cells. */
-	fun setSmall(small: Boolean) {
-		if (small != isSmall) {
-			isSmall = small
-			applySize()
-		}
+		isVisible = isSaved || isFavorite
 	}
 
 	private fun applySize() {
-		val pillHeight = ReadingProgressView.pillHeight(resources, isSmall)
+		val pillHeight = ReadingProgressView.pillHeight(resources, false)
 		iconSize = (pillHeight * ICON_RATIO).roundToInt()
 		val vPadding = (pillHeight - iconSize) / 2
 		setPaddingRelative(paddingStart, vPadding, paddingEnd, pillHeight - iconSize - vPadding)
@@ -84,22 +64,10 @@ class IconsView @JvmOverloads constructor(
 		imageView.isVisible = true
 	}
 
-	/** Shows the logo of the source the title is already favourited from, always as the last icon. */
-	private fun showSource(source: MangaSource) {
-		val view = sourceView ?: FaviconView(context).also {
-			it.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
-			sourceView = it
-		}
-		if (view.parent != null) removeView(view)
-		addView(view, LayoutParams(iconSize, iconSize).apply { marginStart = iconSpacing })
-		view.setImageAsync(source)
-		view.isVisible = true
-	}
-
 	private fun getNextImageView(): ImageView {
 		repeat(childCount) { i ->
 			val child = getChildAt(i)
-			if (child is ImageView && child !== sourceView && !child.isVisible) {
+			if (child is ImageView && !child.isVisible) {
 				return child
 			}
 		}

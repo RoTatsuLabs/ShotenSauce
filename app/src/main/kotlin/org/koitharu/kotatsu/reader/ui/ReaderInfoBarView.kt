@@ -32,8 +32,6 @@ import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.util.format
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
 import java.time.LocalTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import com.google.android.material.R as materialR
 
 private const val ALPHA_TEXT = 200
@@ -80,12 +78,6 @@ class ReaderInfoBarView @JvmOverloads constructor(
 	private val innerHeight
 		get() = height - paddingTop - paddingBottom - insetTop
 
-	var drawBackground: Boolean = false
-		set(value) {
-			field = value
-			invalidate()
-		}
-
 	var isTimeVisible: Boolean = true
 		set(value) {
 			field = value
@@ -120,9 +112,6 @@ class ReaderInfoBarView @JvmOverloads constructor(
 
 	override fun onDraw(canvas: Canvas) {
 		super.onDraw(canvas)
-		if (drawBackground) {
-			canvas.drawColor(currentBackgroundColor)
-		}
 		computeTextHeight()
 		val h = innerHeight.toFloat()
 		val ty = h / 2f + textBounds.height() / 2f - textBounds.bottom
@@ -131,19 +120,11 @@ class ReaderInfoBarView @JvmOverloads constructor(
 		paint.color = currentTextColor
 		paint.style = Paint.Style.FILL
 		val startX = if (isRtl) (width - paddingRight - insetRight).toFloat() else (paddingLeft + insetLeft).toFloat()
-		if (drawBackground) {
-			canvas.drawText(text, startX, paddingTop + insetTop + ty, paint)
-		} else {
-			canvas.drawTextOutline(text, startX, paddingTop + insetTop + ty)
-		}
+		canvas.drawTextOutline(text, startX, paddingTop + insetTop + ty)
 		if (isTimeVisible) {
 			paint.textAlign = if (isRtl) Paint.Align.LEFT else Paint.Align.RIGHT
 			var endX = if (isRtl) (paddingLeft + insetLeft).toFloat() else (width - paddingRight - insetRight).toFloat()
-			if (drawBackground) {
-				canvas.drawText(timeText, endX, paddingTop + insetTop + ty, paint)
-			} else {
-				canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
-			}
+			canvas.drawTextOutline(timeText, endX, paddingTop + insetTop + ty)
 			if (batteryText.isNotEmpty()) {
 				paint.getTextBounds(timeText, 0, timeText.length, textBounds)
 				if (isRtl) {
@@ -151,11 +132,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 				} else {
 					endX -= textBounds.width() + h * 0.6f
 				}
-				if (drawBackground) {
-					canvas.drawText(batteryText, endX, paddingTop + insetTop + ty, paint)
-				} else {
-					canvas.drawTextOutline(batteryText, endX, paddingTop + insetTop + ty)
-				}
+				canvas.drawTextOutline(batteryText, endX, paddingTop + insetTop + ty)
 				currentBatteryIcon?.let {
 					paint.getTextBounds(batteryText, 0, batteryText.length, textBounds)
 					val iconCenter = paddingTop + insetTop + textBounds.height() / 2
@@ -170,11 +147,7 @@ class ReaderInfoBarView @JvmOverloads constructor(
 						(iconLeft + h).toInt(),
 						(iconCenter + h / 2).toInt(),
 					)
-					if (drawBackground) {
-						it.draw(canvas)
-					} else {
-						it.drawWithOutline(canvas)
-					}
+					it.drawWithOutline(canvas)
 				}
 			}
 		}

@@ -5,9 +5,9 @@ import android.content.ComponentCallbacks2
 import android.content.ComponentCallbacks2.TRIM_MEMORY_COMPLETE
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Build
 import android.os.PowerManager
-import android.graphics.Rect
 import android.graphics.RectF
 import android.view.View
 import androidx.core.view.ancestors
@@ -104,7 +104,12 @@ abstract class BasePageHolder<B : ViewBinding>(
 	@CallSuper
 	protected open fun onConfigChanged(settings: ReaderSettings) {
 		settings.applyBackground(itemView)
-		if (settings.applyBitmapConfig(ssiv) || ssiv.orientation != pageOrientation()) {
+		val data = boundData
+		if (data != null && viewModel.isCropOutdated()) {
+			// Cropping is applied while a page loads, so switching it reloads the page from its cached file.
+			holdFrame()
+			bind(data)
+		} else if (settings.applyBitmapConfig(ssiv) || ssiv.orientation != pageOrientation()) {
 			reloadImage()
 		} else if (viewModel.state.value is PageState.Shown) {
 			onReady()
@@ -228,10 +233,6 @@ abstract class BasePageHolder<B : ViewBinding>(
 		super.onDestroy()
 	}
 
-	open fun onAttachedToWindow() = Unit
-
-	open fun onDetachedFromWindow() = Unit
-
 	@CallSuper
 	open fun onRecycled() {
 		pdfLayer?.unbind()
@@ -295,7 +296,8 @@ abstract class BasePageHolder<B : ViewBinding>(
 	 * flash "Preparing". [releaseFrame] lifts it once the new image is in place.
 	 */
 	protected fun holdFrame() {
-		val frame = if (ssiv.isReady && ssiv.width > 0 && ssiv.height > 0) {
+		if (isHoldingFrame) return // switched again before the reload finished
+		val frame = if (ssiv.isReady && ssiv.getGlobalVisibleRect(Rect())) {
 			runCatching { ssiv.drawToBitmap() }.getOrNull()
 		} else {
 			null

@@ -8,6 +8,7 @@
     <string name="network_error">خطأ في الشبكة</string>
     <string name="details">التفاصيل</string>
     <string name="chapters">الفصول</string>
+    <string name="chapter_short">فصل %s</string>
     <string name="list">قائمة</string>
     <string name="detailed_list">مفصّل</string>
     <string name="grid">شبكة</string>
@@ -254,7 +255,6 @@
     <string name="reverse_list">عكس القائمة</string>
     <string name="chapters_grid_view">عرض الشبكة</string>
     <string name="sign_in">تسجيل الدخول</string>
-    <string name="auth_required">سجّل الدخول لعرض هذا المحتوى</string>
     <string name="next">التالي</string>
     <string name="confirm">تأكيد</string>
     <string name="text_clear_search_history_prompt">هل تريد إزالة جميع عمليات البحث الأخيرة نهائيًا؟</string>
@@ -263,7 +263,6 @@
     <string name="tracker_warning">تغيّر بعض الأجهزة سلوك النظام، ما قد يوقف المهام التي تعمل في الخلفية.</string>
     <string name="queued">في الانتظار</string>
     <string name="chapter_is_missing">الفصل مفقود</string>
-    <string name="auth_not_supported_by">تسجيل الدخول غير مدعوم في %s</string>
     <string name="text_clear_cookies_prompt">سيتم تسجيل خروجك من جميع المصادر</string>
     <string name="genres">التصنيفات</string>
     <string name="state_finished">مكتملة</string>
@@ -590,7 +589,7 @@
     <string name="pause">إيقاف مؤقت</string>
     <string name="resume">استئناف</string>
     <string name="paused">متوقف مؤقتًا</string>
-    <string name="remove_completed">إزالة المكتملة</string>
+    <string name="remove_completed">إزالة الكل</string>
     <string name="cancel_all">إلغاء الكل</string>
     <string name="downloads_wifi_only">التنزيل عبر Wi-Fi فقط</string>
     <string name="suggestion_manga">اقتراح: %s</string>
@@ -600,7 +599,8 @@
     <string name="no_thanks">لا، شكرًا</string>
     <string name="cancel_all_downloads_confirm">سيتم إلغاء جميع التنزيلات النشطة وفقدان الأجزاء المنزَّلة جزئيًا</string>
     <string name="remove_completed_downloads_confirm">سيتم حذف سجل التنزيلات نهائيًا دون التأثير على أي ملفات منزَّلة</string>
-    <string name="text_downloads_list_holder">لا توجد لديك أي تنزيلات</string>
+    <string name="downloads_tab_active">النشطة</string>
+    <string name="no_active_downloads">لا توجد تنزيلات نشطة</string>
     <string name="downloads_resumed">تم استئناف التنزيلات</string>
     <string name="downloads_paused">تم إيقاف التنزيلات مؤقتًا</string>
     <string name="downloads_removed">تمت إزالة التنزيلات</string>
@@ -723,6 +723,7 @@
     <string name="extension_install_permission_required_title">السماح بتثبيت التطبيقات</string>
     <string name="extension_install_permission_required_message">فعّل خيار «تثبيت التطبيقات غير المعروفة» لهذا التطبيق لتتمكن من تثبيت الإضافات أو تحديثها.</string>
     <string name="installed">مثبّتة</string>
+    <string name="added">مضافة</string>
     <string name="extension_installed">تم تثبيت الإضافة</string>
     <string name="action_open">فتح</string>
     <string name="available_to_install">متاحة للتثبيت</string>
@@ -739,7 +740,6 @@
     <string name="upscale_open_settings">إعدادات تحسين الدقة</string>
     <string name="reader_optimize">تقليل استهلاك الذاكرة</string>
     <string name="reader_optimize_summary">خفض جودة الصفحات خارج الشاشة لتقليل استهلاك الذاكرة</string>
-    <string name="state">الحالة</string>
     <string name="error_multiple_genres_not_supported">لا يدعم مصدر المانجا هذا التصفية بعدة تصنيفات معًا</string>
     <string name="error_multiple_states_not_supported">لا يدعم مصدر المانجا هذا التصفية بعدة حالات معًا</string>
     <string name="error_search_not_supported">لا يدعم مصدر المانجا هذا البحث</string>
@@ -815,6 +815,9 @@
     <string name="config_reset_confirm">هل تريد إعادة الإعدادات إلى القيم الافتراضية؟ لا يمكن التراجع عن ذلك.</string>
     <string name="use_two_pages_landscape">عرض صفحتين في الوضع الأفقي</string>
     <string name="auto_double_foldable">صفحتان تلقائيًا على الأجهزة القابلة للطي</string>
+    <string name="swipe_friction">مقاومة سحب الصفحات</string>
+    <string name="swipe_friction_firm">قوية</string>
+    <string name="swipe_friction_firmest">الأقوى</string>
     <string name="two_page_scroll_sensitivity">حساسية التمرير بصفحتين</string>
     <string name="webtoon_zoom">تكبير الويب تون</string>
     <string name="webtoon_zoom_summary">السماح بالتكبير بإيماءة الأصابع أو النقر المزدوج في وضع الويب تون</string>
@@ -1005,6 +1008,10 @@
     <string name="all_languages">كل اللغات</string>
     <string name="screenshots_block_incognito">حظر في التصفح الخفي</string>
     <string name="crop_pages">قص حواف الصفحات</string>
+    <string name="reader_bar_many_title">أكثر من 6 أزرار</string>
+    <string name="reader_bar_many_text">حسب حجم شاشتك، قد يبدو شريط أدوات القارئ مزدحمًا ويصبح شريط تمرير الصفحات قصيرًا جدًا</string>
+    <string name="reader_control_browser_summary">للعناوين المتوفرة على الإنترنت فقط</string>
+    <string name="reader_control_crop_summary">تشغيل القص أو إيقافه لوضع القراءة الحالي</string>
     <string name="double_tap_zoom">التكبير بالنقر المزدوج</string>
     <string name="double_tap_zoom_summary">مقدار التكبير عند النقر المزدوج في وضع الصفحات</string>
     <string name="double_tap_zoom_standard">قياسي</string>
@@ -1050,6 +1057,8 @@
     <string name="invalid_proxy_configuration">إعدادات الوكيل غير صالحة</string>
     <string name="show_quick_filters">عرض الفلاتر السريعة</string>
     <string name="show_quick_filters_summary">يتيح تصفية قوائم المانجا حسب معايير محددة</string>
+    <string name="remember_filters">تذكّر الفلاتر</string>
+    <string name="remember_filters_summary">الإبقاء على الفلاتر السريعة المحددة بعد إغلاق التطبيق</string>
     <string name="sfw">آمن</string>
     <string name="content_warning_mixed">مختلط</string>
     <string name="show_extensions">عرض الإضافات</string>
@@ -1083,17 +1092,13 @@
     <string name="popular_in_week">الأكثر شهرة هذا الأسبوع</string>
     <string name="popular_in_month">الأكثر شهرة هذا الشهر</string>
     <string name="popular_in_year">الأكثر شهرة هذا العام</string>
-    <string name="original_language">اللغة الأصلية</string>
     <string name="original_cover">الغلاف الأصلي</string>
     <string name="copied_to_clipboard">تم النسخ إلى الحافظة</string>
     <string name="year">السنة</string>
-    <string name="demographics">الفئة المستهدفة</string>
     <string name="demographic_shounen">شونين</string>
     <string name="demographic_shoujo">شوجو</string>
     <string name="demographic_seinen">سينين</string>
     <string name="demographic_josei">جوسي</string>
-    <string name="years">السنوات</string>
-    <string name="any">أي</string>
     <string name="filter_search_warning">لا يدعم هذا المصدر البحث مع الفلاتر، لذا أُزيلت الفلاتر</string>
     <string name="demographic_kodomo">كودومو</string>
     <string name="content_type_one_shot">ون شوت</string>
@@ -1267,10 +1272,14 @@
     <string name="main_screen_fab_summary">يتيح متابعة القراءة بنقرة واحدة. يختفي في التصفح الخفي أو عندما يكون السجل فارغًا</string>
     <string name="error_corrupted_zip">أرشيف ZIP تالف (%s)</string>
     <string name="discord_rpc">حالة Discord</string>
+    <string name="discord_connection">اتصال Discord</string>
+    <string name="discord_app_active">نشط عبر تطبيق Discord، دون الحاجة إلى تسجيل الدخول</string>
+    <string name="discord_app_missing">لم يُعثر على تطبيق Discord. اضغط لتثبيته</string>
+    <string name="discord_app_outdated">إصدار تطبيق Discord لديك قديم ولا يدعم ذلك. اضغط لتحديثه</string>
+    <string name="discord_app_unavailable">تعذّر الوصول إلى تطبيق Discord. افتحه وتأكد من تسجيل دخولك</string>
     <string name="discord_rpc_summary">عرض ما تقرؤه حاليًا على Discord</string>
     <string name="discord_rpc_description">احصل على DropSauce من GitHub</string>
     <string name="reading_s">يقرأ %s</string>
-    <string name="read_on_s">اقرأ على %s</string>
     <string name="rpc_skip_nsfw_summary">عدم عرض حالة القراءة لمحتوى البالغين</string>
     <string name="unavailable">غير متاح</string>
     <string name="manga_restricted_description">هذه المانجا غير متاحة للقراءة في هذا المصدر. جرّب البحث عنها في مصادر أخرى أو افتحها في المتصفح لمزيد من التفاصيل</string>
@@ -1301,7 +1310,6 @@
     <string name="developer_status_blocked">محظور</string>
     <string name="developer_status_error">خطأ</string>
     <string name="developer_status_passed">ناجح</string>
-    <string name="developer_status_skipped">تم التخطّي</string>
     <string name="private_extensions">إضافات الوضع المعزول</string>
     <string name="private_extensions_summary">تثبيت الإضافات داخل التخزين المعزول للتطبيق دون حاجة لأذونات تثبيت النظام، مع تحديثات تلقائية وإخفائها عن التطبيقات الأخرى.</string>
     <string name="private_extensions_migration_title">التبديل إلى الوضع المعزول؟</string>
@@ -1487,4 +1495,5 @@
     <string name="percent_string_pattern">%1$s%%</string>
     <string name="memory_usage_pattern">%1$s - %2$s</string>
     <string name="rating">التقييم</string>
+    <string name="state">الحالة</string>
 </resources>

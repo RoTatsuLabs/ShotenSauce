@@ -75,10 +75,8 @@
     public protected *;
 }
 
-# Injekt reads the type from the generic superclass of every TypeReference subclass. R8 may merge or
-# strip those small classes, which fails with "TypeReference constructed without actual type information".
--keep,allowobfuscation,allowshrinking class uy.kohesive.injekt.api.TypeReference
--keep,allowobfuscation,allowshrinking class * extends uy.kohesive.injekt.api.TypeReference
+# Injekt reads the generic type of these anonymous subclasses by reflection; R8 must not merge or strip them
+-keep class * extends uy.kohesive.injekt.api.TypeReference { *; }
 
 # RxJava (used by legacy extension API)
 -keep class rx.** { *; }
@@ -185,17 +183,6 @@
 -keepclassmembers class androidx.appcompat.view.menu.** {
     void setOptionalIconsVisible(boolean);
 }
-
-# Discord Social SDK. discord_bridge.cpp finds DiscordRpcManager and its onNativeStatusChanged
-# callback by name through JNI, which R8 cannot see.
--keep class org.koitharu.kotatsu.scrobbling.discord.data.DiscordRpcManager {
-    *;
-}
--keepclassmembers class org.koitharu.kotatsu.scrobbling.discord.data.DiscordRpcManager {
-    static <methods>;
-}
--keep class com.discord.** { *; }
--keep class org.webrtc.** { *; }
 
 # Referenced only by name from the theme (viewInflaterClass); without this R8 drops it and the app falls back to a plain inflater.
 -keep class org.koitharu.kotatsu.core.ui.AppFontViewInflater { <init>(); }

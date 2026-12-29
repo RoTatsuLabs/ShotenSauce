@@ -12,6 +12,8 @@ import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
 import androidx.activity.viewModels
 import androidx.appcompat.view.ActionMode
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.IntState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -20,9 +22,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.graphics.Insets
-import androidx.core.net.toUri
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.MenuProvider
 import androidx.core.view.ViewCompat
@@ -73,7 +75,6 @@ import org.koitharu.kotatsu.core.ui.dialog.showTextInputDialog
 import org.koitharu.kotatsu.core.ui.list.ListCheckpointView
 import org.koitharu.kotatsu.core.ui.menu.MenuPopup
 import org.koitharu.kotatsu.core.ui.util.FadingAppbarMediator
-import org.koitharu.kotatsu.core.ui.util.RecyclerViewOwner
 import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
 import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
@@ -108,6 +109,7 @@ import org.koitharu.kotatsu.search.ui.suggestion.SearchSuggestionViewModel
 import org.koitharu.kotatsu.secret.SecretGate
 import org.koitharu.kotatsu.secret.SecretSpace
 import org.koitharu.kotatsu.settings.compose.DropSauceTheme
+import kotlin.math.roundToInt
 
 // a start whose process is younger than this is a cold one
 private const val COLD_START_MAX_MS = 3000L
@@ -326,12 +328,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
 		)
 		viewBinding.layoutSearch.setContent {
-			val density = LocalDensity.current
-			val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-			val leftDp = with(density) { topBarLeftInsetPx.intValue.toDp() }
-			val rightDp = with(density) { topBarRightInsetPx.intValue.toDp() }
-			val startDp = if (isRtl) rightDp else leftDp
-			val endDp = if (isRtl) leftDp else rightDp
+			val (startDp, endDp) = sideInsets(topBarLeftInsetPx, topBarRightInsetPx)
 
 			DropSauceTheme {
 				MainTopBar(
@@ -355,12 +352,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
 		)
 		viewBinding.topBanners.setContent {
-			val density = LocalDensity.current
-			val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-			val leftDp = with(density) { topBarLeftInsetPx.intValue.toDp() }
-			val rightDp = with(density) { topBarRightInsetPx.intValue.toDp() }
-			val startDp = if (isRtl) rightDp else leftDp
-			val endDp = if (isRtl) leftDp else rightDp
+			val (startDp, endDp) = sideInsets(topBarLeftInsetPx, topBarRightInsetPx)
 			val isIncognito by viewModel.isIncognitoModeEnabled.collectAsStateWithLifecycle()
 
 			DropSauceTheme {
@@ -409,6 +401,14 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		}
 	}
 
+	/** The [left] and [right] insets as start and end, in the reading direction. */
+	@Composable
+	private fun sideInsets(left: IntState, right: IntState): Pair<Dp, Dp> = with(LocalDensity.current) {
+		val leftDp = left.intValue.toDp()
+		val rightDp = right.intValue.toDp()
+		if (LocalLayoutDirection.current == LayoutDirection.Rtl) rightDp to leftDp else leftDp to rightDp
+	}
+
 	private fun dismissWhatsNew() {
 		settings.lastSeenVersion = BuildConfig.VERSION_NAME
 		showWhatsNew.value = false
@@ -435,7 +435,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			}
 
 			override fun onOpenLink(url: String) {
-				router.openDetails(url.toUri())
+				router.openLink(url)
 			}
 
 			override fun onRemoveQuery(query: String) {
@@ -536,12 +536,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		}
 
 		viewBinding.searchOverlay.setContent {
-			val density = LocalDensity.current
-			val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-			val leftDp = with(density) { overlayLeftInsetPx.intValue.toDp() }
-			val rightDp = with(density) { overlayRightInsetPx.intValue.toDp() }
-			val startDp = if (isRtl) rightDp else leftDp
-			val endDp = if (isRtl) leftDp else rightDp
+			val (startDp, endDp) = sideInsets(overlayLeftInsetPx, overlayRightInsetPx)
 
 			val open by isSearchOpen.collectAsState()
 			val query by searchSuggestionViewModel.query.collectAsStateWithLifecycle()
@@ -549,6 +544,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			val typingUiState by searchSuggestionViewModel.typingOverlayState.collectAsStateWithLifecycle()
 			val scope by searchSuggestionViewModel.scope.collectAsStateWithLifecycle()
 			val scopedResults by searchSuggestionViewModel.scopedResults.collectAsStateWithLifecycle()
+			val linkResult by searchSuggestionViewModel.linkResult.collectAsStateWithLifecycle()
 			val isIncognito by viewModel.isIncognitoModeEnabled.collectAsStateWithLifecycle()
 			val anchorBounds = openSearchAnchorBounds.value
 			val rememberedActions = remember { overlayActions }
@@ -562,6 +558,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 					scopeTab = searchScopeTab.value,
 					searchScope = scope,
 					scopedResults = scopedResults,
+					linkResult = linkResult,
 					isIncognito = isIncognito,
 					anchorBoundsInWindow = anchorBounds,
 					startInset = startDp,
@@ -996,12 +993,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun resolveBottomBlurFactor(screenBottomInContainer: Float, barOverlap: Float): Float {
-		val fragment = navigationDelegate.primaryFragment ?: return 1f
-		if (fragment is BottomBlurFactorProvider) {
-			return fragment.getBottomBlurFactor(screenBottomInContainer, barOverlap)
-		}
-		val recyclerView = (fragment as? RecyclerViewOwner)?.recyclerView ?: return 1f
-		return recyclerView.bottomBlurFactor(viewBinding.container, screenBottomInContainer, barOverlap)
+		val provider = navigationDelegate.primaryFragment as? BottomBlurFactorProvider ?: return 1f
+		return provider.getBottomBlurFactor(screenBottomInContainer, barOverlap)
 	}
 
 	private fun updateContainerBottomMargin() {

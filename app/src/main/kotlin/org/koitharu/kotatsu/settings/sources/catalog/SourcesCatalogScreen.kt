@@ -5,6 +5,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.TargetBasedAnimation
 import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
@@ -88,9 +90,14 @@ import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler.Companion.sup
 import org.koitharu.kotatsu.core.model.ContentWarning
 import org.koitharu.kotatsu.core.model.toChipModel
 import org.koitharu.kotatsu.core.nav.AppRouter
+import org.koitharu.kotatsu.core.ui.list.PinnedHeader
+import org.koitharu.kotatsu.core.ui.list.PinnedSection
+import org.koitharu.kotatsu.core.ui.list.clipBelowPinnedHeader
 import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
+import org.koitharu.kotatsu.core.ui.list.rememberPinnedHeaderState
 import org.koitharu.kotatsu.core.ui.menu.MenuPopup
-import org.koitharu.kotatsu.core.ui.util.RoundedTopShape
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView.ChipModel
 import org.koitharu.kotatsu.core.util.LocaleComparator
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
@@ -100,6 +107,9 @@ import org.koitharu.kotatsu.favourites.ui.container.FavouriteTabModel
 import org.koitharu.kotatsu.favourites.ui.container.FavouritesCategoryTabStrip
 import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.list.ui.compose.ExpressiveQuickFilterRow
+import org.koitharu.kotatsu.list.ui.compose.ItemFadeInSpec
+import org.koitharu.kotatsu.list.ui.compose.ItemFadeOutSpec
+import org.koitharu.kotatsu.list.ui.compose.ItemPlacementSpec
 import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.list.ui.model.LoadingState
 
@@ -115,10 +125,10 @@ internal fun SourcesCatalogScreen(
 	val pagesContent by viewModel.pagesContent.collectAsStateWithLifecycle()
 	val pager = rememberPagerState { pages.size }
 	val scrollToTop = remember { MutableSharedFlow<String>(extraBufferCapacity = 1) }
-	val installed = stringResource(R.string.installed)
-	val tabs = remember(pages, installed) {
+	val added = stringResource(R.string.added)
+	val tabs = remember(pages, added) {
 		pages.mapIndexed { index, page ->
-			FavouriteTabModel(index.toLong(), (page as? ExtensionCatalogPage.Store)?.title ?: installed)
+			FavouriteTabModel(index.toLong(), (page as? ExtensionCatalogPage.Store)?.title ?: added)
 		}
 	}
 	// Store order can change while the manager is in the background.
@@ -240,7 +250,6 @@ private fun CatalogPage(
 ) {
 	val refreshing by viewModel.isRefreshing.collectAsStateWithLifecycle()
 	val pull = rememberPullToRefreshState()
-	val context = LocalContext.current
 	PullToRefreshBox(
 		isRefreshing = refreshing,
 		onRefresh = viewModel::refresh,
@@ -252,17 +261,54 @@ private fun CatalogPage(
 		},
 		modifier = Modifier.fillMaxSize(),
 	) {
-		val content = page
-		if (content == null || content.items.firstOrNull() is LoadingState) {
+		if (page == null || page.items.firstOrNull() is LoadingState) {
 			LoadingIndicator(Modifier.align(Alignment.Center))
 			return@PullToRefreshBox
 		}
-		val rows = content.items
-		val unfiltered = key(content.filter, content.rating) { rememberLazyListState() }
-		val state = if (content.query == null) unfiltered else key(content.query, content.filter, content.rating) {
-			rememberLazyListState()
+		// The whole list stays ready behind the search results: building all its rows again in one frame
+		// froze the page on the way back.
+		var whole by remember { mutableStateOf<SourcesCatalogViewModel.CatalogPageContent?>(null) }
+		var found by remember { mutableStateOf<SourcesCatalogViewModel.CatalogPageContent?>(null) }
+		val isSearch = page.query != null
+		if (isSearch) found = page else whole = page
+		val search = animateFloatAsState(if (isSearch) 1f else 0f, MaterialTheme.motionScheme.fastEffectsSpec())
+		val isFoundVisible by remember { derivedStateOf { search.value > 0f } }
+		whole?.let {
+			CatalogList(it, !isSearch, { 1f - search.value }, viewModel, imageLoader, router, bottomInset, scrollToTop, onScrollToTop)
 		}
-		LaunchedEffect(state, pageId) {
+		found?.takeIf { isSearch || isFoundVisible }?.let {
+			CatalogList(it, isSearch, { search.value }, viewModel, imageLoader, router, bottomInset, scrollToTop, onScrollToTop)
+		}
+	}
+}
+
+/** Fades, and at zero isn't there for touches and screen readers either, but keeps its content. */
+private fun Modifier.shownAt(alpha: () -> Float) = layout { measurable, constraints ->
+	val placeable = measurable.measure(constraints)
+	layout(placeable.width, placeable.height) {
+		val value = alpha().coerceIn(0f, 1f)
+		if (value > 0f) placeable.placeWithLayer(0, 0) { this.alpha = value }
+	}
+}
+
+@Composable
+private fun CatalogList(
+	content: SourcesCatalogViewModel.CatalogPageContent,
+	isActive: Boolean,
+	alpha: () -> Float,
+	viewModel: SourcesCatalogViewModel,
+	imageLoader: ImageLoader,
+	router: AppRouter,
+	bottomInset: Dp,
+	scrollToTop: MutableSharedFlow<String>,
+	onScrollToTop: () -> Unit,
+) {
+	val pageId = content.pageId
+	val context = LocalContext.current
+	Box(Modifier.fillMaxSize().shownAt(alpha)) {
+		val rows = content.items
+		val state = key(content.query, content.filter, content.rating) { rememberLazyListState() }
+		if (isActive) LaunchedEffect(state, pageId) {
 			var scrollJob: Job? = null
 			scrollToTop.filter { it == pageId }.collect {
 				scrollJob?.cancel()
@@ -275,40 +321,56 @@ private fun CatalogPage(
 			}
 		}
 		val showTop by remember(state) { derivedStateOf { state.firstVisibleItemIndex >= 6 } }
-		LazyColumn(
-			state = state,
-			contentPadding = PaddingValues(bottom = bottomInset + 64.dp),
-			modifier = Modifier
-				.fillMaxSize()
-				.clip(RoundedTopShape(radius = 24.dp, inset = 12.dp))
-				.nestedScroll(rememberNestedScrollInteropConnection()),
-		) {
-			itemsIndexed(rows, key = { index, _ -> content.keys[index] }, contentType = { _, row -> row::class }) { index, row ->
-				when (row) {
-					is SourceCatalogItem.Extension -> ExtensionRow(
-						item = row,
-						hasAbove = rows.getOrNull(index - 1) is SourceCatalogItem.Extension,
-						hasBelow = rows.getOrNull(index + 1) is SourceCatalogItem.Extension,
-						imageLoader = imageLoader,
-						viewModel = viewModel,
-						router = router,
-					)
-					is ListHeader -> CatalogSectionHeader(
-						title = row.getText(context).toString(),
-						isFirst = index == 0,
-						actionTextRes = row.buttonTextRes,
-						onAction = viewModel::updateAllExtensions,
-					)
-					is SourceCatalogItem.Hint -> CatalogHint(row)
+		val sections = remember(rows) {
+			rows.mapIndexedNotNull { index, row ->
+				if (row is ListHeader) PinnedSection(index, topGap = if (index == 0) 0.dp else SectionTopGap) else null
+			}
+		}
+		val pinnedHeader = rememberPinnedHeaderState(state, sections)
+		Box(Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())) {
+			LazyColumn(
+				state = state,
+				contentPadding = PaddingValues(bottom = bottomInset + 64.dp),
+				modifier = Modifier
+					.fillMaxSize()
+					.clipBelowPinnedHeader(pinnedHeader, radius = 24.dp, ListMarginStart, ListMarginEnd),
+			) {
+				itemsIndexed(rows, key = { index, _ -> content.keys[index] }, contentType = { _, row -> row::class }) { index, row ->
+					val itemAnim = Modifier.animateItem(ItemFadeInSpec, ItemPlacementSpec, ItemFadeOutSpec)
+					when (row) {
+						is SourceCatalogItem.Extension -> ExtensionRow(
+							item = row,
+							hasAbove = rows.getOrNull(index - 1) is SourceCatalogItem.Extension,
+							hasBelow = rows.getOrNull(index + 1) is SourceCatalogItem.Extension,
+							imageLoader = imageLoader,
+							viewModel = viewModel,
+							router = router,
+							modifier = itemAnim,
+						)
+						is ListHeader -> CatalogSectionHeader(
+							header = row,
+							onAction = viewModel::updateAllExtensions,
+							modifier = itemAnim.padding(top = if (index == 0) 0.dp else SectionTopGap),
+						)
+						is SourceCatalogItem.Hint -> CatalogHint(row, modifier = itemAnim)
+					}
+				}
+			}
+			PinnedHeader(pinnedHeader) { index ->
+				(rows.getOrNull(index) as? ListHeader)?.let {
+					CatalogSectionHeader(header = it, onAction = viewModel::updateAllExtensions)
 				}
 			}
 		}
 		ComposeFastScroller(
 			listState = state,
 			totalItemsCount = rows.size,
-			sectionTitleAt = { (rows.getOrNull(it) as? SourceCatalogItem.Extension)?.title?.take(1) },
-			topContentPadding = 0.dp,
-			bottomContentPadding = bottomInset + 8.dp,
+			sectionTitleAt = { index ->
+				// A section's header stands for the first extension below it.
+				listOfNotNull(rows.getOrNull(index), rows.getOrNull(index + 1))
+					.firstNotNullOfOrNull { it as? SourceCatalogItem.Extension }?.title?.take(1)?.uppercase()
+			},
+			pinnedHeader = pinnedHeader,
 		)
 		val motion = MaterialTheme.motionScheme
 		AnimatedVisibility(
@@ -328,17 +390,20 @@ private fun CatalogPage(
 	}
 }
 
+private val SectionTopGap = 8.dp
+
 @Composable
 private fun CatalogSectionHeader(
-	title: String,
-	isFirst: Boolean,
-	actionTextRes: Int,
+	header: ListHeader,
 	onAction: () -> Unit,
+	modifier: Modifier = Modifier,
 ) {
+	val title = header.getText(LocalContext.current).toString()
+	val actionTextRes = header.buttonTextRes
 	Row(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxWidth()
-			.padding(start = 20.dp, end = 12.dp, top = if (isFirst) 8.dp else 16.dp, bottom = 4.dp)
+			.padding(start = ListMarginStart + 8.dp, end = ListMarginEnd, top = 8.dp, bottom = 4.dp)
 			.heightIn(min = 32.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -375,11 +440,11 @@ private fun CatalogSectionHeader(
 }
 
 @Composable
-private fun CatalogHint(hint: SourceCatalogItem.Hint) {
+private fun CatalogHint(hint: SourceCatalogItem.Hint, modifier: Modifier = Modifier) {
 	Row(
-		modifier = Modifier
+		modifier = modifier
 			.fillMaxWidth()
-			.padding(start = 12.dp, end = 12.dp, top = 12.dp)
+			.padding(start = ListMarginStart, end = ListMarginEnd, top = 12.dp)
 			.clip(RoundedCornerShape(24.dp))
 			.background(MaterialTheme.colorScheme.surfaceContainer)
 			.padding(horizontal = 16.dp, vertical = 14.dp),

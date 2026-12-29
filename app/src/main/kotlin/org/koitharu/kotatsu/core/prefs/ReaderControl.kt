@@ -25,10 +25,16 @@ enum class ReaderControl(
 	TRANSLATE(R.string.translate_manga, R.drawable.ic_sparkles, R.string.translate_manga_summary),
 	TRANSLATE_VIEW(R.string.translate_screen, R.drawable.ic_translate_screen, R.string.translate_screen_summary),
 	TIMER(R.string.automatic_scroll, R.drawable.ic_timer),
-	BOOKMARK(R.string.bookmark_add, R.drawable.ic_bookmark, R.string.highlight_in_novels);
+	BOOKMARK(R.string.bookmark_add, R.drawable.ic_bookmark, R.string.highlight_in_novels),
+	OPEN_IN_BROWSER(R.string.open_in_browser, R.drawable.ic_web, R.string.reader_control_browser_summary),
+	SHARE_PAGE(R.string.share_page, R.drawable.ic_share),
+	CROP_PAGES(R.string.crop_pages, R.drawable.ic_crop, R.string.reader_control_crop_summary);
 
 	companion object {
 
 		val DEFAULT: List<ReaderControl> = listOf(PREV_CHAPTER, SLIDER, NEXT_CHAPTER, PAGES_SHEET)
+
+		/** Past this many buttons (the slider not counted), the bottom bar may look cramped and the slider get short. */
+		const val COMFORTABLE_BUTTON_COUNT = 6
 	}
 }

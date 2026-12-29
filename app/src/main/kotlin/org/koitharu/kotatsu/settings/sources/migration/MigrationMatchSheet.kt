@@ -49,7 +49,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 import androidx.fragment.app.viewModels
 import android.view.View
 import coil3.ImageLoader
@@ -59,7 +58,8 @@ import org.koitharu.kotatsu.core.model.chaptersCount
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.sheet.BaseAdaptiveSheet
-import org.koitharu.kotatsu.core.util.ext.consume
+import org.koitharu.kotatsu.core.ui.sheet.SheetContentPadding
+import org.koitharu.kotatsu.core.util.ext.padSheetContent
 import org.koitharu.kotatsu.databinding.SheetDuplicatesBinding
 import org.koitharu.kotatsu.favourites.ui.duplicates.MangaChoiceCard
 import org.koitharu.kotatsu.favourites.ui.duplicates.expandExpressively
@@ -168,7 +168,7 @@ private fun MatchContent(
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
-				.padding(horizontal = 12.dp),
+				.padding(horizontal = SheetContentPadding),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Column(
@@ -248,7 +248,7 @@ private fun MatchContent(
 		}
 		Spacer(Modifier.height(12.dp))
 		LazyColumn(
-			contentPadding = PaddingValues(horizontal = 16.dp),
+			contentPadding = PaddingValues(horizontal = SheetContentPadding),
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 			modifier = Modifier.weight(1f, fill = false),
 		) {
@@ -295,7 +295,7 @@ private fun MatchContent(
 				onClick = { onChoose(null) },
 				shape = RoundedCornerShape(28.dp),
 				modifier = Modifier
-					.padding(horizontal = 16.dp)
+					.padding(horizontal = SheetContentPadding)
 					.fillMaxWidth()
 					.height(56.dp),
 			) {

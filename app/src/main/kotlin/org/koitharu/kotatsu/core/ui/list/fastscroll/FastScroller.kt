@@ -95,7 +95,6 @@ class FastScroller @JvmOverloads constructor(
 	private var hideScrollbar = true
 	private var showBubble = true
 	private var showBubbleAlways = false
-	private var isTrackTouchEnabled = false
 	private var isTrackingThumb = false
 	private var isDraggingThumb = false
 	private var downY = 0f
@@ -122,7 +121,6 @@ class FastScroller @JvmOverloads constructor(
 	private var dragSectionText: String? = null
 	private var lastSectionTickAt = 0L
 
-	private var fastScrollListener: FastScrollListener? = null
 	private var sectionIndexer: SectionIndexer? = null
 
 	private val locationBuf = IntArray(2)
@@ -264,7 +262,7 @@ class FastScroller @JvmOverloads constructor(
 				if (!isScrollbarVisible || event.x.toInt() !in binding.scrollbar.left..binding.scrollbar.right) {
 					return false
 				}
-				if (!isTrackTouchEnabled && !event.isInThumbDragBounds()) {
+				if (!event.isInThumbDragBounds()) {
 					return false
 				}
 
@@ -297,7 +295,6 @@ class FastScroller @JvmOverloads constructor(
 					)
 					handler.removeCallbacks(scrollbarHider)
 					showScrollbar()
-					fastScrollListener?.onFastScrollStart(this)
 				}
 				setYPositions()
 				return true
@@ -315,8 +312,6 @@ class FastScroller @JvmOverloads constructor(
 
 				if (hideScrollbar) handler.postDelayed(scrollbarHider, SCROLLBAR_HIDE_DELAY)
 				if (!showBubbleAlways) hideBubble()
-
-				fastScrollListener?.onFastScrollStop(this)
 
 				return true
 			}
@@ -476,15 +471,6 @@ class FastScroller @JvmOverloads constructor(
 	}
 
 	/**
-	 * Set a new [FastScrollListener] that will listen to fast scroll events.
-	 *
-	 * @param fastScrollListener The new [FastScrollListener] to set, or null to set none
-	 */
-	fun setFastScrollListener(fastScrollListener: FastScrollListener?) {
-		this.fastScrollListener = fastScrollListener
-	}
-
-	/**
 	 * Set a new [SectionIndexer] that provides section text for this [FastScroller].
 	 *
 	 * @param sectionIndexer The new [SectionIndexer] to set, or null to set none
@@ -503,10 +489,6 @@ class FastScroller @JvmOverloads constructor(
 			this.hideScrollbar = hideScrollbar
 			binding.scrollbar.isGone = hideScrollbar
 		}
-	}
-
-	fun setTrackTouchEnabled(isEnabled: Boolean) {
-		isTrackTouchEnabled = isEnabled
 	}
 
 	/**
@@ -713,14 +695,7 @@ class FastScroller @JvmOverloads constructor(
 	private val BubbleSize.textSize
 		@Px get() = resources.getDimension(textSizeId)
 
-	interface FastScrollListener {
-
-		fun onFastScrollStart(fastScroller: FastScroller)
-
-		fun onFastScrollStop(fastScroller: FastScroller)
-	}
-
-	interface SectionIndexer {
+	fun interface SectionIndexer {
 
 		fun getSectionText(context: Context, position: Int): CharSequence?
 	}

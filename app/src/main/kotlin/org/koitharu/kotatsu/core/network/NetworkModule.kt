@@ -72,13 +72,15 @@ interface NetworkModule {
 					maxRequestsPerHost = 8
 				},
 			)
+			val idleConnectionGuard = IdleConnectionGuard(contextProvider.get())
+			connectionPool(idleConnectionGuard.pool)
 			connectTimeout(20, TimeUnit.SECONDS)
 			readTimeout(60, TimeUnit.SECONDS)
 			writeTimeout(20, TimeUnit.SECONDS)
 			cookieJar(cookieJar)
 			proxySelector(proxyProvider.selector)
 			proxyAuthenticator(proxyProvider.authenticator)
-			dns(DoHManager(cache, settings))
+			dns(DoHManager(cache, settings, idleConnectionGuard.pool))
 			if (settings.isSSLBypassEnabled) {
 				disableCertificateVerification()
 			} else {
@@ -86,32 +88,13 @@ interface NetworkModule {
 			}
 			cache(cache)
 			addInterceptor(RecordingHttpLogInterceptor()) // outermost: sees each call's final outcome
+			addInterceptor(idleConnectionGuard)
 			addInterceptor(GZipInterceptor())
 			addInterceptor(CloudFlareInterceptor())
 			addInterceptor(RateLimitInterceptor())
 			if (BuildConfig.DEBUG) {
 				addInterceptor(CurlLoggingInterceptor())
 			}
-		}.build()
-
-		/**
-		 * Carries the user's Discord sign-in, so it is built fresh rather than from [BaseHttpClient]:
-		 * the SSL bypass for manga sites must never apply here. Only proxy and DoH carry over.
-		 */
-		@Provides
-		@Singleton
-		@DiscordHttpClient
-		fun provideDiscordHttpClient(
-			@ApplicationContext context: Context,
-			cache: Cache,
-			settings: AppSettings,
-			proxyProvider: ProxyProvider,
-		): OkHttpClient = OkHttpClient.Builder().apply {
-			assertNotInMainThread()
-			proxySelector(proxyProvider.selector)
-			proxyAuthenticator(proxyProvider.authenticator)
-			dns(DoHManager(cache, settings))
-			installExtraCertificates(context)
 		}.build()
 
 		@Provides

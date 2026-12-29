@@ -2,11 +2,8 @@ package org.koitharu.kotatsu.tracker.work
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ServiceInfo
-import android.os.Build
 import android.provider.Settings
 import androidx.annotation.CheckResult
-import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
@@ -50,12 +47,16 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.TriStateOption
 import org.koitharu.kotatsu.core.util.ext.awaitUniqueWorkInfoByName
 import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
+import org.koitharu.kotatsu.core.util.ext.isUniqueWorkActive
 import org.koitharu.kotatsu.core.util.ext.onEachIndexed
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.trySetForeground
+import org.koitharu.kotatsu.core.work.createQuietChannel
+import org.koitharu.kotatsu.core.work.dataSyncForegroundInfo
 import org.koitharu.kotatsu.download.ui.worker.DownloadTask
 import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
+import org.koitharu.kotatsu.mihon.MihonSourceMetadataStore
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.settings.work.PeriodicWorkScheduler
 import org.koitharu.kotatsu.tracker.domain.CheckNewChaptersUseCase
@@ -96,19 +97,15 @@ class TrackWorker @AssistedInject constructor(
 		workManager.createCancelPendingIntent(id)
 	}
 	private val settingsActionIntent by lazy {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-			PendingIntentCompat.getActivity(
-				applicationContext,
-				SETTINGS_ACTION_CODE,
-				Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-					.putExtra(Settings.EXTRA_APP_PACKAGE, applicationContext.packageName)
-					.putExtra(Settings.EXTRA_CHANNEL_ID, WORKER_CHANNEL_ID),
-				0,
-				false,
-			)
-		} else {
-			null
-		}
+		PendingIntentCompat.getActivity(
+			applicationContext,
+			SETTINGS_ACTION_CODE,
+			Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+				.putExtra(Settings.EXTRA_APP_PACKAGE, applicationContext.packageName)
+				.putExtra(Settings.EXTRA_CHANNEL_ID, WORKER_CHANNEL_ID),
+			0,
+			false,
+		)
 	}
 
 	override suspend fun doWork(): Result {
@@ -140,6 +137,10 @@ class TrackWorker @AssistedInject constructor(
 			// Like Mihon, every run checks every title, so the chosen interval is how often notifications can come.
 			// If a run is cut short, the next one starts with the titles checked longest ago.
 			getTracksUseCase(Int.MAX_VALUE)
+		}.let { all ->
+			// Also like Mihon, without the ones already checked whose extension says they never change
+			val metadata = MihonSourceMetadataStore(applicationContext)
+			all.filterNot { !it.isEmpty() && metadata.isFetchedOnce(it.manga) }
 		}
 		if (tracks.isEmpty()) {
 			return Result.success()
@@ -230,24 +231,12 @@ class TrackWorker @AssistedInject constructor(
 	}
 
 	override suspend fun getForegroundInfo(): ForegroundInfo {
-		val channel = NotificationChannelCompat.Builder(
+		applicationContext.createQuietChannel(
 			WORKER_CHANNEL_ID,
+			applicationContext.getString(R.string.check_for_new_chapters),
 			NotificationManagerCompat.IMPORTANCE_LOW,
 		)
-			.setName(applicationContext.getString(R.string.check_for_new_chapters))
-			.setShowBadge(false)
-			.setVibrationEnabled(false)
-			.setSound(null, null)
-			.setLightsEnabled(false)
-			.build()
-		notificationManager.createNotificationChannel(channel)
-
-		val notification = createWorkerNotification(0, 0)
-		return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-			ForegroundInfo(WORKER_NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-		} else {
-			ForegroundInfo(WORKER_NOTIFICATION_ID, notification)
-		}
+		return dataSyncForegroundInfo(WORKER_NOTIFICATION_ID, createWorkerNotification(0, 0))
 	}
 
 	private fun createWorkerNotification(max: Int, progress: Int) = NotificationCompat.Builder(
@@ -339,11 +328,7 @@ class TrackWorker @AssistedInject constructor(
 				.await()
 		}
 
-		override suspend fun isScheduled(): Boolean {
-			return workManagerProvider.get()
-				.awaitUniqueWorkInfoByName(TAG)
-				.any { !it.state.isFinished }
-		}
+		override suspend fun isScheduled(): Boolean = workManagerProvider.get().isUniqueWorkActive(TAG)
 
 		fun startNow() {
 			enqueueOneShot(workData = null)
@@ -353,11 +338,7 @@ class TrackWorker @AssistedInject constructor(
 			enqueueOneShot(workData = workDataOf(DATA_CATEGORY_ID to categoryId))
 		}
 
-		suspend fun isOneShotRunning(): Boolean {
-			return workManagerProvider.get()
-				.awaitUniqueWorkInfoByName(TAG_ONESHOT)
-				.any { !it.state.isFinished }
-		}
+		suspend fun isOneShotRunning(): Boolean = workManagerProvider.get().isUniqueWorkActive(TAG_ONESHOT)
 
 		private fun enqueueOneShot(workData: androidx.work.Data?) {
 			val constraints = Constraints.Builder()

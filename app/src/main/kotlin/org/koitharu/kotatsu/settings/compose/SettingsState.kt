@@ -22,12 +22,16 @@ import kotlin.math.roundToInt
  */
 
 @Composable
-fun rememberBooleanPref(key: String, defaultValue: Boolean): MutableState<Boolean> =
-	rememberPrefValue(
-		key = key,
-		read = { prefs -> prefs.booleanOrDefault(key, defaultValue) },
-		write = { prefs, value -> prefs.edit { putBoolean(key, value) } },
-	)
+fun rememberBooleanPref(
+	key: String,
+	defaultValue: Boolean,
+	prefs: SharedPreferences = rememberAppPrefs(),
+): MutableState<Boolean> = rememberPrefValue(
+	key = key,
+	read = { it.booleanOrDefault(key, defaultValue) },
+	write = { sp, value -> sp.edit { putBoolean(key, value) } },
+	prefs = prefs,
+)
 
 @Composable
 fun rememberIntPref(key: String, defaultValue: Int): MutableState<Int> = rememberPrefValue(
@@ -100,6 +104,12 @@ fun rememberReadingIndicatorPref(key: String): MutableState<String> =
 		write = { prefs, value -> prefs.edit { putString(key, value) } },
 	)
 
+@Composable
+private fun rememberAppPrefs(): SharedPreferences {
+	val context = LocalContext.current
+	return remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
+}
+
 /*
  * A restored backup or an older build can leave a value of another type under a key, and the
  * typed getters then throw ClassCastException while a screen is composing, so opening the screen
@@ -144,9 +154,8 @@ private fun <T> rememberPrefValue(
 	key: String,
 	read: (SharedPreferences) -> T,
 	write: (SharedPreferences, T) -> Unit,
+	prefs: SharedPreferences = rememberAppPrefs(),
 ): MutableState<T> {
-	val context = LocalContext.current
-	val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
 	val state = remember(prefs, key) { mutableStateOf(read(prefs)) }
 
 	DisposableEffect(prefs, key) {

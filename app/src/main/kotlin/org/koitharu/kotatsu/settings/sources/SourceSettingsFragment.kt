@@ -8,9 +8,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,8 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
@@ -59,7 +55,6 @@ import org.koitharu.kotatsu.mihon.MihonMangaRepository
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.EditTextSettingsItem
 import org.koitharu.kotatsu.settings.compose.InfoSettingsItem
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
@@ -92,77 +87,37 @@ class SourceSettingsFragment : BaseComposeSettingsFragment(0) {
 			?.setSectionTitle(viewModel.source.getTitle(ctx))
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		val repo = viewModel.repository
-		val isValidSource = repo !is EmptyMangaRepository
-		val mihonSource = (repo as? MihonMangaRepository)?.source
-		val uninstallPkg = mihonSource?.pkgName
-		val novelSource = viewModel.source.unwrap() as? LnMangaSource
-		val novelPluginId = novelSource?.pluginId
-		// Prose either way — an LNReader plugin or a novel extension APK.
-		val isNovelSource = viewModel.source.isNovelSource
-		// Mirrors the Mihon row, which is subtitled with its package name — a plugin's id is its
-		// equivalent identity, and the version is what tells two builds apart.
-		val novelPluginLabel = novelSource?.plugin?.let { plugin ->
-			listOfNotNull(plugin.id, plugin.version.takeIf { it.isNotBlank() }).joinToString(" • ")
-		}
-
-		// Language variants of this logical source (same package + name). >1 => show radio picker.
-		val siblings = viewModel.getSiblingMihonSources()
-			.sortedBy { it.languageDisplayName.lowercase() }
-		val isMulti = siblings.size > 1
-		val languageOptions = if (isMulti) {
-			siblings.map { LanguageOption(it.language, it.languageDisplayName) }
-		} else {
-			emptyList()
-		}
-		val initialLang = if (isMulti) {
-			viewModel.getActiveLanguage(siblings) ?: siblings.first().language
-		} else {
-			null
-		}
-
-		val variantProvider: (String?) -> SourceVariant = { lang ->
-			if (lang != null && isMulti) {
-				variantCache.getOrPut(lang) {
-					val src = siblings.first { it.language == lang }
-					buildVariant(src.catalogueSource, src.name)
-				}
-			} else {
-				variantCache.getOrPut(DEFAULT_VARIANT_KEY) {
-					if (mihonSource != null) {
-						buildVariant(mihonSource.catalogueSource, mihonSource.name)
-					} else {
-						buildVariant(null, viewModel.source.name)
-					}
-				}
-			}
-		}
-
-		setContent {
-			DropSauceTheme {
-				SourceSettingsScreen(
-					isValidSource = isValidSource,
-					languageOptions = languageOptions,
-					initialLang = initialLang,
-					variantProvider = variantProvider,
-					uninstallPkg = uninstallPkg,
-					novelPluginId = novelPluginId,
-					novelPluginLabel = novelPluginLabel,
-					isNovelSource = isNovelSource,
-					onOpenBrowser = { url -> openBrowser(url) },
-					onClearCookies = { url -> confirmClearCookies(url) },
-					onUninstall = { pkg -> uninstallExtension(pkg) },
-					onDeletePlugin = { id -> confirmDeletePlugin(id) },
-					onLanguageSelected = { lang -> viewModel.setActiveLanguage(lang) },
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val repo = remember { viewModel.repository }
+		val isValidSource = remember { repo !is EmptyMangaRepository }
+		val mihonSource = remember { (repo as? MihonMangaRepository)?.source }
+		val uninstallPkg = remember { mihonSource?.pkgName }
+		val novelSource = remember { viewModel.source.unwrap() as? LnMangaSource }
+		val novelPluginId = remember { novelSource?.pluginId }
+		val isNovelSource = remember { viewModel.source.isNovelSource }
+		val novelPluginLabel = remember { novelSource?.plugin?.let { plugin -> }
+		val siblings = remember { viewModel.getSiblingMihonSources() }
+		val isMulti = remember { siblings.size > 1 }
+		val languageOptions = remember { if (isMulti) { }
+		val initialLang = remember { if (isMulti) { }
+		val variantProvider: (String?) -> SourceVariant = remember { { lang -> }
+		SourceSettingsScreen(
+			isValidSource = isValidSource,
+			languageOptions = languageOptions,
+			initialLang = initialLang,
+			variantProvider = variantProvider,
+			uninstallPkg = uninstallPkg,
+			novelPluginId = novelPluginId,
+			novelPluginLabel = novelPluginLabel,
+			isNovelSource = isNovelSource,
+			onOpenBrowser = { url -> openBrowser(url) },
+			onClearCookies = { url -> confirmClearCookies(url) },
+			onUninstall = { pkg -> uninstallExtension(pkg) },
+			onDeletePlugin = { id -> confirmDeletePlugin(id) },
+			onLanguageSelected = { lang -> viewModel.setActiveLanguage(lang) },
+			onPreferenceChanged = viewModel::onPreferenceChanged,
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -193,7 +148,10 @@ class SourceSettingsFragment : BaseComposeSettingsFragment(0) {
 		}
 		val browserUrl = novelSource?.plugin?.site?.takeIf { it.isNotBlank() }
 			?: (catalogueSource as? HttpSource)?.baseUrl?.takeIf { it.isNotBlank() }
-		return SourceVariant(sections = sections, sourcePrefs = prefs, openBrowserUrl = browserUrl)
+		val pluginPrefs = novelSource?.let {
+			requireContext().getSharedPreferences(LnPluginSettings.storageName(it.pluginId), Context.MODE_PRIVATE)
+		}
+		return SourceVariant(sourceName, sections, prefs, pluginPrefs, openBrowserUrl = browserUrl)
 	}
 
 	/**
@@ -318,8 +276,11 @@ private data class LanguageOption(val lang: String, val displayName: String)
 
 /** Everything that depends on which language variant is currently selected. */
 private class SourceVariant(
+	val sourceName: String,
 	val sections: List<PreferenceSection>,
 	val sourcePrefs: SharedPreferences,
+	/** Where a novel plugin's own settings are kept. */
+	val pluginPrefs: SharedPreferences?,
 	val openBrowserUrl: String?,
 )
 
@@ -338,6 +299,7 @@ private fun SourceSettingsScreen(
 	onUninstall: (String) -> Unit,
 	onDeletePlugin: (String) -> Unit,
 	onLanguageSelected: (String) -> Unit,
+	onPreferenceChanged: (sourceName: String, key: String?) -> Unit,
 ) {
 	// The active language drives an in-place reload of the whole screen.
 	var selectedLang by remember { mutableStateOf(initialLang) }
@@ -347,9 +309,13 @@ private fun SourceSettingsScreen(
 	// Recomposition trigger for bridged preferences (they read live values from sourcePrefs).
 	var rev by remember { mutableIntStateOf(0) }
 	DisposableEffect(sourcePrefs) {
-		val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> rev++ }
-		sourcePrefs.registerOnSharedPreferenceChangeListener(listener)
-		onDispose { sourcePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+		val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+			rev++
+			onPreferenceChanged(variant.sourceName, key)
+		}
+		val prefs = listOfNotNull(sourcePrefs, variant.pluginPrefs)
+		prefs.forEach { it.registerOnSharedPreferenceChangeListener(listener) }
+		onDispose { prefs.forEach { it.unregisterOnSharedPreferenceChangeListener(listener) } }
 	}
 
 	SettingsScaffold {
@@ -567,6 +533,8 @@ private fun MihonPreferenceRow(
 				},
 				shape = shape,
 				enabled = pref.isEnabled,
+				// Reading it fills in the picked entry, which fails on a summary with a stray "%"
+				summary = runCatching { pref.summary?.toString() }.getOrNull(),
 			)
 		}
 
@@ -587,6 +555,7 @@ private fun MihonPreferenceRow(
 				},
 				shape = shape,
 				enabled = pref.isEnabled,
+				emptySummary = pref.summary?.toString(),
 			)
 		}
 
@@ -604,6 +573,7 @@ private fun MihonPreferenceRow(
 				shape = shape,
 				enabled = pref.isEnabled,
 				// The extension's own popup title and instructions (expected format, what changing it does).
+				summary = pref.summary?.toString(),
 				dialogTitle = pref.dialogTitle?.toString() ?: title,
 				dialogMessage = pref.dialogMessage?.toString(),
 			)

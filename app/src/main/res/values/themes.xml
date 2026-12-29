@@ -76,13 +76,13 @@
 		<item name="textAppearanceLabelMedium">@style/TextAppearance.Kotatsu.LabelMedium</item>
 		<item name="textAppearanceLabelSmall">@style/TextAppearance.Kotatsu.LabelSmall</item>
 		<item name="textAppearanceCollapsedTitle">@style/TextAppearance.Kotatsu.CollapsedTitle</item>
+		<item name="textAppearanceReaderTitle">@style/TextAppearance.Kotatsu.CollapsedTitle.Reader</item>
 		<item name="textAppearanceExpandedTitle">@style/TextAppearance.Kotatsu.ExpandedTitle</item>
 		<item name="textAppearanceExpandedTitleLarge">@style/TextAppearance.Kotatsu.ExpandedTitle.Large</item>
 
 		<!-- Drawables (icons) -->
 		<item name="actionModeCloseDrawable">@drawable/ic_close</item>
 		<item name="actionModeWebSearchDrawable">@drawable/abc_ic_search_api_material</item>
-		<item name="expandCollapseIndicator">@drawable/m3_split_button_chevron_avd</item>
 		<item name="homeAsUpIndicator">@drawable/ic_arrow_back</item>
 		<item name="android:homeAsUpIndicator">@drawable/ic_arrow_back</item>
 
@@ -169,7 +169,6 @@
 		<!-- Custom views -->
 		<item name="fastScrollerStyle">@style/Widget.Kotatsu.FastScroller</item>
 		<item name="listItemTextViewStyle">@style/Widget.Kotatsu.ListItemTextView</item>
-		<item name="badgeViewStyle">@style/Widget.Kotatsu.BadgeView</item>
 		<item name="coverImageViewStyle">@style/Widget.Kotatsu.ImageView.Cover</item>
 	</style>
 
@@ -249,6 +248,7 @@
 		<item name="textAppearanceLabelMedium">@style/TextAppearance.Kotatsu.SystemFont.LabelMedium</item>
 		<item name="textAppearanceLabelSmall">@style/TextAppearance.Kotatsu.SystemFont.LabelSmall</item>
 		<item name="textAppearanceCollapsedTitle">@style/TextAppearance.Kotatsu.SystemFont.CollapsedTitle</item>
+		<item name="textAppearanceReaderTitle">@style/TextAppearance.Kotatsu.SystemFont.TitleLarge</item>
 		<item name="textAppearanceExpandedTitle">@style/TextAppearance.Kotatsu.SystemFont.ExpandedTitle</item>
 		<item name="textAppearanceExpandedTitleLarge">@style/TextAppearance.Kotatsu.SystemFont.ExpandedTitle.Large</item>
 	</style>

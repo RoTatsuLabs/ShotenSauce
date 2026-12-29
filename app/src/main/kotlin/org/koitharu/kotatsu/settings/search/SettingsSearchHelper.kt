@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.settings.search
 
+import org.koitharu.kotatsu.settings.appearance.FontSettingsFragment
 import android.annotation.SuppressLint
 import android.content.Context
 import androidx.fragment.app.Fragment
@@ -17,6 +18,7 @@ import org.koitharu.kotatsu.settings.DownloadsSettingsFragment
 import org.koitharu.kotatsu.settings.ProxySettingsFragment
 import org.koitharu.kotatsu.settings.ReaderSettingsFragment
 import org.koitharu.kotatsu.settings.ServicesSettingsFragment
+import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import org.koitharu.kotatsu.settings.tracking.SmartStatusSettingsFragment
 import org.koitharu.kotatsu.settings.tracking.TrackerImportSettingsFragment
 import org.koitharu.kotatsu.settings.tracking.TrackingSettingsFragment
@@ -24,7 +26,6 @@ import org.koitharu.kotatsu.settings.StorageAndNetworkSettingsFragment
 import org.koitharu.kotatsu.settings.SuggestionsSettingsFragment
 import org.koitharu.kotatsu.settings.about.AboutSettingsFragment
 import org.koitharu.kotatsu.settings.appearance.PreviewSettingsFragment
-import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import org.koitharu.kotatsu.settings.sources.ExtensionsSettingsFragment
 import org.koitharu.kotatsu.settings.tracker.TrackerSettingsFragment
 import org.koitharu.kotatsu.settings.userdata.storage.DataCleanupSettingsFragment
@@ -85,7 +86,6 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_APP_ICON, R.string.app_icon, R.string.app_icon_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_APP_LOCALE, R.string.language, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_DETAILS_COVER_COLOR, R.string.details_cover_color, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
-				addItem(AppSettings.KEY_DETAILS_PANORAMA_COVER, R.string.details_panorama_cover, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_TIME_FORMAT, R.string.time_format, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_HIDE_STATUS_BAR, R.string.hide_status_bar, R.string.hide_status_bar_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_UI_SCALE, R.string.ui_scale, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordRes = intArrayOf(R.string.ui_scale_smallest, R.string.ui_scale_smaller, R.string.ui_scale_default, R.string.ui_scale_larger, R.string.ui_scale_largest))
@@ -100,6 +100,7 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_HIDE_READ_IN_BROWSE, R.string.hide_read, R.string.hide_read_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_BLUR_SENSITIVE_COVERS, R.string.blur_sensitive_covers, R.string.blur_sensitive_covers_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_BLUR_COVER_GENRES, R.string.blur_cover_genres, R.string.blur_cover_genres_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_REMEMBER_FILTERS, R.string.remember_filters, R.string.remember_filters_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_LIST_CHECKPOINT, R.string.list_checkpoint_settings, R.string.list_checkpoint_settings_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_PROGRESS_INDICATORS, R.string.show_reading_indicators, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_MANGA_LIST_BADGES, R.string.badges_in_lists, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.list_badges))
@@ -120,17 +121,10 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_NAV_LABELS, R.string.show_labels_in_navbar, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_NAV_LEGACY, R.string.use_legacy_navigation_bar, R.string.use_legacy_navigation_bar_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_BAR_BLUR, R.string.bar_blur, R.string.bar_blur_summary, crumbs, AppearanceSettingsFragment::class.java)
+				addItem(AppSettings.KEY_USE_SYSTEM_FONT, R.string.use_system_font, R.string.use_system_font_summary, crumbs, FontSettingsFragment::class.java, keywordText = listOf("font", "typeface", "google sans"))
 				addItem(AppSettings.KEY_NAV_PINNED, R.string.pin_navigation_ui, R.string.pin_navigation_ui_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_EXIT_CONFIRM, R.string.exit_confirmation, R.string.exit_confirmation_summary, crumbs, AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SHORTCUTS, R.string.history_shortcuts, R.string.history_shortcuts_summary, crumbs, AppearanceSettingsFragment::class.java)
-			}
-			group(sectionCrumbs, ctx.getString(R.string.privacy)) { crumbs ->
-				addItem(AppSettings.KEY_PROTECT_APP, R.string.require_unlock, R.string.require_unlock_summary, crumbs, AppearanceSettingsFragment::class.java)
-				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
-				addItem(AppSettings.KEY_SCREENSHOTS_POLICY, R.string.screenshots_policy, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.screenshots_policy))
-			}
-			group(sectionCrumbs, ctx.getString(R.string.advanced)) { crumbs ->
-				addItem(AppSettings.KEY_USE_SYSTEM_FONT, R.string.use_system_font, R.string.use_system_font_summary, crumbs, AppearanceSettingsFragment::class.java, keywordText = listOf("font", "typeface", "google sans"))
 			}
 		}
 
@@ -191,6 +185,7 @@ class SettingsSearchHelper @Inject constructor(
 				addItem(AppSettings.KEY_READER_CONTROL_LTR, R.string.reader_control_ltr, R.string.reader_control_ltr_summary, crumbs, ReaderSettingsFragment::class.java)
 				addItem(AppSettings.KEY_READER_VOLUME_BUTTONS, R.string.switch_pages_volume_buttons, R.string.switch_pages_volume_buttons_summary, crumbs, ReaderSettingsFragment::class.java)
 				addItem(AppSettings.KEY_READER_NAVIGATION_INVERTED, R.string.reader_navigation_inverted, R.string.reader_navigation_inverted_summary, crumbs, ReaderSettingsFragment::class.java)
+				addItem(AppSettings.KEY_READER_SWIPE_FRICTION, R.string.swipe_friction, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.swipe_friction))
 				addItem(AppSettings.KEY_READER_ANIMATION, R.string.pages_animation, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.reader_animation))
 				addItem(AppSettings.KEY_WEBTOON_PULL_GESTURE, R.string.enable_pull_gesture_title, R.string.enable_pull_gesture_summary, crumbs, ReaderSettingsFragment::class.java)
 			}
@@ -222,6 +217,11 @@ class SettingsSearchHelper @Inject constructor(
 		}
 
 		section(R.string.privacy_security, PrivacySettingsFragment::class.java) { sectionCrumbs ->
+			group(sectionCrumbs, ctx.getString(R.string.privacy)) { crumbs ->
+				addItem(AppSettings.KEY_PROTECT_APP, R.string.require_unlock, R.string.require_unlock_summary, crumbs, PrivacySettingsFragment::class.java)
+				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = PrivacySettingsFragment::class.java)
+				addItem(AppSettings.KEY_SCREENSHOTS_POLICY, R.string.screenshots_policy, breadcrumbs = crumbs, fragmentClass = PrivacySettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.screenshots_policy))
+			}
 			group(sectionCrumbs, ctx.getString(R.string.privacy_on_screen)) { crumbs ->
 				addItem(AppSettings.KEY_HIDE_RECENTS_PREVIEW, R.string.hide_recents_preview, R.string.hide_recents_preview_summary, crumbs, PrivacySettingsFragment::class.java)
 				addItem(AppSettings.KEY_HIDE_NOTIFICATION_TITLES, R.string.hide_notification_titles, R.string.hide_notification_titles_summary, crumbs, PrivacySettingsFragment::class.java)
@@ -274,6 +274,7 @@ class SettingsSearchHelper @Inject constructor(
 				addItem("ignore_dose", R.string.disable_battery_optimization, R.string.disable_battery_optimization_summary_downloads, crumbs, DownloadsSettingsFragment::class.java)
 				addItem(AppSettings.KEY_DOWNLOADS_CONNECTIONS, R.string.download_connections, R.string.download_connections_summary, crumbs + ctx.getString(R.string.downloads_speed_title), DownloadSpeedSettingsFragment::class.java)
 				addItem(AppSettings.KEY_DOWNLOADS_SIMULTANEOUS, R.string.download_simultaneous, R.string.download_simultaneous_summary, crumbs + ctx.getString(R.string.downloads_speed_title), DownloadSpeedSettingsFragment::class.java)
+				addItem(AppSettings.KEY_DOWNLOADS_CHAPTERS, R.string.download_chapters_at_once, R.string.download_chapters_at_once_summary, crumbs + ctx.getString(R.string.downloads_speed_title), DownloadSpeedSettingsFragment::class.java)
 				addItem(AppSettings.KEY_DOWNLOADS_RETRIES, R.string.download_retries, R.string.download_retries_summary, crumbs + ctx.getString(R.string.downloads_speed_title), DownloadSpeedSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, ctx.getString(R.string.auto_download)) { crumbs ->
@@ -351,14 +352,19 @@ class SettingsSearchHelper @Inject constructor(
 				addItem("tracker_import", R.string.tracker_import, R.string.tracker_import_summary, crumbs + ctx.getString(R.string.tracking_options), TrackerImportSettingsFragment::class.java)
 				addItem(AppSettings.KEY_TRACKER_TITLE_LANGUAGE, R.string.tracker_title_language, breadcrumbs = crumbs + ctx.getString(R.string.tracking_options), fragmentClass = TrackingSettingsFragment::class.java, keywordText = listOf("english", "romaji", "romanized", "native", "korean", "japanese"))
 				addItem("anilist", R.string.anilist, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
+				addItem("comick", R.string.comick, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("kitsu", R.string.kitsu, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("mal", R.string.mal, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
+				addItem("mangabaka", R.string.mangabaka, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 				addItem("shikimori", R.string.shikimori, breadcrumbs = crumbs, fragmentClass = ServicesSettingsFragment::class.java)
 			}
-			group(sectionCrumbs, "External") { crumbs ->
-				addItem("discord_rpc", R.string.discord_rpc, R.string.discord_rpc_summary, crumbs, DiscordSettingsFragment::class.java)
-				addItem("discord_account", R.string.discord_account, breadcrumbs = crumbs + ctx.getString(R.string.discord), fragmentClass = DiscordSettingsFragment::class.java, keywordText = listOf("account", "sign in", "login", "oauth"))
-				addItem("discord_skip_nsfw", R.string.disable_nsfw, R.string.rpc_skip_nsfw_summary, crumbs + ctx.getString(R.string.discord), DiscordSettingsFragment::class.java)
+			group(sectionCrumbs, ctx.getString(R.string.discord)) { crumbs ->
+				addItem(AppSettings.KEY_DISCORD_RPC, R.string.discord_rpc, R.string.discord_rpc_summary, crumbs, DiscordSettingsFragment::class.java)
+				addItem("discord_connection", R.string.discord_connection, breadcrumbs = crumbs, fragmentClass = DiscordSettingsFragment::class.java)
+				addItem(AppSettings.KEY_DISCORD_RPC_SKIP_NSFW, R.string.disable_nsfw, R.string.rpc_skip_nsfw_summary, crumbs, DiscordSettingsFragment::class.java)
+				addItem(AppSettings.KEY_DISCORD_RPC_SHOW_TIMESTAMP, R.string.discord_show_timestamp, breadcrumbs = crumbs, fragmentClass = DiscordSettingsFragment::class.java)
+				addItem(AppSettings.KEY_DISCORD_RPC_ACTIVITY_NAME, R.string.discord_activity_name, breadcrumbs = crumbs, fragmentClass = DiscordSettingsFragment::class.java)
+				addItem(AppSettings.KEY_DISCORD_RPC_BUTTON1_ENABLED, R.string.discord_section_buttons, breadcrumbs = crumbs, fragmentClass = DiscordSettingsFragment::class.java)
 			}
 		}
 
@@ -375,6 +381,7 @@ class SettingsSearchHelper @Inject constructor(
 				addItem("about_github", R.string.source_code, R.string.url_github, crumbs, AboutSettingsFragment::class.java)
 				addItem("about_shoten_discord", R.string.shotensauce_discord, R.string.url_shotensauce_discord, crumbs, AboutSettingsFragment::class.java)
 				addItem("about_discord", R.string.discord, R.string.url_discord_web, crumbs, AboutSettingsFragment::class.java)
+				addItem("about_licenses", R.string.licenses, R.string.licenses_summary, crumbs, AboutSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, "Diagnostics") { crumbs ->
 				addItem(

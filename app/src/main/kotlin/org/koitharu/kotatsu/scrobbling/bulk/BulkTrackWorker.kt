@@ -1,9 +1,6 @@
 package org.koitharu.kotatsu.scrobbling.bulk
 
 import android.content.Context
-import android.content.pm.ServiceInfo
-import android.os.Build
-import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
@@ -31,6 +28,8 @@ import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.util.ext.checkNotificationPermission
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.trySetForeground
+import org.koitharu.kotatsu.core.work.createQuietChannel
+import org.koitharu.kotatsu.core.work.dataSyncForegroundInfo
 import org.koitharu.kotatsu.parsers.exception.TooManyRequestExceptions
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
@@ -255,21 +254,14 @@ class BulkTrackWorker @AssistedInject constructor(
 	)
 
 	override suspend fun getForegroundInfo(): ForegroundInfo {
-		val channel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_LOW)
-			.setName(applicationContext.getString(R.string.bulk_track))
-			.setShowBadge(false)
-			.setVibrationEnabled(false)
-			.setSound(null, null)
-			.setLightsEnabled(false)
-			.build()
-		notificationManager.createNotificationChannel(channel)
+		applicationContext.createQuietChannel(
+			CHANNEL_ID,
+			applicationContext.getString(R.string.bulk_track),
+			NotificationManagerCompat.IMPORTANCE_LOW,
+		)
 		val isLinking = store.state.value.phase == Phase.LINKING
 		val notification = buildProgressNotification(if (isLinking) R.string.bulk_track_linking else R.string.bulk_track_scanning)
-		return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-			ForegroundInfo(FOREGROUND_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-		} else {
-			ForegroundInfo(FOREGROUND_ID, notification)
-		}
+		return dataSyncForegroundInfo(FOREGROUND_ID, notification)
 	}
 
 	private fun buildProgressNotification(title: Int) = NotificationCompat.Builder(applicationContext, CHANNEL_ID)

@@ -198,17 +198,24 @@ class LocalMangaRepository @Inject constructor(
 		remoteManga: Manga,
 		withDetails: Boolean = true,
 		skipIndex: Boolean = false,
+		allowFullScan: Boolean = true,
 	): LocalManga? = runCatchingCancellable {
 		// very fast path
 		if (!skipIndex) {
 			localMangaIndex.get(remoteManga.id, withDetails)?.let { cached ->
-				return@runCatchingCancellable cached
+				if (LocalMangaParser(cached.file).hasChapters()) {
+					return@runCatchingCancellable cached
+				}
+				localMangaIndex.delete(remoteManga.id)
 			}
 		}
 		val dirs = storageManager.getReadableDirs()
 		// fast path
-		LocalMangaParser.find(dirs, remoteManga)?.let {
+		LocalMangaParser.find(dirs, remoteManga)?.takeIf { it.hasChapters() }?.let {
 			return@runCatchingCancellable it.getManga(withDetails)
+		}
+		if (!allowFullScan) {
+			return@runCatchingCancellable null
 		}
 		// slow path
 		val files = getAllFiles(dirs).toList()
@@ -219,7 +226,7 @@ class LocalMangaRepository @Inject constructor(
 					val mangaInput = LocalMangaParser.getOrNull(file)
 					runCatchingCancellable {
 						val mangaInfo = mangaInput?.getMangaInfo(withChapters = false)
-						if (mangaInfo != null && mangaInfo.id == remoteManga.id) {
+						if (mangaInfo != null && mangaInfo.id == remoteManga.id && mangaInput.hasChapters()) {
 							send(mangaInput)
 						}
 					}.onFailure {
@@ -277,7 +284,9 @@ class LocalMangaRepository @Inject constructor(
 		for (file in files) {
 			launch(dispatcher) {
 				runCatchingCancellable {
-					LocalMangaParser.getOrNull(file)?.getManga(withDetails = false)
+					LocalMangaParser.getOrNull(file)
+						?.takeIf { it.hasChapters() }
+						?.getManga(withDetails = false)
 				}.onFailure { e ->
 					e.printStackTraceDebug()
 				}.onSuccess { m ->

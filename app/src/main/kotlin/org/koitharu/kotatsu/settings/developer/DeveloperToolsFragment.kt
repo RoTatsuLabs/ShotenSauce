@@ -1,9 +1,5 @@
 package org.koitharu.kotatsu.settings.developer
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -20,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
@@ -46,9 +41,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -59,11 +52,13 @@ import androidx.compose.ui.unit.dp
 import androidx.fragment.app.viewModels
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
+import androidx.compose.foundation.layout.PaddingValues
 import org.koitharu.kotatsu.core.model.MangaSource
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.main.ui.nav.DrawablePainter
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.groupItemShape
 
 @AndroidEntryPoint
@@ -72,27 +67,19 @@ class DeveloperToolsFragment : BaseComposeSettingsFragment(R.string.developer_te
 	private val viewModel by viewModels<DeveloperToolsViewModel>()
 	private val router by lazy { AppRouter(this) }
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val state by viewModel.uiState.collectAsState()
-				DeveloperToolsScreen(
-					state = state,
-					onRun = viewModel::runAll,
-					onCancel = viewModel::cancel,
-					onRunOne = viewModel::runOne,
-					onCancelOne = viewModel::cancelOne,
-					onOpenExtension = { sourceId ->
-						router.openList(MangaSource(sourceId), null, null)
-					},
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		val state by viewModel.uiState.collectAsState()
+		DeveloperToolsScreen(
+			state = state,
+			onRun = viewModel::runAll,
+			onCancel = viewModel::cancel,
+			onRunOne = viewModel::runOne,
+			onCancelOne = viewModel::cancelOne,
+			onOpenExtension = { sourceId ->
+				router.openList(MangaSource(sourceId), null, null)
+			},
+		)
 	}
 }
 
@@ -110,7 +97,6 @@ private fun DeveloperToolsScreen(
 	val blocked = results.count { it.status == DeveloperExtensionStatus.BLOCKED }
 	val errors = results.count { it.status == DeveloperExtensionStatus.ERROR }
 	val tested = passed + blocked + errors
-	val listState = rememberLazyListState()
 
 	Surface(
 		modifier = Modifier.fillMaxSize(),
@@ -118,11 +104,10 @@ private fun DeveloperToolsScreen(
 		contentColor = MaterialTheme.colorScheme.onSurface,
 	) {
 		LazyColumn(
-			state = listState,
 			modifier = Modifier
 				.fillMaxSize()
 				.nestedScroll(rememberNestedScrollInteropConnection()),
-			contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+			contentPadding = PaddingValues(start = ListMarginStart, end = ListMarginEnd, top = 16.dp, bottom = 16.dp),
 			verticalArrangement = Arrangement.Top,
 		) {
 		item {
@@ -475,16 +460,6 @@ private fun DeveloperExtensionStatus.label(): String = stringResource(
 		DeveloperExtensionStatus.PASSED -> R.string.developer_status_passed
 		DeveloperExtensionStatus.BLOCKED -> R.string.developer_status_blocked
 		DeveloperExtensionStatus.ERROR -> R.string.developer_status_error
-	},
-)
-
-@Composable
-private fun DeveloperTestStageStatus.label(): String = stringResource(
-	when (this) {
-		DeveloperTestStageStatus.PASSED -> R.string.developer_status_passed
-		DeveloperTestStageStatus.SKIPPED -> R.string.developer_status_skipped
-		DeveloperTestStageStatus.BLOCKED -> R.string.developer_status_blocked
-		DeveloperTestStageStatus.FAILED -> R.string.developer_status_error
 	},
 )
 

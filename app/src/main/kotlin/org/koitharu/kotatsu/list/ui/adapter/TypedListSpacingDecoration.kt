@@ -12,7 +12,6 @@ class TypedListSpacingDecoration(
 	private val addHorizontalPadding: Boolean,
 ) : ItemDecoration() {
 
-	private val spacingSmall = context.resources.getDimensionPixelOffset(R.dimen.list_spacing_small)
 	private val spacingNormal =
 		context.resources.getDimensionPixelOffset(R.dimen.list_spacing_normal)
 
@@ -27,35 +26,25 @@ class TypedListSpacingDecoration(
 		}
 		when (itemType) {
 			ListItemType.FILTER_TAG,
-			ListItemType.QUICK_FILTER,
-			ListItemType.MIHON_SORT_OPTION,
-			ListItemType.MIHON_SORT_SECTION,
-				-> outRect.set(0)
-
 			ListItemType.HEADER,
 			ListItemType.FEED,
 			ListItemType.MANGA_SCROBBLING,
-			ListItemType.MANGA_LIST,
 				-> outRect.set(0)
 
-			ListItemType.DOWNLOAD,
 			ListItemType.HINT_EMPTY,
 			ListItemType.MANGA_LIST_DETAILED,
 				-> outRect.set(spacingNormal)
 
 			ListItemType.PAGE_THUMB -> outRect.set(spacingNormal)
-			ListItemType.MANGA_GRID -> outRect.set(0)
 
 			ListItemType.FOOTER_LOADING,
 			ListItemType.FOOTER_ERROR,
-			ListItemType.FOOTER_BUTTON,
 			ListItemType.STATE_LOADING,
 			ListItemType.STATE_ERROR,
 			ListItemType.STATE_EMPTY,
 			ListItemType.CATEGORY_LARGE,
 			ListItemType.CATEGORY_SORT,
 			ListItemType.NAV_ITEM,
-			ListItemType.CHAPTER_LIST,
 			null,
 				-> outRect.set(0)
 
@@ -74,5 +63,4 @@ class TypedListSpacingDecoration(
 	private fun Rect.set(spacing: Int) = set(spacing, spacing, spacing, spacing)
 
 	private fun ListItemType?.isEdgeToEdge() = this == ListItemType.FILTER_TAG
-		|| this == ListItemType.CHAPTER_LIST
 }

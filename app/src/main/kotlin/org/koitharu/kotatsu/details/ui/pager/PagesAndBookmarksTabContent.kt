@@ -1,30 +1,27 @@
 package org.koitharu.kotatsu.details.ui.pager
 
+import org.koitharu.kotatsu.bookmarks.domain.epubHighlight
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.indication
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
@@ -47,11 +44,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -75,13 +70,15 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.Bookmark
 import org.koitharu.kotatsu.bookmarks.domain.highlightText
 import org.koitharu.kotatsu.core.ui.image.TrimTransformation
+import org.koitharu.kotatsu.core.ui.list.clipBelowPinnedHeader
 import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
-import org.koitharu.kotatsu.core.util.ext.HapticEffect
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
+import org.koitharu.kotatsu.core.ui.list.rememberPinnedHeaderState
 import org.koitharu.kotatsu.core.util.ext.bookmarkExtra
 import org.koitharu.kotatsu.core.util.ext.coverCrossfade
 import org.koitharu.kotatsu.core.util.ext.decodeRegion
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
-import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
 import org.koitharu.kotatsu.details.ui.pager.pages.PageThumbnail
 import org.koitharu.kotatsu.list.ui.GridColumns
 import org.koitharu.kotatsu.list.ui.model.EmptyState
@@ -115,39 +112,13 @@ internal fun PagesTabContent(
 	onLoadPrevChapter: () -> Unit,
 	onLoadNextChapter: () -> Unit,
 ) {
-	val context = LocalContext.current
-	val density = LocalDensity.current
-	val nestedScrollInterop = rememberNestedScrollInteropConnection()
 	val gridState = rememberLazyGridState()
 	val currentOnLoadPrev by rememberUpdatedState(onLoadPrevChapter)
 	val currentOnLoadNext by rememberUpdatedState(onLoadNextChapter)
-
-	var measuredWidthPx by remember { mutableIntStateOf(0) }
-	val columns = remember(measuredWidthPx, gridScale) {
-		val width = measuredWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
-		GridColumns.columnsFor(context.resources, width, gridScale)
-	}
-	val preferredGridWidth = remember(context) {
-		context.resources.getDimensionPixelSize(R.dimen.preferred_grid_width)
-	}
-	val thumbSize = remember(preferredGridWidth) {
-		Size(preferredGridWidth, (preferredGridWidth / 13f * 18f).toInt())
-	}
-	val initialOffsetPx = with(density) {
+	val initialOffsetPx = with(LocalDensity.current) {
 		(dimensionResource(R.dimen.manga_list_details_item_height).toPx() * 0.6f).roundToInt()
 	}
-
-	// Scroll to the active reading page once thumbnails first load.
 	var hasInitialScrolled by rememberSaveable { mutableStateOf(false) }
-	LaunchedEffect(items, columns) {
-		if (!hasInitialScrolled && items.isNotEmpty()) {
-			hasInitialScrolled = true
-			val pos = items.indexOfFirst { it is PageThumbnail && it.isCurrent }
-			if (pos > columns + 1) {
-				gridState.scrollToItem(pos, -initialOffsetPx)
-			}
-		}
-	}
 
 	// Bidirectional infinite scroll matching BoundsScrollListener(3, 3).
 	LaunchedEffect(gridState, hasInitialScrolled) {
@@ -169,77 +140,32 @@ internal fun PagesTabContent(
 		}
 	}
 
-	var handledScrollTrigger by remember { mutableIntStateOf(scrollToTopTrigger) }
-	LaunchedEffect(scrollToTopTrigger) {
-		if (scrollToTopTrigger != handledScrollTrigger) {
-			handledScrollTrigger = scrollToTopTrigger
-			gridState.animateScrollToItem(0)
-		}
-	}
-
-	val bottomPad = bottomInset + 16.dp
-	val isSelecting = selectedIds.isNotEmpty()
-
-	Box(
-		modifier = Modifier
-			.fillMaxSize()
-			.onSizeChanged {
-				measuredWidthPx = it.width
-				if (it.width > 0) onGridWidthChanged(it.width)
-			}
-			.nestedScroll(nestedScrollInterop),
-	) {
-		if (emptyReason == null) {
-			LazyVerticalGrid(
-				columns = GridCells.Fixed(columns),
-				state = gridState,
-				contentPadding = PaddingValues(
-					start = startInset + 16.dp,
-					end = endInset + 16.dp,
-					top = 4.dp,
-					bottom = bottomPad,
-				),
-				horizontalArrangement = Arrangement.spacedBy(10.dp),
-				verticalArrangement = Arrangement.spacedBy(10.dp),
-				modifier = Modifier.fillMaxSize(),
-			) {
-				items(
-					count = items.size,
-					key = { index -> pageModelKey(items[index], index) },
-					span = { index ->
-						if (items[index] is PageThumbnail) GridItemSpan(1) else GridItemSpan(maxLineSpan)
-					},
-					contentType = { index -> pageModelType(items[index]) },
-				) { index ->
-					when (val model = items[index]) {
-						is ListHeader -> SheetSectionHeader(
-							title = model.getText(context).toString(),
-							isFirst = index == 0,
-							horizontalPadding = 4.dp,
-						)
-
-						is PageThumbnail -> PageThumbnailCard(
-							item = model,
-							isSelected = model.page.id in selectedIds,
-							isSelecting = isSelecting,
-							thumbSize = thumbSize,
-							imageLoader = imageLoader,
-							onClick = { onPageClick(model) },
-							onLongClick = { onPageLongClick(model) },
-						)
-					}
+	SheetGridTab(gridState, gridScale, scrollToTopTrigger, onGridWidthChanged) { columns, thumbSize ->
+		// Scroll to the active reading page once thumbnails first load.
+		LaunchedEffect(items, columns) {
+			if (!hasInitialScrolled && items.isNotEmpty()) {
+				hasInitialScrolled = true
+				val pos = items.indexOfFirst { it is PageThumbnail && it.isCurrent }
+				if (pos > columns + 1) {
+					gridState.scrollToItem(pos, -initialOffsetPx)
 				}
 			}
+		}
 
-			ComposeFastScroller(
-				gridState = gridState,
-				totalItemsCount = items.size,
-				sectionTitleAt = { targetIndex -> findHeaderTitle(items, targetIndex, context) },
-				topContentPadding = 4.dp,
-				bottomContentPadding = bottomPad,
-				endInset = endInset,
-				enabled = items.isNotEmpty(),
-			)
+		if (emptyReason == null) {
+			SheetCardGrid(items, gridState, columns, startInset, endInset, bottomInset) { model ->
+				if (model is PageThumbnail) {
+					PageThumbnailCard(
+						item = model,
+						isSelected = model.page.id in selectedIds,
+						isSelecting = selectedIds.isNotEmpty(),
+						thumbSize = thumbSize,
+						imageLoader = imageLoader,
+						onClick = { onPageClick(model) },
+						onLongClick = { onPageLongClick(model) },
+					)
+				}
+			}
 		}
 
 		if (isLoading && items.isEmpty()) {
@@ -294,10 +220,6 @@ private fun PageThumbnailCard(
 ) {
 	val context = LocalContext.current
 	val colors = MaterialTheme.colorScheme
-	val haptic = rememberHapticEffect()
-	val currentOnLongClick by rememberUpdatedState(onLongClick)
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = RoundedCornerShape(ThumbnailCardCorner)
 
 	val request = remember(item.page.id, item.page.url, thumbSize) {
 		ImageRequest.Builder(context)
@@ -310,40 +232,14 @@ private fun PageThumbnailCard(
 			.build()
 	}
 
-	Box(
-		modifier = Modifier
-			.fillMaxWidth()
-			.aspectRatio(PAGE_COVER_ASPECT_RATIO)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.pointerInput(item.page.id) {
-				awaitPointerEventScope {
-					while (true) {
-						val event = awaitPointerEvent()
-						if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-							event.changes.forEach { it.consume() }
-							currentOnLongClick()
-						}
-					}
-				}
-			}
-			.combinedClickable(
-				interactionSource = interactionSource,
-				indication = null,
-				hapticFeedbackEnabled = false,
-				onClick = onClick,
-				onLongClick = {
-					haptic(HapticEffect.LONG_PRESS)
-					onLongClick()
-				},
-			)
-			.then(
-				if (!isSelecting && !isSelected) {
-					Modifier.indication(interactionSource, LocalIndication.current)
-				} else {
-					Modifier
-				},
-			),
+	SheetGridCard(
+		key = item.page.id,
+		shape = RoundedCornerShape(ThumbnailCardCorner),
+		isSelected = isSelected,
+		isSelecting = isSelecting,
+		onClick = onClick,
+		onLongClick = onLongClick,
+		modifier = Modifier.aspectRatio(PAGE_COVER_ASPECT_RATIO),
 	) {
 		AsyncImage(
 			model = request,
@@ -379,7 +275,31 @@ private fun PageThumbnailCard(
 				)
 			}
 		}
+	}
+}
 
+/** A card of the Pages and Bookmarks grids: its taps, and its look when picked. */
+@Composable
+private fun SheetGridCard(
+	key: Any,
+	shape: Shape,
+	isSelected: Boolean,
+	isSelecting: Boolean,
+	onClick: () -> Unit,
+	onLongClick: () -> Unit,
+	modifier: Modifier,
+	content: @Composable BoxScope.() -> Unit,
+) {
+	val colors = MaterialTheme.colorScheme
+	Box(
+		modifier = Modifier
+			.fillMaxWidth()
+			.then(modifier)
+			.clip(shape)
+			.background(colors.surfaceContainer)
+			.sheetItemClick(key, isSelecting || isSelected, onClick, onLongClick),
+	) {
+		content()
 		if (isSelected) {
 			Box(
 				modifier = Modifier
@@ -406,110 +326,25 @@ internal fun BookmarksTabContent(
 	onBookmarkClick: (Bookmark) -> Unit,
 	onBookmarkLongClick: (Bookmark) -> Unit,
 ) {
-	val context = LocalContext.current
-	val nestedScrollInterop = rememberNestedScrollInteropConnection()
 	val gridState = rememberLazyGridState()
-
-	var measuredWidthPx by remember { mutableIntStateOf(0) }
-	val columns = remember(measuredWidthPx, gridScale) {
-		val width = measuredWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
-		GridColumns.columnsFor(context.resources, width, gridScale)
-	}
-	val preferredGridWidth = remember(context) {
-		context.resources.getDimensionPixelSize(R.dimen.preferred_grid_width)
-	}
-	val thumbSize = remember(preferredGridWidth) {
-		Size(preferredGridWidth, (preferredGridWidth / 13f * 18f).toInt())
-	}
-
-	var handledScrollTrigger by remember { mutableIntStateOf(scrollToTopTrigger) }
-	LaunchedEffect(scrollToTopTrigger) {
-		if (scrollToTopTrigger != handledScrollTrigger) {
-			handledScrollTrigger = scrollToTopTrigger
-			gridState.animateScrollToItem(0)
-		}
-	}
-
 	val isLoadingOnly = items.size == 1 && items[0] is LoadingState
 	val emptyState = items.firstOrNull() as? EmptyState
-	val hasContent = items.any { it is Bookmark }
-	val bottomPad = bottomInset + 16.dp
-	val isSelecting = selectedIds.isNotEmpty()
 
-	Box(
-		modifier = Modifier
-			.fillMaxSize()
-			.onSizeChanged {
-				measuredWidthPx = it.width
-				if (it.width > 0) onGridWidthChanged(it.width)
-			}
-			.nestedScroll(nestedScrollInterop),
-	) {
+	SheetGridTab(gridState, gridScale, scrollToTopTrigger, onGridWidthChanged) { columns, thumbSize ->
 		if (!isLoadingOnly && emptyState == null) {
-			LazyVerticalGrid(
-				columns = GridCells.Fixed(columns),
-				state = gridState,
-				contentPadding = PaddingValues(
-					start = startInset + 16.dp,
-					end = endInset + 16.dp,
-					top = 4.dp,
-					bottom = bottomPad,
-				),
-				horizontalArrangement = Arrangement.spacedBy(10.dp),
-				verticalArrangement = Arrangement.spacedBy(10.dp),
-				modifier = Modifier.fillMaxSize(),
-			) {
-				items(
-					count = items.size,
-					key = { index -> bookmarkModelKey(items[index], index) },
-					span = { index ->
-						if (items[index] is Bookmark) GridItemSpan(1) else GridItemSpan(maxLineSpan)
-					},
-					contentType = { index -> bookmarkModelType(items[index]) },
-				) { index ->
-					when (val model = items[index]) {
-						is ListHeader -> SheetSectionHeader(
-							title = model.getText(context).toString(),
-							isFirst = index == 0,
-							horizontalPadding = 4.dp,
-						)
-
-						is Bookmark -> {
-							val highlight = model.highlightText
-							if (highlight != null) {
-								HighlightCard(
-									text = highlight,
-									pageId = model.pageId,
-									isSelected = model.pageId in selectedIds,
-									isSelecting = isSelecting,
-									onClick = { onBookmarkClick(model) },
-									onLongClick = { onBookmarkLongClick(model) },
-								)
-							} else {
-								BookmarkThumbCard(
-									item = model,
-									isSelected = model.pageId in selectedIds,
-									isSelecting = isSelecting,
-									thumbSize = thumbSize,
-									imageLoader = imageLoader,
-									onClick = { onBookmarkClick(model) },
-									onLongClick = { onBookmarkLongClick(model) },
-								)
-							}
-						}
-					}
+			SheetCardGrid(items, gridState, columns, startInset, endInset, bottomInset) { model ->
+				if (model is Bookmark) {
+					BookmarkCard(
+						item = model,
+						isSelected = model.pageId in selectedIds,
+						isSelecting = selectedIds.isNotEmpty(),
+						thumbSize = thumbSize,
+						imageLoader = imageLoader,
+						onClick = { onBookmarkClick(model) },
+						onLongClick = { onBookmarkLongClick(model) },
+					)
 				}
 			}
-
-			ComposeFastScroller(
-				gridState = gridState,
-				totalItemsCount = items.size,
-				sectionTitleAt = { targetIndex -> findHeaderTitle(items, targetIndex, context) },
-				topContentPadding = 4.dp,
-				bottomContentPadding = bottomPad,
-				endInset = endInset,
-				enabled = hasContent,
-			)
 		}
 
 		if (isLoadingOnly) {
@@ -521,6 +356,135 @@ internal fun BookmarksTabContent(
 				subtitle = if (emptyState.textSecondary != 0) stringResource(emptyState.textSecondary) else null,
 				modifier = Modifier.align(Alignment.Center),
 			)
+		}
+	}
+}
+
+/** Frame of the Pages and Bookmarks tabs: works out how many cards fit in a row and scrolls to the top on request. */
+@Composable
+private fun SheetGridTab(
+	gridState: LazyGridState,
+	gridScale: Float,
+	scrollToTopTrigger: Int,
+	onGridWidthChanged: (Int) -> Unit,
+	content: @Composable BoxScope.(columns: Int, thumbSize: Size) -> Unit,
+) {
+	val context = LocalContext.current
+	var measuredWidthPx by remember { mutableIntStateOf(0) }
+	val columns = remember(measuredWidthPx, gridScale) {
+		val width = measuredWidthPx.takeIf { it > 0 } ?: context.resources.displayMetrics.widthPixels
+		GridColumns.columnsFor(context.resources, width, gridScale)
+	}
+	val thumbSize = remember(context) {
+		val width = context.resources.getDimensionPixelSize(R.dimen.preferred_grid_width)
+		Size(width, (width / 13f * 18f).toInt())
+	}
+
+	var handledScrollTrigger by remember { mutableIntStateOf(scrollToTopTrigger) }
+	LaunchedEffect(scrollToTopTrigger) {
+		if (scrollToTopTrigger != handledScrollTrigger) {
+			handledScrollTrigger = scrollToTopTrigger
+			gridState.animateScrollToItem(0)
+		}
+	}
+
+	Box(
+		modifier = Modifier
+			.fillMaxSize()
+			.onSizeChanged {
+				measuredWidthPx = it.width
+				if (it.width > 0) onGridWidthChanged(it.width)
+			}
+			.nestedScroll(rememberNestedScrollInteropConnection()),
+	) {
+		content(columns, thumbSize)
+	}
+}
+
+/** The grid itself: a [card] for every page or bookmark, chapter titles that pin to the top, and the scrollbar. */
+@Composable
+private fun BoxScope.SheetCardGrid(
+	items: List<ListModel>,
+	gridState: LazyGridState,
+	columns: Int,
+	startInset: Dp,
+	endInset: Dp,
+	bottomInset: Dp,
+	card: @Composable (ListModel) -> Unit,
+) {
+	val context = LocalContext.current
+	val startPad = startInset + ListMarginStart
+	val endPad = endInset + ListMarginEnd
+	val pinnedHeader = rememberPinnedHeaderState(gridState, rememberSheetSections(items))
+	LazyVerticalGrid(
+		columns = GridCells.Fixed(columns),
+		state = gridState,
+		contentPadding = PaddingValues(start = startPad, end = endPad, top = 4.dp, bottom = bottomInset + 16.dp),
+		horizontalArrangement = Arrangement.spacedBy(10.dp),
+		verticalArrangement = Arrangement.spacedBy(10.dp),
+		modifier = Modifier
+			.fillMaxSize()
+			.clipBelowPinnedHeader(pinnedHeader, ThumbnailCardCorner, startPad, endPad),
+	) {
+		items(
+			count = items.size,
+			key = { index -> sheetModelKey(items[index], index) },
+			span = { index -> GridItemSpan(if (items[index].isSheetCard) 1 else maxLineSpan) },
+			contentType = { index -> sheetModelType(items[index]) },
+		) { index ->
+			when (val model = items[index]) {
+				is ListHeader -> SheetSectionHeader(
+					title = model.getText(context).toString(),
+					isFirst = index == 0,
+					horizontalPadding = 4.dp,
+				)
+
+				else -> card(model)
+			}
+		}
+	}
+
+	PinnedSheetHeader(pinnedHeader, items, startPad + 4.dp, endPad + 4.dp)
+	ComposeFastScroller(
+		gridState = gridState,
+		totalItemsCount = items.size,
+		sectionTitleAt = { targetIndex -> findHeaderTitle(items, targetIndex, context) },
+		pinnedHeader = pinnedHeader,
+		endInset = endInset,
+		enabled = items.any { it.isSheetCard },
+	)
+}
+
+/** Shared by the chapters sheet's Bookmarks tab and the Bookmarks page. */
+@Composable
+internal fun BookmarkCard(
+	item: Bookmark,
+	isSelected: Boolean,
+	isSelecting: Boolean,
+	thumbSize: Size,
+	imageLoader: ImageLoader,
+	onClick: () -> Unit,
+	onLongClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) = Box(modifier) {
+	val highlight = item.highlightText
+	if (highlight != null) {
+		val note = item.epubHighlight?.note.orEmpty()
+		val text = if (note.isEmpty()) highlight else "$highlight\n\n$note"
+		HighlightCard(text, item.pageId, isSelected, isSelecting, onClick, onLongClick)
+	} else {
+		BookmarkThumbCard(item, isSelected, isSelecting, thumbSize, imageLoader, onClick, onLongClick)
+	}
+	item.color?.let { color ->
+		Box(
+			contentAlignment = Alignment.Center,
+			modifier = Modifier
+				.align(Alignment.TopEnd)
+				.padding(6.dp)
+				.size(18.dp)
+				.background(MaterialTheme.colorScheme.surfaceContainerHighest, CircleShape),
+		) {
+			Box(Modifier.size(12.dp).background(Color(color), CircleShape))
 		}
 	}
 }
@@ -537,10 +501,6 @@ private fun BookmarkThumbCard(
 ) {
 	val context = LocalContext.current
 	val colors = MaterialTheme.colorScheme
-	val haptic = rememberHapticEffect()
-	val currentOnLongClick by rememberUpdatedState(onLongClick)
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = RoundedCornerShape(ThumbnailCardCorner)
 
 	val request = remember(item.pageId, item.imageUrl, item.scroll, thumbSize) {
 		ImageRequest.Builder(context)
@@ -552,40 +512,14 @@ private fun BookmarkThumbCard(
 			.build()
 	}
 
-	Box(
-		modifier = Modifier
-			.fillMaxWidth()
-			.aspectRatio(PAGE_COVER_ASPECT_RATIO)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.pointerInput(item.pageId) {
-				awaitPointerEventScope {
-					while (true) {
-						val event = awaitPointerEvent()
-						if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-							event.changes.forEach { it.consume() }
-							currentOnLongClick()
-						}
-					}
-				}
-			}
-			.combinedClickable(
-				interactionSource = interactionSource,
-				indication = null,
-				hapticFeedbackEnabled = false,
-				onClick = onClick,
-				onLongClick = {
-					haptic(HapticEffect.LONG_PRESS)
-					onLongClick()
-				},
-			)
-			.then(
-				if (!isSelecting && !isSelected) {
-					Modifier.indication(interactionSource, LocalIndication.current)
-				} else {
-					Modifier
-				},
-			),
+	SheetGridCard(
+		key = item.pageId,
+		shape = RoundedCornerShape(ThumbnailCardCorner),
+		isSelected = isSelected,
+		isSelecting = isSelecting,
+		onClick = onClick,
+		onLongClick = onLongClick,
+		modifier = Modifier.aspectRatio(PAGE_COVER_ASPECT_RATIO),
 	) {
 		AsyncImage(
 			model = request,
@@ -612,15 +546,6 @@ private fun BookmarkThumbCard(
 				modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
 			)
 		}
-
-		if (isSelected) {
-			Box(
-				modifier = Modifier
-					.fillMaxSize()
-					.background(colors.primary.copy(alpha = 0.22f))
-					.border(2.5.dp, colors.primary, shape),
-			)
-		}
 	}
 }
 
@@ -633,105 +558,41 @@ private fun HighlightCard(
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
 ) {
-	val colors = MaterialTheme.colorScheme
-	val haptic = rememberHapticEffect()
-	val currentOnLongClick by rememberUpdatedState(onLongClick)
-	val interactionSource = remember { MutableInteractionSource() }
-	val shape = RoundedCornerShape(HighlightCardCorner)
-
-	Box(
-		modifier = Modifier
-			.fillMaxWidth()
-			.height(160.dp)
-			.clip(shape)
-			.background(colors.surfaceContainer)
-			.pointerInput(pageId) {
-				awaitPointerEventScope {
-					while (true) {
-						val event = awaitPointerEvent()
-						if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-							event.changes.forEach { it.consume() }
-							currentOnLongClick()
-						}
-					}
-				}
-			}
-			.combinedClickable(
-				interactionSource = interactionSource,
-				indication = null,
-				hapticFeedbackEnabled = false,
-				onClick = onClick,
-				onLongClick = {
-					haptic(HapticEffect.LONG_PRESS)
-					onLongClick()
-				},
-			)
-			.then(
-				if (!isSelecting && !isSelected) {
-					Modifier.indication(interactionSource, LocalIndication.current)
-				} else {
-					Modifier
-				},
-			),
+	SheetGridCard(
+		key = pageId,
+		shape = RoundedCornerShape(HighlightCardCorner),
+		isSelected = isSelected,
+		isSelecting = isSelecting,
+		onClick = onClick,
+		onLongClick = onLongClick,
+		modifier = Modifier.height(160.dp),
 	) {
-		Row(
-			modifier = Modifier
-				.fillMaxSize()
-				.padding(14.dp),
-		) {
-			Box(
-				modifier = Modifier
-					.width(3.dp)
-					.fillMaxHeight()
-					.clip(CircleShape)
-					.background(colors.primary.copy(alpha = 0.7f)),
-			)
-			Spacer(Modifier.width(10.dp))
-			Text(
-				text = text,
-				style = MaterialTheme.typography.bodyMedium,
-				color = colors.onSurface,
-				maxLines = 6,
-				overflow = TextOverflow.Ellipsis,
-				modifier = Modifier.weight(1f),
-			)
-		}
-
-		if (isSelected) {
-			Box(
-				modifier = Modifier
-					.fillMaxSize()
-					.background(colors.primary.copy(alpha = 0.22f))
-					.border(2.5.dp, colors.primary, shape),
-			)
-		}
+		Text(
+			text = text,
+			style = MaterialTheme.typography.bodyMedium,
+			color = MaterialTheme.colorScheme.onSurface,
+			maxLines = 6,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.padding(14.dp),
+		)
 	}
 }
 
-private fun pageModelKey(model: ListModel, index: Int): Any = when (model) {
+private val ListModel.isSheetCard: Boolean
+	get() = this is PageThumbnail || this is Bookmark
+
+private fun sheetModelKey(model: ListModel, index: Int): Any = when (model) {
 	is PageThumbnail -> "pg:${model.page.id}"
-	is ListHeader -> "hdr:${model.hashCode()}"
-	else -> "other:$index"
-}
-
-private fun pageModelType(model: ListModel): String = when (model) {
-	is PageThumbnail -> "page_thumb"
-	is ListHeader -> "header"
-	else -> "other"
-}
-
-private fun bookmarkModelKey(model: ListModel, index: Int): Any = when (model) {
 	is Bookmark -> "bm:${model.pageId}"
 	is ListHeader -> "hdr:${model.hashCode()}"
-	is LoadingState -> "loading"
-	is EmptyState -> "empty"
 	else -> "other:$index"
 }
 
-private fun bookmarkModelType(model: ListModel): String = when (model) {
+private fun sheetModelType(model: ListModel): String = when (model) {
+	is PageThumbnail -> "page_thumb"
 	is Bookmark -> if (model.highlightText != null) "highlight" else "bookmark"
 	is ListHeader -> "header"
-	else -> "state"
+	else -> "other"
 }
 
 private fun findHeaderTitle(items: List<ListModel>, position: Int, context: Context): String? {

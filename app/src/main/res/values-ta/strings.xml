@@ -8,6 +8,7 @@
     <string name="network_error">இணையப் பிழை</string>
     <string name="details">விவரங்கள்</string>
     <string name="chapters">அத்தியாயங்கள்</string>
+    <string name="chapter_short">அத். %s</string>
     <string name="list">பட்டியல்</string>
     <string name="detailed_list">விரிவானது</string>
     <string name="grid">கட்டம்</string>
@@ -255,7 +256,6 @@
     <string name="reverse_list">பட்டியலைத் திருப்பு</string>
     <string name="chapters_grid_view">கட்டப் பார்வை</string>
     <string name="sign_in">உள்நுழை</string>
-    <string name="auth_required">இதைக் காண உள்நுழையவும்</string>
     <string name="next">அடுத்து</string>
     <string name="confirm">உறுதி செய்</string>
     <string name="text_clear_search_history_prompt">சமீபத்திய அனைத்துத் தேடல்களையும் நிரந்தரமாக நீக்கவா?</string>
@@ -264,7 +264,6 @@
     <string name="tracker_warning">சில சாதனங்களில் கணினி கட்டுப்பாடுகள் காரணமாக பின்னணிப் பணிகள் தடைபடலாம்.</string>
     <string name="queued">வரிசையில்</string>
     <string name="chapter_is_missing">அத்தியாயம் கிடைக்கவில்லை</string>
-    <string name="auth_not_supported_by">%s-ல் உள்நுழைவது ஆதரிக்கப்படவில்லை</string>
     <string name="text_clear_cookies_prompt">அனைத்து மூலங்களிலிருந்தும் வெளியேற்றப்படுவீர்கள்</string>
     <string name="genres">வகைகள்</string>
     <string name="state_finished">முடிந்தது</string>
@@ -588,7 +587,7 @@
     <string name="resume">தொடர்</string>
     <string name="paused">இடைநிறுத்தப்பட்டது</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">முடிந்தவற்றை நீக்கு</string>
+    <string name="remove_completed">அனைத்தையும் நீக்கு</string>
     <string name="cancel_all">அனைத்தையும் ரத்துசெய்</string>
     <string name="downloads_wifi_only">Wi-Fi வழியாக மட்டும் பதிவிறக்கு</string>
     <string name="suggestion_manga">பரிந்துரை: %s</string>
@@ -598,7 +597,8 @@
     <string name="no_thanks">வேண்டாம்</string>
     <string name="cancel_all_downloads_confirm">செயலில் உள்ள அனைத்துப் பதிவிறக்கங்களும் ரத்துசெய்யப்படும்; பாதியில் உள்ள தரவு அழியும்</string>
     <string name="remove_completed_downloads_confirm">உங்கள் பதிவிறக்க வரலாறு நிரந்தரமாக நீக்கப்படும். பதிவிறக்கிய கோப்புகள் பாதிக்கப்படாது</string>
-    <string name="text_downloads_list_holder">பதிவிறக்கங்கள் எதுவும் இல்லை</string>
+    <string name="downloads_tab_active">செயலில் உள்ளவை</string>
+    <string name="no_active_downloads">செயலில் உள்ள பதிவிறக்கங்கள் இல்லை</string>
     <string name="downloads_resumed">பதிவிறக்கங்கள் தொடரப்பட்டன</string>
     <string name="downloads_paused">பதிவிறக்கங்கள் இடைநிறுத்தப்பட்டன</string>
     <string name="downloads_removed">பதிவிறக்கங்கள் நீக்கப்பட்டன</string>
@@ -721,6 +721,7 @@
     <string name="extension_install_permission_required_title">செயலி நிறுவல்களை அனுமதி</string>
     <string name="extension_install_permission_required_message">நீட்சிகளை நிறுவ அல்லது புதுப்பிக்க இந்தச் செயலிக்கு \"அறியப்படாத செயலிகளை நிறுவு\" அனுமதியை இயக்கவும்.</string>
     <string name="installed">நிறுவப்பட்டது</string>
+    <string name="added">சேர்க்கப்பட்டது</string>
     <string name="extension_installed">நீட்சி நிறுவப்பட்டது</string>
     <string name="action_open">திற</string>
     <string name="available_to_install">நிறுவக் கிடைப்பவை</string>
@@ -737,7 +738,6 @@
     <string name="upscale_open_settings">தெளிவாக்க அமைப்புகள்</string>
     <string name="reader_optimize">நினைவகப் பயன்பாட்டைக் குறை</string>
     <string name="reader_optimize_summary">குறைந்த நினைவகத்தைப் பயன்படுத்த திரையில் இல்லாத பக்கங்களின் தரத்தைக் குறைக்கும்</string>
-    <string name="state">நிலை</string>
     <string name="error_multiple_genres_not_supported">பல வகைகளால் வடிகட்டுவதை இந்த மங்கா மூலம் ஆதரிக்கவில்லை</string>
     <string name="error_multiple_states_not_supported">பல நிலைகளால் வடிகட்டுவதை இந்த மங்கா மூலம் ஆதரிக்கவில்லை</string>
     <string name="error_search_not_supported">தேடலை இந்த மங்கா மூலம் ஆதரிக்கவில்லை</string>
@@ -809,6 +809,9 @@
     <string name="config_reset_confirm">அமைப்புகளை இயல்புநிலை மதிப்புகளுக்கு மீட்டமைக்கவா? இதைச் செயல்தவிர்க்க முடியாது.</string>
     <string name="use_two_pages_landscape">கிடைமட்டத் திரையில் இரட்டைப் பக்க அமைப்பைப் பயன்படுத்து</string>
     <string name="auto_double_foldable">மடக்குத் திரையில் தானியங்கி இரட்டைப் பக்கம்</string>
+    <string name="swipe_friction">பக்க ஸ்வைப் எதிர்ப்பு</string>
+    <string name="swipe_friction_firm">உறுதி</string>
+    <string name="swipe_friction_firmest">மிக உறுதி</string>
     <string name="two_page_scroll_sensitivity">இரட்டைப் பக்க உருட்டல் உணர்திறன்</string>
     <string name="webtoon_zoom">வெப்டூன் பெரிதாக்கம்</string>
     <string name="webtoon_zoom_summary">வெப்டூன் முறையில் விரல் சைகை அல்லது இருதட்டல் மூலம் பெரிதாக்க அனுமதி</string>
@@ -985,6 +988,10 @@
     <string name="all_languages">அனைத்து மொழிகளும்</string>
     <string name="screenshots_block_incognito">மறைநிலை முறையில் தடு</string>
     <string name="crop_pages">பக்கங்களை வெட்டு</string>
+    <string name="reader_bar_many_title">6-க்கு மேற்பட்ட பொத்தான்கள்</string>
+    <string name="reader_bar_many_text">திரை அளவைப் பொறுத்து, வாசிப்பான் பட்டை நெருக்கமாகத் தெரியலாம், பக்க ஸ்லைடர் மிகவும் குறுகலாம்</string>
+    <string name="reader_control_browser_summary">ஆன்லைன் தலைப்புகளுக்கு மட்டும்</string>
+    <string name="reader_control_crop_summary">தற்போதைய வாசிப்பு முறைக்கு வெட்டுதலை இயக்கும் அல்லது முடக்கும்</string>
     <string name="double_tap_zoom">இருதட்டல் பெரிதாக்கம்</string>
     <string name="double_tap_zoom_summary">பக்க முறையில் இருமுறை தட்டும்போது எவ்வளவு பெரிதாக வேண்டும்</string>
     <string name="double_tap_zoom_standard">இயல்பு</string>
@@ -1030,6 +1037,8 @@
     <string name="invalid_proxy_configuration">தவறான ப்ராக்ஸி அமைப்பு</string>
     <string name="show_quick_filters">விரைவு வடிகட்டிகளைக் காட்டு</string>
     <string name="show_quick_filters_summary">குறிப்பிட்ட அளவுருக்களால் மங்கா பட்டியல்களை வடிகட்ட உதவும்</string>
+    <string name="remember_filters">வடிகட்டிகளை நினைவில் வை</string>
+    <string name="remember_filters_summary">செயலியை மூடிய பிறகும் தேர்ந்தெடுத்த விரைவு வடிகட்டிகளை வைத்திருக்கும்</string>
     <string name="sfw">SFW</string>
     <string name="content_warning_mixed">கலப்பு</string>
     <string name="show_extensions">நீட்சிகளைக் காட்டு</string>
@@ -1063,17 +1072,13 @@
     <string name="popular_in_week">இந்த வாரப் பிரபலம்</string>
     <string name="popular_in_month">இந்த மாதப் பிரபலம்</string>
     <string name="popular_in_year">இந்த ஆண்டின் பிரபலம்</string>
-    <string name="original_language">அசல் மொழி</string>
     <string name="original_cover">அசல் அட்டைப்படம்</string>
     <string name="copied_to_clipboard">கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது</string>
     <string name="year">ஆண்டு</string>
-    <string name="demographics">வாசகர் பிரிவு</string>
     <string name="demographic_shounen">ஷோனென்</string>
     <string name="demographic_shoujo">ஷோஜோ</string>
     <string name="demographic_seinen">செய்னென்</string>
     <string name="demographic_josei">ஜோசெய்</string>
-    <string name="years">ஆண்டுகள்</string>
-    <string name="any">ஏதேனும்</string>
     <string name="filter_search_warning">வடிகட்டிகளுடன் தேடுவதை இந்த மூலம் ஆதரிக்கவில்லை. உங்கள் வடிகட்டிகள் அழிக்கப்பட்டன</string>
     <string name="demographic_kodomo">கொடோமோ</string>
     <string name="content_type_one_shot">ஒன்-ஷாட்</string>
@@ -1245,10 +1250,14 @@
     <string name="main_screen_fab_summary">ஒரே தட்டலில் தொடர்ந்து வாசிக்க உதவும். மறைநிலை முறையிலோ வரலாறு காலியாக இருக்கும்போதோ தோன்றாது</string>
     <string name="error_corrupted_zip">சிதைந்த ZIP காப்பகம் (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Discord இணைப்பு</string>
+    <string name="discord_app_active">Discord ஆப் மூலம் செயலில் உள்ளது, உள்நுழைவு தேவையில்லை</string>
+    <string name="discord_app_missing">Discord ஆப் கிடைக்கவில்லை. நிறுவ தட்டவும்</string>
+    <string name="discord_app_outdated">உங்கள் Discord ஆப் இதற்கு மிகவும் பழையது. புதுப்பிக்க தட்டவும்</string>
+    <string name="discord_app_unavailable">Discord ஆப்பை அணுக முடியவில்லை. அதைத் திறந்து, உள்நுழைந்துள்ளீர்களா எனப் பாருங்கள்</string>
     <string name="discord_rpc_summary">உங்கள் வாசிப்பு நிலையை Discord-ல் காட்டு</string>
     <string name="discord_rpc_description">GitHub-இல் DropSauce-ஐப் பெறுக</string>
     <string name="reading_s">%s வாசிக்கிறது</string>
-    <string name="read_on_s">%s-ல் வாசி</string>
     <string name="rpc_skip_nsfw_summary">வயதுவந்தோர் உள்ளடக்கத்திற்கு RPC-ஐப் பயன்படுத்தாதே</string>
     <string name="unavailable">கிடைக்கவில்லை</string>
     <string name="manga_restricted_description">இந்த மூலத்தில் இந்த மங்கா வாசிக்கக் கிடைக்கவில்லை. மற்ற மூலங்களில் தேடவும் அல்லது மேலும் அறிய உலாவியில் திறக்கவும்</string>
@@ -1279,7 +1288,6 @@
     <string name="developer_status_blocked">தடுக்கப்பட்டது</string>
     <string name="developer_status_error">பிழை</string>
     <string name="developer_status_passed">தேர்ச்சி</string>
-    <string name="developer_status_skipped">தவிர்த்தது</string>
     <string name="private_extensions">சாண்ட்பாக்ஸ் நீட்சிகள்</string>
     <string name="private_extensions_summary">செயலியின் சாண்ட்பாக்ஸ் சேமிப்பகத்தில் நீட்சிகளை நிறுவு. சிஸ்டம் நிறுவல் அனுமதி தேவையில்லை, புதுப்பிப்புகள் தானாக நடக்கும், மற்ற செயலிகளுக்குத் தெரியாது.</string>
     <string name="private_extensions_migration_title">சாண்ட்பாக்ஸ் முறைக்கு மாறவா?</string>
@@ -1431,4 +1439,5 @@
     <string name="use_system_font">கணினி எழுத்துருவைப் பயன்படுத்து</string>
     <string name="use_system_font_summary">பரிந்துரைக்கப்படவில்லை — செயலியின் எழுத்துருவை உங்கள் சாதன எழுத்துருவாக மாற்றுகிறது, இது உரை அமைப்பை பாதிக்கலாம்</string>
     <string name="rating">செயல்வரம்பு</string>
+    <string name="state">நிலை</string>
 </resources>

@@ -18,7 +18,6 @@ import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.android.material.navigation.NavigationBarView
 import com.google.android.material.navigationrail.NavigationRailView
 import kotlinx.coroutines.channels.awaitClose
@@ -29,18 +28,15 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.ui.AllBookmarksFragment
-import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.NavItem
-import org.koitharu.kotatsu.core.ui.util.RecyclerViewOwner
+import org.koitharu.kotatsu.core.ui.compose.ComposePageFragment
 import org.koitharu.kotatsu.core.ui.widgets.FloatingBottomNavigationView
 import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
-import org.koitharu.kotatsu.core.util.ext.buildBundle
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.setContentDescriptionAndTooltip
-import org.koitharu.kotatsu.core.util.ext.smoothScrollToTop
 import org.koitharu.kotatsu.databinding.NavigationRailFabBinding
 import org.koitharu.kotatsu.explore.ui.ExploreFragment
 import org.koitharu.kotatsu.favourites.ui.container.FavouritesContainerFragment
@@ -290,11 +286,7 @@ class MainNavigationDelegate(
 			}
 			transaction.show(existing)
 		} else {
-			shownFragment = instantiateFragment(fragmentClass).apply {
-				arguments = buildBundle(1) {
-					putBoolean(AppRouter.KEY_IS_BOTTOMTAB, true)
-				}
-			}
+			shownFragment = instantiateFragment(fragmentClass)
 			transaction.add(R.id.container, shownFragment, tag)
 		}
 		if (shownFragment is FavouritesContainerFragment && transition != TabTransition.NONE) {
@@ -306,7 +298,7 @@ class MainNavigationDelegate(
 			// Tabs are kept alive, so the list would otherwise retain its previous scroll position.
 			// Reset it to the top so every tab always opens at the top. Done here, before the first
 			// frame is drawn (and while the fade-in is still near-transparent), so there's no visible jump.
-			shown.resetContentToTop()
+			(shown as? ComposePageFragment)?.scrollToTop(smooth = false)
 			onFragmentChanged(shown, fromUser = true, transition)
 		}
 		transaction.commit()
@@ -324,21 +316,6 @@ class MainNavigationDelegate(
 			navBar is NavigationRailView -> if (isForward) TabTransition.UP else TabTransition.DOWN
 			isForward != (navBar.layoutDirection == View.LAYOUT_DIRECTION_RTL) -> TabTransition.LEFT
 			else -> TabTransition.RIGHT
-		}
-	}
-
-	private fun Fragment.resetContentToTop() {
-		// Explore, Feed, Favourites, and History are Compose screens rather than RecyclerView lists.
-		val recyclerView = (this as? RecyclerViewOwner)?.recyclerView ?: run {
-			(this as? ExploreFragment)?.scrollToTop(smooth = false)
-			(this as? FeedFragment)?.scrollToTop(smooth = false)
-			(this as? FavouritesContainerFragment)?.scrollToTop(smooth = false)
-			(this as? HistoryListFragment)?.scrollToTop(smooth = false)
-			return
-		}
-		when (val lm = recyclerView.layoutManager) {
-			is LinearLayoutManager -> lm.scrollToPositionWithOffset(0, 0)
-			else -> recyclerView.scrollToPosition(0)
 		}
 	}
 
@@ -370,14 +347,7 @@ class MainNavigationDelegate(
 	}
 
 	private fun onNavigationItemReselected() {
-		val fragment = primaryFragment
-		val recyclerView = (fragment as? RecyclerViewOwner)?.recyclerView ?: run {
-			(fragment as? FeedFragment)?.scrollToTop(smooth = true)
-			(fragment as? FavouritesContainerFragment)?.scrollToTop(smooth = true)
-			(fragment as? HistoryListFragment)?.scrollToTop(smooth = true)
-			return
-		}
-		recyclerView.smoothScrollToTop()
+		(primaryFragment as? ComposePageFragment)?.scrollToTop(smooth = true)
 	}
 
 	private fun onFragmentChanged(

@@ -1,12 +1,10 @@
 package org.koitharu.kotatsu.settings.sources.migration
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -26,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
@@ -60,9 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -91,11 +89,19 @@ import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler.Companion.suppressCaptchaErrors
 import org.koitharu.kotatsu.core.ui.image.FaviconDrawable
+import org.koitharu.kotatsu.core.ui.list.PinnedHeader
+import org.koitharu.kotatsu.core.ui.list.PinnedSection
+import org.koitharu.kotatsu.core.ui.list.ScrollSections
+import org.koitharu.kotatsu.core.ui.list.scrollSection
+import org.koitharu.kotatsu.core.ui.list.clipBelowPinnedHeader
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ScrollbarBox
+import org.koitharu.kotatsu.core.ui.list.rememberPinnedHeaderState
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.main.ui.nav.DrawablePainter
 import org.koitharu.kotatsu.settings.SettingsActivity
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import androidx.activity.addCallback
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -134,74 +140,66 @@ class BrokenSourcesMigrationFragment :
 	@Inject
 	lateinit var imageLoader: ImageLoader
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val state by viewModel.state.collectAsState()
-				val progress by AutoFixService.progress.collectAsStateWithLifecycle()
-				val report by MigrationReport.last.collectAsState()
-				var showPresets by remember { mutableStateOf(false) }
-				var showReport by remember { mutableStateOf(false) }
-				if (showPresets) {
-					PresetDialog(
-						presets = state.presets,
-						onApply = viewModel::applyPreset,
-						onDelete = viewModel::deletePreset,
-						onSave = viewModel::savePreset,
-						onDismiss = { showPresets = false },
-					)
-				}
-				val shownReport = report
-				if (showReport && shownReport != null) {
-					MigrationReportDialog(
-						report = shownReport,
-						onUndo = { viewModel.undo(it.mangaId) },
-						onDismiss = { showReport = false },
-					)
-				}
-				BrokenSourcesMigrationScreen(
-					state = state,
-					progress = progress,
-					report = shownReport,
-					onOptionsChange = viewModel::setOptions,
-					onOpenPresets = { showPresets = true },
-					onHideUnmatchedChange = viewModel::setHideUnmatched,
-					onHideWithoutNewerChange = viewModel::setHideWithoutNewer,
-					onMigrateNow = viewModel::migrateNow,
-					onReportDetails = { showReport = true },
-					onReportRetry = ::retryFailed,
-					onReportUndoAll = { viewModel.undo() },
-					onReportDismiss = viewModel::dismissReport,
-					imageLoader = imageLoader,
-					onToggle = viewModel::toggle,
-					onToggleRecommended = {
-						viewModel.toggleAll(state.scopedSources.filter { it.isUnavailable }.map { it.key })
-					},
-					onNovelScopeChange = viewModel::setNovelScope,
-					onOpenSource = { source ->
-						(requireActivity() as SettingsActivity).openFragment(
-							SourceMangaListFragment::class.java,
-							SourceMangaListFragment.args(source.sourceKeys, source.title),
-							isFromRoot = false,
-						)
-					},
-					onToggleTarget = viewModel::toggleTarget,
-					onToggleAllTargets = viewModel::toggleAllTargets,
-					onMoveTarget = viewModel::moveTarget,
-					onManualReviewChange = viewModel::setManualReview,
-					onPickReplacement = ::showReplacementPicker,
-					onPreviewReplacement = { router.openDetails(it) },
-					onSkipReplacement = { viewModel.chooseReplacement(it.seed.id, null) },
-					onCancel = AutoFixService::cancel,
-					onConfirm = ::onConfirm,
-				)
-			}
+	@Composable
+	override fun Content() {
+		val state by viewModel.state.collectAsState()
+		val progress by AutoFixService.progress.collectAsStateWithLifecycle()
+		val report by MigrationReport.last.collectAsState()
+		var showPresets by remember { mutableStateOf(false) }
+		var showReport by remember { mutableStateOf(false) }
+		if (showPresets) {
+			PresetDialog(
+				presets = state.presets,
+				onApply = viewModel::applyPreset,
+				onDelete = viewModel::deletePreset,
+				onSave = viewModel::savePreset,
+				onDismiss = { showPresets = false },
+			)
 		}
+		val shownReport = report
+		if (showReport && shownReport != null) {
+			MigrationReportDialog(
+				report = shownReport,
+				onUndo = { viewModel.undo(it.mangaId) },
+				onDismiss = { showReport = false },
+			)
+		}
+		BrokenSourcesMigrationScreen(
+			state = state,
+			progress = progress,
+			report = shownReport,
+			onOptionsChange = viewModel::setOptions,
+			onOpenPresets = { showPresets = true },
+			onHideUnmatchedChange = viewModel::setHideUnmatched,
+			onHideWithoutNewerChange = viewModel::setHideWithoutNewer,
+			onMigrateNow = viewModel::migrateNow,
+			onReportDetails = { showReport = true },
+			onReportRetry = ::retryFailed,
+			onReportUndoAll = { viewModel.undo() },
+			onReportDismiss = viewModel::dismissReport,
+			imageLoader = imageLoader,
+			onToggle = viewModel::toggle,
+			onToggleRecommended = {
+				viewModel.toggleAll(state.scopedSources.filter { it.isUnavailable }.map { it.key })
+			},
+			onNovelScopeChange = viewModel::setNovelScope,
+			onOpenSource = { source ->
+				(requireActivity() as SettingsActivity).openFragment(
+					SourceMangaListFragment::class.java,
+					SourceMangaListFragment.args(source.sourceKeys, source.title),
+					isFromRoot = false,
+				)
+			},
+			onToggleTarget = viewModel::toggleTarget,
+			onToggleAllTargets = viewModel::toggleAllTargets,
+			onMoveTarget = viewModel::moveTarget,
+			onManualReviewChange = viewModel::setManualReview,
+			onPickReplacement = ::showReplacementPicker,
+			onPreviewReplacement = { router.openDetails(it) },
+			onSkipReplacement = { viewModel.chooseReplacement(it.seed.id, null) },
+			onCancel = AutoFixService::cancel,
+			onConfirm = ::onConfirm,
+		)
 	}
 
 	private fun onConfirm() {
@@ -413,50 +411,72 @@ private fun BrokenSourcesMigrationScreen(
 					}
 				}
 
-				else -> LazyColumn(
-					modifier = Modifier
-						.fillMaxSize()
-						.nestedScroll(rememberNestedScrollInteropConnection()),
-				) {
-					if (unavailableSources.isNotEmpty()) {
-						item {
+				else -> {
+					val installedIndex = if (unavailableSources.isEmpty()) 0 else unavailableSources.size + 1
+					val sectionHeader = @Composable { index: Int, topPadding: Dp ->
+						if (index == installedIndex) {
+							SourceSectionHeader(title = stringResource(R.string.installed), topPadding = topPadding)
+						} else {
 							SourceSectionHeader(
 								title = stringResource(R.string.recommended),
 								isChecked = unavailableSources.all { it.key in state.selectedSources },
 								onToggle = onToggleRecommended,
-								topPadding = 8.dp,
+								topPadding = topPadding,
 							)
-						}
-						items(unavailableSources, key = LibrarySourceOption::key) { source ->
-							SourceCheckboxRow(
-								source = source,
-								imageLoader = imageLoader,
-								isChecked = source.key in state.selectedSources,
-								onToggle = { onToggle(source.key) },
-								onOpenManga = { onOpenSource(source) },
-							)
-							SourceDivider()
 						}
 					}
-					if (mihonSources.isNotEmpty()) {
-						item {
-							SourceSectionHeader(
-								title = stringResource(R.string.installed),
-								topPadding = 28.dp,
-							)
+					val listState = rememberLazyListState()
+					val pinnedHeader = rememberPinnedHeaderState(
+						listState,
+						listOfNotNull(
+							PinnedSection(0).takeIf { unavailableSources.isNotEmpty() },
+							PinnedSection(installedIndex, topGap = 20.dp).takeIf { mihonSources.isNotEmpty() },
+						),
+					)
+					Box(Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())) {
+						LazyColumn(
+							state = listState,
+							modifier = Modifier.fillMaxSize().clipBelowPinnedHeader(pinnedHeader, radius = 0.dp),
+						) {
+							if (unavailableSources.isNotEmpty()) {
+								item { sectionHeader(0, 8.dp) }
+								items(unavailableSources, key = LibrarySourceOption::key) { source ->
+									SourceCheckboxRow(
+										source = source,
+										imageLoader = imageLoader,
+										isChecked = source.key in state.selectedSources,
+										onToggle = { onToggle(source.key) },
+										onOpenManga = { onOpenSource(source) },
+									)
+									SourceDivider()
+								}
+							}
+							if (mihonSources.isNotEmpty()) {
+								item { sectionHeader(installedIndex, 28.dp) }
+								items(mihonSources, key = LibrarySourceOption::key) { source ->
+									SourceCheckboxRow(
+										source = source,
+										imageLoader = imageLoader,
+										isChecked = source.key in state.selectedSources,
+										onToggle = { onToggle(source.key) },
+										onOpenManga = { onOpenSource(source) },
+									)
+									SourceDivider()
+								}
+							}
+							item { Spacer(Modifier.height(12.dp)) }
 						}
-						items(mihonSources, key = LibrarySourceOption::key) { source ->
-							SourceCheckboxRow(
-								source = source,
-								imageLoader = imageLoader,
-								isChecked = source.key in state.selectedSources,
-								onToggle = { onToggle(source.key) },
-								onOpenManga = { onOpenSource(source) },
-							)
-							SourceDivider()
-						}
+						PinnedHeader(pinnedHeader) { index -> sectionHeader(index, 8.dp) }
+						val context = LocalContext.current
+						ComposeFastScroller(
+							listState = listState,
+							sectionTitleAt = { index ->
+								val hasInstalled = mihonSources.isNotEmpty() && index >= installedIndex
+								context.getString(if (hasInstalled) R.string.installed else R.string.recommended)
+							},
+							pinnedHeader = pinnedHeader,
+						)
 					}
-					item { Spacer(Modifier.height(12.dp)) }
 				}
 			}
 			if (isBusy) {
@@ -575,11 +595,14 @@ private fun TargetList(
 			}
 		}
 	}
+	val scrollState = rememberScrollState()
+	val sections = remember { ScrollSections() }
 	Column(
 		modifier = Modifier
 			.fillMaxSize()
 			.nestedScroll(rememberNestedScrollInteropConnection())
-			.verticalScroll(rememberScrollState()),
+			.verticalScroll(scrollState)
+			.then(sections.content),
 	) {
 		Row(
 			modifier = Modifier
@@ -622,6 +645,7 @@ private fun TargetList(
 				val slide = rememberReorderSlide(index, rowPitch, isDragging)
 				Column(
 					modifier = Modifier
+						.scrollSection(target.title, sections)
 						.zIndex(if (isDragging) 1f else 0f)
 						.graphicsLayer {
 							translationY = if (isDragging) dragOffset else slide.floatValue
@@ -635,7 +659,7 @@ private fun TargetList(
 							.fillMaxWidth()
 							.heightIn(min = 64.dp)
 							.clickable { onToggle(target.name) }
-							.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+							.padding(start = 16.dp, end = ListMarginEnd, top = 8.dp, bottom = 8.dp),
 						verticalAlignment = Alignment.CenterVertically,
 					) {
 						SourceIcon(title = target.title, source = target.source, iconUrl = null, imageLoader = imageLoader)
@@ -670,6 +694,7 @@ private fun TargetList(
 		}
 		Spacer(Modifier.height(12.dp))
 	}
+	ComposeFastScroller(scrollState, bottomContentPadding = 12.dp, sectionTitleAt = sections::titleAt)
 }
 
 /** Step 3 (manual): every entry with the match picked for it; tap one to change or skip it. */
@@ -720,24 +745,28 @@ private fun ReviewList(
 			}
 			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 		}
-		LazyColumn(
-			modifier = Modifier
-				.fillMaxSize()
-				.nestedScroll(rememberNestedScrollInteropConnection()),
-		) {
-			items(state.visibleReview, key = { it.seed.id }) { item ->
-				ReviewRow(
-					item = item,
-					imageLoader = imageLoader,
-					onClick = { onPick(item) },
-					onPreview = onPreview,
-					onSkip = { onSkip(item) },
-					onMigrateNow = { onMigrateNow(item) },
-					enabled = !state.isMigrating,
-				)
-				SourceDivider()
+		val listState = rememberLazyListState()
+		ScrollbarBox(listState, sectionTitleAt = { state.visibleReview.getOrNull(it)?.seed?.title }) {
+			LazyColumn(
+				state = listState,
+				modifier = Modifier
+					.fillMaxSize()
+					.nestedScroll(rememberNestedScrollInteropConnection()),
+			) {
+				items(state.visibleReview, key = { it.seed.id }) { item ->
+					ReviewRow(
+						item = item,
+						imageLoader = imageLoader,
+						onClick = { onPick(item) },
+						onPreview = onPreview,
+						onSkip = { onSkip(item) },
+						onMigrateNow = { onMigrateNow(item) },
+						enabled = !state.isMigrating,
+					)
+					SourceDivider()
+				}
+				item { Spacer(Modifier.height(12.dp)) }
 			}
-			item { Spacer(Modifier.height(12.dp)) }
 		}
 	}
 }
@@ -932,7 +961,7 @@ internal fun SourceSectionHeader(
 	title: String,
 	isChecked: Boolean? = null,
 	onToggle: (() -> Unit)? = null,
-	topPadding: androidx.compose.ui.unit.Dp = 8.dp,
+	topPadding: Dp = 8.dp,
 ) {
 	Row(
 		modifier = Modifier

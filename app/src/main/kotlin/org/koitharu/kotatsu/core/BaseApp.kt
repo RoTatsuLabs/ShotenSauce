@@ -53,7 +53,6 @@ import org.koitharu.kotatsu.local.data.index.LocalMangaIndex
 import org.koitharu.kotatsu.local.domain.model.LocalManga
 import org.koitharu.kotatsu.mihon.ExtensionCrashGuard
 import org.koitharu.kotatsu.parsers.util.suspendlazy.getOrNull
-import org.koitharu.kotatsu.scrobbling.discord.data.DiscordRpcManager
 import org.koitharu.kotatsu.secret.SecretSpace
 import org.koitharu.kotatsu.settings.compose.DropSauceFonts
 import org.koitharu.kotatsu.settings.work.WorkScheduleManager
@@ -133,7 +132,6 @@ open class BaseApp : Application(), Configuration.Provider {
 		appLogger.setEnabled(settings.isVerboseLoggingEnabled)
 		// Keep default platform security provider.
 		setupActivityLifecycleCallbacks()
-		DiscordRpcManager.trackActivities(this)
 		processLifecycleScope.launch(Dispatchers.IO) {
 			ensureLinksAliasEnabled()
 			cleanupDownloadedExtensionApks()

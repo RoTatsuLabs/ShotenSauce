@@ -61,6 +61,10 @@ suspend fun WorkManager.awaitUniqueWorkInfoByName(name: String): List<WorkInfo> 
 	return getWorkInfosForUniqueWork(name).await()
 }
 
+/** Whether the unique work called [name] is running or waiting to run. */
+suspend fun WorkManager.isUniqueWorkActive(name: String): Boolean =
+	awaitUniqueWorkInfoByName(name).any { !it.state.isFinished }
+
 @SuppressLint("RestrictedApi")
 suspend fun WorkManager.awaitUpdateWork(request: WorkRequest): WorkManager.UpdateResult {
 	return updateWork(request).await()
@@ -74,6 +78,25 @@ suspend fun WorkManager.getWorkSpec(id: UUID): WorkSpec? = suspendCoroutine { co
 			cont.resume(spec)
 		} catch (e: Exception) {
 			cont.resumeWithException(e)
+		}
+	}
+}
+
+@SuppressLint("RestrictedApi")
+suspend fun WorkManager.getWorkSpecs(ids: Collection<UUID>): Map<UUID, WorkSpec> {
+	if (ids.isEmpty()) return emptyMap()
+	return suspendCoroutine { cont ->
+		workManagerImpl.workTaskExecutor.executeOnTaskThread {
+			try {
+				val dao = workManagerImpl.workDatabase.workSpecDao()
+				val result = HashMap<UUID, WorkSpec>(ids.size)
+				for (id in ids) {
+					dao.getWorkSpec(id.toString())?.let { result[id] = it }
+				}
+				cont.resume(result)
+			} catch (e: Exception) {
+				cont.resumeWithException(e)
+			}
 		}
 	}
 }

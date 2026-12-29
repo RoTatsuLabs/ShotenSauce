@@ -1,14 +1,16 @@
 package org.koitharu.kotatsu.settings
 
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.expandVertically
 import android.net.Uri
 import androidx.compose.runtime.mutableIntStateOf
 import android.content.Intent
 import android.os.Bundle
 import android.text.format.Formatter
 import android.widget.Toast
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,9 +23,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -42,7 +42,6 @@ import org.koitharu.kotatsu.secret.SecretImporter
 import org.koitharu.kotatsu.secret.SecretSpace
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.InfoSettingsItem
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.MultiChoiceDialog
@@ -77,48 +76,40 @@ class SecretSettingsFragment : BaseComposeSettingsFragment(R.string.secret_space
 		ActivityResultContracts.OpenDocument(),
 	) { uri -> uri?.let(::importBackup) ?: clearPassword() }
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val info by isHelpVisible.collectAsState()
-				SecretScreen(
-					isInfoOpen = info,
-					onImportFromMain = ::importFromMain,
-					onChangePin = { SecretGate.changePin(requireActivity()) },
-					onChangeCode = { SecretGate.changeCode(requireActivity()) },
-					onUnlockMethod = { SecretGate.setBiometric(requireActivity(), it) },
-					onLockNow = { SecretSpace.leave(requireActivity()) },
-					onDelete = { SecretGate.deleteSpace(requireActivity()) },
-					onDuress = { SecretGate.duressPin(requireActivity(), it) },
-					onShowLog = { SecretGate.showLog(requireActivity(), it) },
-					onExport = {
-						SecretGate.askPassword(requireActivity(), confirm = true) { password ->
+	@Composable
+	override fun Content() {
+		val info by isHelpVisible.collectAsState()
+		SecretScreen(
+			isInfoOpen = info,
+			onImportFromMain = ::importFromMain,
+			onChangePin = { SecretGate.changePin(requireActivity()) },
+			onChangeCode = { SecretGate.changeCode(requireActivity()) },
+			onUnlockMethod = { SecretGate.setBiometric(requireActivity(), it) },
+			onLockNow = { SecretSpace.leave(requireActivity()) },
+			onDelete = { SecretGate.deleteSpace(requireActivity()) },
+			onDuress = { SecretGate.duressPin(requireActivity(), it) },
+			onShowLog = { SecretGate.showLog(requireActivity(), it) },
+			onExport = {
+				SecretGate.askPassword(requireActivity(), confirm = true) { password ->
+					backupPassword = password
+					exportLauncher.launch("shotensauce-secret.ssbk")
+				}
+			},
+			autoRevision = autoRevision.intValue,
+			onAutoBackup = ::onAutoBackup,
+			onImport = {
+				MaterialAlertDialogBuilder(requireContext())
+					.setMessage(R.string.secret_backup_import_confirm)
+					.setNegativeButton(android.R.string.cancel, null)
+					.setPositiveButton(android.R.string.ok) { _, _ ->
+						SecretGate.askPassword(requireActivity(), confirm = false) { password ->
 							backupPassword = password
-							exportLauncher.launch("shotensauce-secret.ssbk")
+							importLauncher.launch(arrayOf("*/*"))
 						}
-					},
-					autoRevision = autoRevision.intValue,
-					onAutoBackup = ::onAutoBackup,
-					onImport = {
-						MaterialAlertDialogBuilder(requireContext())
-							.setMessage(R.string.secret_backup_import_confirm)
-							.setNegativeButton(android.R.string.cancel, null)
-							.setPositiveButton(android.R.string.ok) { _, _ ->
-								SecretGate.askPassword(requireActivity(), confirm = false) { password ->
-									backupPassword = password
-									importLauncher.launch(arrayOf("*/*"))
-								}
-							}
-							.show()
-					},
-				)
-			}
-		}
+					}
+					.show()
+			},
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -311,7 +302,12 @@ private fun SecretScreen(
 	}
 	SettingsScaffold {
 		item {
-			AnimatedVisibility(visible = isInfoOpen) {
+			AnimatedVisibility(
+				visible = isInfoOpen,
+				// A list item is no Column, so without these it grows out of a corner
+				enter = expandVertically() + fadeIn(),
+				exit = shrinkVertically() + fadeOut(),
+			) {
 				InfoBlock(text = stringResource(R.string.secret_info))
 			}
 		}

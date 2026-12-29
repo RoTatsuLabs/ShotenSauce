@@ -1,12 +1,10 @@
 package org.koitharu.kotatsu.scrobbling.bulk
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
@@ -19,17 +17,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -38,7 +35,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,9 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -61,7 +55,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.MenuProvider
-import androidx.core.view.updatePadding
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -69,7 +62,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import com.google.android.material.appbar.AppBarLayout
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -79,13 +71,18 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
+import org.koitharu.kotatsu.core.ui.list.PinnedHeader
+import org.koitharu.kotatsu.core.ui.list.PinnedSection
+import org.koitharu.kotatsu.core.ui.list.clipBelowPinnedHeader
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ScrollbarBox
+import org.koitharu.kotatsu.core.ui.list.rememberPinnedHeaderState
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.explore.ui.PagerSwitcherPill
 import org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter
-import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackItem.LinkState
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackItem.Match
 import org.koitharu.kotatsu.scrobbling.bulk.BulkTrackState.Phase
@@ -93,7 +90,7 @@ import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.scrobbling.common.ui.showUnlinkTrackerDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
+import org.koitharu.kotatsu.settings.compose.BottomActionBar
 import org.koitharu.kotatsu.settings.sources.migration.SourceDivider
 import org.koitharu.kotatsu.settings.sources.migration.SourceSectionHeader
 import javax.inject.Inject
@@ -113,61 +110,43 @@ class BulkTrackFragment : BaseComposeSettingsFragment(R.string.bulk_track) {
 	@Inject
 	lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val state by viewModel.state.collectAsStateWithLifecycle()
-				val isInfoVisible by viewModel.isInfoVisible.collectAsStateWithLifecycle()
-				BulkTrackScreen(
-					state = state,
-					isInfoVisible = isInfoVisible,
-					imageLoader = imageLoader,
-					actions = object : BulkTrackActions {
-						override fun toggleCategory(id: Long) = viewModel.toggleCategory(id)
-						override fun toggleAllCategories() = viewModel.toggleAllCategories()
-						override fun pickTracker(service: ScrobblerService) = viewModel.selectService(service)
+	@Composable
+	override fun Content() {
+		val state by viewModel.state.collectAsStateWithLifecycle()
+		val isInfoVisible by viewModel.isInfoVisible.collectAsStateWithLifecycle()
+		BulkTrackScreen(
+			state = state,
+			isInfoVisible = isInfoVisible,
+			imageLoader = imageLoader,
+			actions = object : BulkTrackActions {
+				override fun toggleCategory(id: Long) = viewModel.toggleCategory(id)
+				override fun toggleAllCategories() = viewModel.toggleAllCategories()
+				override fun pickTracker(service: ScrobblerService) = viewModel.selectService(service)
 
-						override fun toggleItem(item: BulkTrackItem) {
-							viewModel.toggleItem(item)
-						}
+				override fun toggleItem(item: BulkTrackItem) {
+					viewModel.toggleItem(item)
+				}
 
-						override fun openItem(item: BulkTrackItem) {
-							viewModel.openItem(item)
-						}
+				override fun openItem(item: BulkTrackItem) {
+					viewModel.openItem(item)
+				}
 
-						override fun unlinkItem(item: BulkTrackItem, service: ScrobblerService) {
-							showUnlinkTrackerDialog(requireContext(), service, removeByDefault = item.isNew) {
-								viewModel.unlink(item, removeFromList = it)
-							}
-						}
+				override fun unlinkItem(item: BulkTrackItem, service: ScrobblerService) {
+					showUnlinkTrackerDialog(requireContext(), service, removeByDefault = item.isNew) {
+						viewModel.unlink(item, removeFromList = it)
+					}
+				}
 
-						override fun primaryAction() = onPrimaryAction()
-					},
-				)
-			}
-		}
+				override fun primaryAction() = onPrimaryAction()
+			},
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
 		super.onViewCreated(view, savedInstanceState)
-		// Same as Migrate extensions: keep the bottom button on screen while the appbar is expanded
-		val appBar = (requireActivity() as AppBarOwner).appBar
-		val offsetListener = AppBarLayout.OnOffsetChangedListener { bar, verticalOffset ->
-			view.updatePadding(bottom = bar.totalScrollRange + verticalOffset)
-			// Moved mid-layout (snapping back, the list resizing), the new padding would otherwise wait for the
-			// next scroll, leaving the bottom button pushed partly off screen
-			if (view.isInLayout) view.post { view.requestLayout() }
-		}
-		appBar.addOnOffsetChangedListener(offsetListener)
+		keepBottomOnScreen(view)
 		viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
 			override fun onResume(owner: LifecycleOwner) = viewModel.onResume()
-
-			override fun onDestroy(owner: LifecycleOwner) = appBar.removeOnOffsetChangedListener(offsetListener)
 		})
 		viewModel.onOpenSheet.observeEvent(viewLifecycleOwner) { (manga, service) ->
 			router.showScrobblingSelectorSheet(manga, service, isBulkPick = true)
@@ -237,16 +216,8 @@ class BulkTrackFragment : BaseComposeSettingsFragment(R.string.bulk_track) {
 	/** Only for a session whose tracker was signed out halfway: new sessions just list signed-in trackers. */
 	private fun signIn(service: ScrobblerService) {
 		val context = context ?: return
-		showConfirmDialog(
-			context = context,
-			icon = if (service.isBitmapIcon) R.drawable.ic_sync else service.iconResId,
-			title = context.getString(service.titleResId),
-			message = context.getString(R.string.scrobbler_auth_intro, context.getString(service.titleResId)),
-			confirmLabel = context.getString(R.string.sign_in),
-		) {
-			scrobblerAuthHelper.startAuth(context, service).onFailure {
-				Toast.makeText(context, it.getDisplayMessage(resources), Toast.LENGTH_LONG).show()
-			}
+		scrobblerAuthHelper.confirmAuth(context, service) {
+			Toast.makeText(context, it.getDisplayMessage(resources), Toast.LENGTH_LONG).show()
 		}
 	}
 
@@ -317,58 +288,77 @@ private fun BulkTrackScreen(
 
 @Composable
 private fun SetupPage(state: BulkTrackUiState, actions: BulkTrackActions) {
-	LazyColumn(
-		modifier = Modifier
-			.fillMaxSize()
-			.nestedScroll(rememberNestedScrollInteropConnection()),
-	) {
-		// The tracker list is short, so it goes first: a long category list can't push it out of sight
-		item { SourceSectionHeader(title = stringResource(R.string.tracking)) }
-		if (state.trackers.isEmpty()) {
-			item {
-				Text(
-					text = stringResource(R.string.bulk_track_no_trackers),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-				)
-			}
-		}
-		items(state.trackers, key = { it.service.id }) { tracker ->
-			SetupRow(
-				title = stringResource(tracker.service.titleResId),
-				subtitle = if (tracker.toLink == 0) {
-					stringResource(R.string.bulk_track_all_linked)
-				} else {
-					pluralStringResource(R.plurals.bulk_track_to_link, tracker.toLink, tracker.toLink)
-				},
-				icon = tracker.service,
-				onClick = { actions.pickTracker(tracker.service) },
-			) {
-				RadioButton(selected = tracker.service == state.selectedService, onClick = null)
-			}
-			SourceDivider()
-		}
-		item {
+	val categoriesIndex = 1 + state.trackers.size.coerceAtLeast(1)
+	val sectionHeader = @Composable { index: Int, topPadding: Dp ->
+		if (index == categoriesIndex) {
 			SourceSectionHeader(
 				title = stringResource(R.string.categories),
 				isChecked = state.categories.isNotEmpty() &&
 					state.selectedCategories.containsAll(state.categories.map { it.id }),
 				onToggle = actions::toggleAllCategories,
-				topPadding = 16.dp,
+				topPadding = topPadding,
 			)
+		} else {
+			SourceSectionHeader(title = stringResource(R.string.tracking), topPadding = topPadding)
 		}
-		items(state.categories, key = { it.id }) { category ->
-			SetupRow(
-				title = category.title,
-				subtitle = pluralStringResource(R.plurals.bulk_track_titles, category.count, category.count),
-				onClick = { actions.toggleCategory(category.id) },
-			) {
-				Checkbox(checked = category.id in state.selectedCategories, onCheckedChange = null)
+	}
+	val listState = rememberLazyListState()
+	val pinnedHeader = rememberPinnedHeaderState(
+		listState,
+		listOf(PinnedSection(0), PinnedSection(categoriesIndex, topGap = 8.dp)),
+	)
+	Box(Modifier.fillMaxSize().nestedScroll(rememberNestedScrollInteropConnection())) {
+		LazyColumn(
+			state = listState,
+			modifier = Modifier.fillMaxSize().clipBelowPinnedHeader(pinnedHeader, radius = 0.dp),
+		) {
+			// The tracker list is short, so it goes first: a long category list can't push it out of sight
+			item { sectionHeader(0, 8.dp) }
+			if (state.trackers.isEmpty()) {
+				item {
+					Text(
+						text = stringResource(R.string.bulk_track_no_trackers),
+						style = MaterialTheme.typography.bodyMedium,
+						color = MaterialTheme.colorScheme.onSurfaceVariant,
+						modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+					)
+				}
 			}
-			SourceDivider()
+			items(state.trackers, key = { it.service.id }) { tracker ->
+				SetupRow(
+					title = stringResource(tracker.service.titleResId),
+					subtitle = if (tracker.toLink == 0) {
+						stringResource(R.string.bulk_track_all_linked)
+					} else {
+						pluralStringResource(R.plurals.bulk_track_to_link, tracker.toLink, tracker.toLink)
+					},
+					icon = tracker.service,
+					onClick = { actions.pickTracker(tracker.service) },
+				) {
+					RadioButton(selected = tracker.service == state.selectedService, onClick = null)
+				}
+				SourceDivider()
+			}
+			item { sectionHeader(categoriesIndex, 16.dp) }
+			items(state.categories, key = { it.id }) { category ->
+				SetupRow(
+					title = category.title,
+					subtitle = pluralStringResource(R.plurals.bulk_track_titles, category.count, category.count),
+					onClick = { actions.toggleCategory(category.id) },
+				) {
+					Checkbox(checked = category.id in state.selectedCategories, onCheckedChange = null)
+				}
+				SourceDivider()
+			}
+			item { Spacer(Modifier.height(12.dp)) }
 		}
-		item { Spacer(Modifier.height(12.dp)) }
+		PinnedHeader(pinnedHeader) { index -> sectionHeader(index, 8.dp) }
+		val context = LocalContext.current
+		ComposeFastScroller(
+			listState = listState,
+			sectionTitleAt = { context.getString(if (it >= categoriesIndex) R.string.categories else R.string.tracking) },
+			pinnedHeader = pinnedHeader,
+		)
 	}
 }
 
@@ -456,27 +446,31 @@ private fun ResultsPage(state: BulkTrackUiState, imageLoader: ImageLoader, actio
 					)
 				}
 			} else {
-				LazyColumn(
-					modifier = Modifier
-						.fillMaxSize()
-						.nestedScroll(rememberNestedScrollInteropConnection()),
-				) {
-					items(items, key = { it.mangaId }) { item ->
-						ResultRow(
-							item = item,
-							imageLoader = imageLoader,
-							isLocked = state.isLinking,
-							onClick = { actions.openItem(item) },
-							onToggle = { actions.toggleItem(item) },
-							onUnlink = { actions.unlinkItem(item, service) },
-						)
-						// Full width: the rows start with a cover, not an icon to indent past
-						HorizontalDivider(
-							modifier = Modifier.padding(horizontal = 16.dp),
-							color = MaterialTheme.colorScheme.outlineVariant,
-						)
+				val listState = rememberLazyListState()
+				ScrollbarBox(listState, sectionTitleAt = { items.getOrNull(it)?.title }) {
+					LazyColumn(
+						state = listState,
+						modifier = Modifier
+							.fillMaxSize()
+							.nestedScroll(rememberNestedScrollInteropConnection()),
+					) {
+						items(items, key = { it.mangaId }) { item ->
+							ResultRow(
+								item = item,
+								imageLoader = imageLoader,
+								isLocked = state.isLinking,
+								onClick = { actions.openItem(item) },
+								onToggle = { actions.toggleItem(item) },
+								onUnlink = { actions.unlinkItem(item, service) },
+							)
+							// Full width: the rows start with a cover, not an icon to indent past
+							HorizontalDivider(
+								modifier = Modifier.padding(horizontal = 16.dp),
+								color = MaterialTheme.colorScheme.outlineVariant,
+							)
+						}
+						item { Spacer(Modifier.height(12.dp)) }
 					}
-					item { Spacer(Modifier.height(12.dp)) }
 				}
 			}
 		}
@@ -675,32 +669,10 @@ private fun BottomBar(state: BulkTrackUiState, actions: BulkTrackActions) {
 		linkCount > 0 -> pluralStringResource(R.plurals.bulk_track_link_button, linkCount, linkCount)
 		else -> stringResource(R.string.done)
 	}
-	val isEnabled = !state.isSetup || (state.selectedTracker?.toLink ?: 0) > 0
-	Surface(
-		tonalElevation = 3.dp,
-		shadowElevation = 6.dp,
-		color = MaterialTheme.colorScheme.surfaceContainer,
-	) {
-		Column(modifier = Modifier.navigationBarsPadding()) {
-			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-			Button(
-				onClick = actions::primaryAction,
-				enabled = isEnabled,
-				colors = if (isStop) {
-					ButtonDefaults.buttonColors(
-						containerColor = MaterialTheme.colorScheme.error,
-						contentColor = MaterialTheme.colorScheme.onError,
-					)
-				} else {
-					ButtonDefaults.buttonColors()
-				},
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(horizontal = 16.dp, vertical = 12.dp)
-					.height(52.dp),
-			) {
-				Text(label)
-			}
-		}
-	}
+	BottomActionBar(
+		label = label,
+		onClick = actions::primaryAction,
+		enabled = !state.isSetup || (state.selectedTracker?.toLink ?: 0) > 0,
+		isStop = isStop,
+	)
 }

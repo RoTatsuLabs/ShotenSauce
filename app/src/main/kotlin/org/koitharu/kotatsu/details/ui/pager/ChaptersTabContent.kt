@@ -46,7 +46,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,9 +58,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.isSecondaryPressed
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -78,7 +74,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
 import org.koitharu.kotatsu.R
+import androidx.compose.foundation.layout.BoxScope
+import org.koitharu.kotatsu.core.ui.compose.onSecondaryClick
+import org.koitharu.kotatsu.core.ui.list.PinnedHeader
+import org.koitharu.kotatsu.core.ui.list.PinnedHeaderState
+import org.koitharu.kotatsu.core.ui.list.PinnedSection
+import org.koitharu.kotatsu.core.ui.list.clipBelowPinnedHeader
 import org.koitharu.kotatsu.core.ui.list.fastscroll.ComposeFastScroller
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
+import org.koitharu.kotatsu.core.ui.list.rememberPinnedHeaderState
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
@@ -207,13 +212,14 @@ internal fun ChaptersTabContent(
 						onBranchSelected(option.titleText)
 					}
 				},
-				startPadding = startInset + 16.dp,
-				endPadding = endInset + 16.dp,
+				startPadding = startInset + ListMarginStart,
+				endPadding = endInset + ListMarginEnd,
 				topPadding = 2.dp,
 				bottomPadding = 8.dp,
 			)
 		}
 
+		val sections = rememberSheetSections(items)
 		Box(
 			modifier = Modifier
 				.weight(1f)
@@ -222,18 +228,21 @@ internal fun ChaptersTabContent(
 				.nestedScroll(nestedScrollInterop),
 		) {
 			if (isGridView) {
+				val pinnedHeader = rememberPinnedHeaderState(gridState, sections)
 				LazyVerticalGrid(
 					columns = GridCells.Fixed(gridColumns),
 					state = gridState,
 					contentPadding = PaddingValues(
-						start = startInset + 16.dp,
-						end = endInset + 16.dp,
+						start = startInset + ListMarginStart,
+						end = endInset + ListMarginEnd,
 						top = 4.dp,
 						bottom = bottomPad,
 					),
 					horizontalArrangement = Arrangement.spacedBy(8.dp),
 					verticalArrangement = Arrangement.spacedBy(8.dp),
-					modifier = Modifier.fillMaxSize(),
+					modifier = Modifier
+						.fillMaxSize()
+						.clipBelowPinnedHeader(pinnedHeader, ChapterGridTileCorner, startInset + ListMarginStart, endInset + ListMarginEnd),
 				) {
 					items(
 						count = items.size,
@@ -266,16 +275,17 @@ internal fun ChaptersTabContent(
 					}
 				}
 
+				PinnedSheetHeader(pinnedHeader, items, startInset + ListMarginStart + 4.dp, endInset + ListMarginEnd + 4.dp)
 				ComposeFastScroller(
 					gridState = gridState,
 					totalItemsCount = items.size,
 					sectionTitleAt = { targetIndex -> findChapterSectionTitle(items, targetIndex, context) },
-					topContentPadding = 4.dp,
-					bottomContentPadding = bottomPad,
+					pinnedHeader = pinnedHeader,
 					endInset = endInset,
 					enabled = items.isNotEmpty(),
 				)
 			} else {
+				val pinnedHeader = rememberPinnedHeaderState(listState, sections)
 				LazyColumn(
 					state = listState,
 					contentPadding = PaddingValues(
@@ -284,7 +294,9 @@ internal fun ChaptersTabContent(
 						top = 4.dp,
 						bottom = bottomPad,
 					),
-					modifier = Modifier.fillMaxSize(),
+					modifier = Modifier
+						.fillMaxSize()
+						.clipBelowPinnedHeader(pinnedHeader, ChapterSelectionCorner, startInset + ListMarginStart, endInset + ListMarginEnd),
 				) {
 					items(
 						count = items.size,
@@ -323,12 +335,12 @@ internal fun ChaptersTabContent(
 					}
 				}
 
+				PinnedSheetHeader(pinnedHeader, items, startInset + 20.dp, endInset + 20.dp)
 				ComposeFastScroller(
 					listState = listState,
 					totalItemsCount = items.size,
 					sectionTitleAt = { targetIndex -> findChapterSectionTitle(items, targetIndex, context) },
-					topContentPadding = 4.dp,
-					bottomContentPadding = bottomPad,
+					pinnedHeader = pinnedHeader,
 					endInset = endInset,
 					enabled = items.isNotEmpty(),
 				)
@@ -370,9 +382,6 @@ private fun ChapterListRow(
 ) {
 	val context = LocalContext.current
 	val colors = MaterialTheme.colorScheme
-	val haptic = rememberHapticEffect()
-	val currentOnLongClick by rememberUpdatedState(onLongClick)
-	val interactionSource = remember { MutableInteractionSource() }
 
 	val title = remember(item.chapter.id, item.chapter.title, item.chapter.number) {
 		item.getTitle(context.resources)
@@ -409,34 +418,7 @@ private fun ChapterListRow(
 				fillColor = selectionFill,
 				strokeColor = selectionStroke,
 			)
-			.pointerInput(item.chapter.id) {
-				awaitPointerEventScope {
-					while (true) {
-						val event = awaitPointerEvent()
-						if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-							event.changes.forEach { it.consume() }
-							currentOnLongClick()
-						}
-					}
-				}
-			}
-			.combinedClickable(
-				interactionSource = interactionSource,
-				indication = null,
-				hapticFeedbackEnabled = false,
-				onClick = onClick,
-				onLongClick = {
-					haptic(HapticEffect.LONG_PRESS)
-					onLongClick()
-				},
-			)
-			.then(
-				if (!isSelecting && !isSelected) {
-					Modifier.indication(interactionSource, LocalIndication.current)
-				} else {
-					Modifier
-				},
-			)
+			.sheetItemClick(item.chapter.id, isSelecting || isSelected, onClick, onLongClick)
 			.padding(horizontal = 20.dp, vertical = 10.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
@@ -589,6 +571,30 @@ private fun Modifier.drawMergedChapterSelection(
 	}
 }
 
+/** Taps of a chapter, page or bookmark. No ripple in select mode: the item's selected look answers the tap. */
+@Composable
+internal fun Modifier.sheetItemClick(
+	key: Any,
+	isSelecting: Boolean,
+	onClick: () -> Unit,
+	onLongClick: () -> Unit,
+): Modifier {
+	val haptic = rememberHapticEffect()
+	val interactionSource = remember { MutableInteractionSource() }
+	return onSecondaryClick(key, onLongClick)
+		.combinedClickable(
+			interactionSource = interactionSource,
+			indication = null,
+			hapticFeedbackEnabled = false,
+			onClick = onClick,
+			onLongClick = {
+				haptic(HapticEffect.LONG_PRESS)
+				onLongClick()
+			},
+		)
+		.then(if (isSelecting) Modifier else Modifier.indication(interactionSource, LocalIndication.current))
+}
+
 @Composable
 private fun ChapterGridTile(
 	item: ChapterListItem,
@@ -598,9 +604,6 @@ private fun ChapterGridTile(
 	onLongClick: () -> Unit,
 ) {
 	val colors = MaterialTheme.colorScheme
-	val haptic = rememberHapticEffect()
-	val currentOnLongClick by rememberUpdatedState(onLongClick)
-	val interactionSource = remember { MutableInteractionSource() }
 	val shape = RoundedCornerShape(ChapterGridTileCorner)
 
 	val containerColor = when {
@@ -640,34 +643,7 @@ private fun ChapterGridTile(
 					Modifier
 				},
 			)
-			.pointerInput(item.chapter.id) {
-				awaitPointerEventScope {
-					while (true) {
-						val event = awaitPointerEvent()
-						if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-							event.changes.forEach { it.consume() }
-							currentOnLongClick()
-						}
-					}
-				}
-			}
-			.combinedClickable(
-				interactionSource = interactionSource,
-				indication = null,
-				hapticFeedbackEnabled = false,
-				onClick = onClick,
-				onLongClick = {
-					haptic(HapticEffect.LONG_PRESS)
-					onLongClick()
-				},
-			)
-			.then(
-				if (!isSelecting && !isSelected) {
-					Modifier.indication(interactionSource, LocalIndication.current)
-				} else {
-					Modifier
-				},
-			),
+			.sheetItemClick(item.chapter.id, isSelecting || isSelected, onClick, onLongClick),
 	) {
 		Text(
 			text = item.chapter.numberString() ?: "?",
@@ -718,6 +694,29 @@ private fun ChapterGridTile(
 					)
 				}
 			}
+		}
+	}
+}
+
+/** Where the volume and chapter titles of a sheet's list are, for [PinnedSheetHeader]. */
+@Composable
+internal fun rememberSheetSections(items: List<ListModel>): List<PinnedSection> = remember(items) {
+	items.mapIndexedNotNull { index, item ->
+		if (item is ListHeader) PinnedSection(index, topGap = if (index == 0) 0.dp else 10.dp) else null
+	}
+}
+
+@Composable
+internal fun BoxScope.PinnedSheetHeader(
+	state: PinnedHeaderState,
+	items: List<ListModel>,
+	startPadding: Dp,
+	endPadding: Dp,
+) {
+	val context = LocalContext.current
+	PinnedHeader(state, Modifier.padding(start = startPadding, end = endPadding)) { index ->
+		(items.getOrNull(index) as? ListHeader)?.let {
+			SheetSectionHeader(title = it.getText(context).toString(), isFirst = true, horizontalPadding = 0.dp)
 		}
 	}
 }
@@ -849,12 +848,7 @@ private fun chapterModelType(model: ListModel, isGrid: Boolean): String = when (
 }
 
 private fun findChapterSectionTitle(items: List<ListModel>, position: Int, context: Context): String? {
-	val clamped = position.coerceIn(0, items.lastIndex.coerceAtLeast(0))
-	for (i in clamped downTo 0) {
-		val item = items.getOrNull(i)
-		if (item is ListHeader) {
-			return item.getText(context)?.toString()
-		}
-	}
-	return (items.getOrNull(clamped) as? ChapterListItem)?.chapter?.numberString()?.let { "#$it" }
+	val volume = (position downTo 0).firstNotNullOfOrNull { items.getOrNull(it) as? ListHeader }?.getText(context)
+	val chapter = (items.getOrNull(position) as? ChapterListItem)?.chapter?.numberString()?.let { "#$it" }
+	return listOfNotNull(volume, chapter).joinToString(" • ")
 }

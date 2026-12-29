@@ -97,13 +97,13 @@ import org.koitharu.kotatsu.scrobbling.common.ui.config.ScrobblerConfigActivity
 import org.koitharu.kotatsu.scrobbling.common.ui.selector.ScrobblingSelectorSheet
 import org.koitharu.kotatsu.search.domain.SearchKind
 import org.koitharu.kotatsu.search.ui.MangaListActivity
+import org.koitharu.kotatsu.search.ui.OpenLinkActivity
 import org.koitharu.kotatsu.search.ui.multi.SearchActivity
 import org.koitharu.kotatsu.settings.SettingsActivity
 import org.koitharu.kotatsu.settings.about.AppUpdateActivity
 import org.koitharu.kotatsu.settings.about.changelog.WhatsNewActivity
 import org.koitharu.kotatsu.settings.override.OverrideConfigActivity
 import org.koitharu.kotatsu.settings.reader.ReaderTapGridConfigActivity
-import org.koitharu.kotatsu.settings.sources.auth.SourceAuthActivity
 import org.koitharu.kotatsu.settings.sources.catalog.SourcesCatalogActivity
 import org.koitharu.kotatsu.settings.sources.catalog.stores.ExtensionStoresActivity
 import org.koitharu.kotatsu.settings.storage.MangaDirectorySelectDialog
@@ -133,7 +133,12 @@ class AppRouter private constructor(
 
     /** Activities **/
 
-    fun openList(source: MangaSource, filter: MangaListFilter?, sortOrder: SortOrder?) {
+    fun openList(
+        source: MangaSource,
+        filter: MangaListFilter?,
+        sortOrder: SortOrder?,
+        pickImportKey: String? = null,
+    ) {
         val context = contextOrNull() ?: return
         // The extension is not installed, so the list could only ever show an
         // UnsupportedSourceException — offer the extensions catalog instead of opening it.
@@ -152,7 +157,7 @@ class AppRouter private constructor(
             )
             return
         }
-        startActivity(listIntent(context, source, filter, sortOrder))
+        startActivity(listIntent(context, source, filter, sortOrder).putExtra(KEY_PICK_IMPORT, pickImportKey))
     }
 
     fun openList(tag: MangaTag) = openList(tag.source, MangaListFilter(tags = setOf(tag)), null)
@@ -177,9 +182,9 @@ class AppRouter private constructor(
         )
     }
 
-    fun openSearch(source: MangaSource, query: String) {
+    fun openSearch(source: MangaSource, query: String, pickImportKey: String? = null) {
         breadcrumb("Search") { "${source.name} search \"$query\"" }
-        openList(source, MangaListFilter(query = query), null)
+        openList(source, MangaListFilter(query = query), null, pickImportKey)
     }
 
     fun openDetails(manga: Manga) {
@@ -193,12 +198,8 @@ class AppRouter private constructor(
         startActivity(detailsIntent(contextOrNull() ?: return, mangaId))
     }
 
-    fun openDetails(link: Uri) {
-        val context = contextOrNull() ?: return
-        startActivity(
-            Intent(context, DetailsExpressiveActivity::class.java)
-                .setData(link),
-        )
+    fun openLink(link: String) {
+        startActivity(Intent(contextOrNull() ?: return, OpenLinkActivity::class.java).setData(link.toUri()))
     }
 
     fun openReader(manga: Manga, anchor: View? = null) {
@@ -464,20 +465,8 @@ class AppRouter private constructor(
      * whatever is left over to [showFavoriteCategoriesDialog]. The sheet stays invisible and gets out
      * of the way immediately when nothing clashes, which is the usual case.
      */
-    fun showFavoriteDialog(manga: Collection<Manga>, accentColor: Int? = null) {
-        if (manga.isEmpty()) {
-            return
-        }
-        DuplicatesSheet().withArgs(1) {
-            putParcelableArrayList(
-                KEY_MANGA_LIST,
-                manga.mapTo(ArrayList(manga.size)) { ParcelableManga(it, withDescription = false) },
-            )
-            if (accentColor != null) {
-                putInt(KEY_ACCENT_COLOR, accentColor)
-            }
-        }.showDistinct()
-    }
+    fun showFavoriteDialog(manga: Collection<Manga>, accentColor: Int? = null) =
+        DuplicatesSheet().showForManga(manga, accentColor)
 
     /** Picks the category the quick-add button uses; [DefaultCategoryDialog.REQUEST_KEY] reports a pick. */
     fun showDefaultCategoryDialog() {
@@ -485,11 +474,14 @@ class AppRouter private constructor(
     }
 
     /** The category picker itself, after duplicates have been dealt with. */
-    fun showFavoriteCategoriesDialog(manga: Collection<Manga>, accentColor: Int? = null) {
+    fun showFavoriteCategoriesDialog(manga: Collection<Manga>, accentColor: Int? = null) =
+        FavoriteDialog().showForManga(manga, accentColor)
+
+    private fun DialogFragment.showForManga(manga: Collection<Manga>, accentColor: Int?) {
         if (manga.isEmpty()) {
             return
         }
-        FavoriteDialog().withArgs(1) {
+        withArgs(2) {
             putParcelableArrayList(
                 KEY_MANGA_LIST,
                 manga.mapTo(ArrayList(manga.size)) { ParcelableManga(it, withDescription = false) },
@@ -912,11 +904,6 @@ class AppRouter private constructor(
                 .putExtra(KEY_SOURCE, source.name)
         }
 
-        fun sourceAuthIntent(context: Context, source: MangaSource): Intent {
-            return Intent(context, SourceAuthActivity::class.java)
-                .putExtra(KEY_SOURCE, source.name)
-        }
-
         fun overrideEditIntent(context: Context, manga: Manga): Intent =
             Intent(context, OverrideConfigActivity::class.java)
                 .putExtra(KEY_MANGA, ParcelableManga(manga, withDescription = false))
@@ -941,7 +928,6 @@ class AppRouter private constructor(
         const val KEY_ID = "id"
         const val KEY_INDEX = "index"
         const val KEY_ACCENT_COLOR = "accent_color"
-        const val KEY_IS_BOTTOMTAB = "is_btab"
         const val KEY_KIND = "kind"
         const val KEY_LIST_SECTION = "list_section"
         const val KEY_MANGA = "manga"
@@ -968,7 +954,6 @@ class AppRouter private constructor(
         const val ACTION_READER = "${BuildConfig.APPLICATION_ID}.action.MANAGE_READER_SETTINGS"
         const val ACTION_SOURCE = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SOURCE_SETTINGS"
         const val ACTION_SOURCES = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SOURCES"
-        const val ACTION_MANAGE_DISCORD = "${BuildConfig.APPLICATION_ID}.action.MANAGE_DISCORD"
         const val ACTION_SUGGESTIONS = "${BuildConfig.APPLICATION_ID}.action.MANAGE_SUGGESTIONS"
         const val ACTION_TRACKER = "${BuildConfig.APPLICATION_ID}.action.MANAGE_TRACKER"
         const val ACTION_BULK_TRACK = "${BuildConfig.APPLICATION_ID}.action.BULK_TRACK"

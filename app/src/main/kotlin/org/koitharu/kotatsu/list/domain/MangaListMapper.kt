@@ -21,7 +21,9 @@ import org.koitharu.kotatsu.parsers.model.MangaSource as ParsersMangaSource
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.favourites.domain.FavouriteTitleIndex
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
+import org.koitharu.kotatsu.history.data.HistoryDao
 import org.koitharu.kotatsu.history.data.HistoryRepository
+import kotlin.math.ceil
 import org.koitharu.kotatsu.list.ui.model.MangaCompactListModel
 import org.koitharu.kotatsu.list.ui.model.MangaDetailedListModel
 import org.koitharu.kotatsu.list.ui.model.MangaGridModel
@@ -97,13 +99,24 @@ class MangaListMapper @Inject constructor(
 						put(mangaId, progress)
 					}
 				}
-				if (mode == ListMode.LIST) {
+				if (mode == ListMode.LIST && options.isBadgeEnabled(UNREAD)) {
 					// Compact rows also show titles that haven't been started, as "0 / N".
 					val unread = ids - rawProgress.keys
 					val counts = db.getChaptersDao().findCounts(unread)
 					unread.associateWithTo(this) { ReadingProgress(0f, counts[it] ?: 0, progressMode) }
 				}
 			}
+		} else {
+			emptyMap()
+		}
+		val lastReadMap = if (mode == ListMode.DETAILED_LIST) {
+			db.getHistoryDao().findLastReadMap(ids)
+		} else {
+			emptyMap()
+		}
+		val detailedChapterCounts = if (mode == ListMode.DETAILED_LIST) {
+			val unread = ids - lastReadMap.keys
+			if (unread.isNotEmpty()) db.getChaptersDao().findCounts(unread) else emptyMap()
 		} else {
 			emptyMap()
 		}
@@ -133,20 +146,26 @@ class MangaListMapper @Inject constructor(
 				ListMode.LIST -> MangaCompactListModel(
 					manga = item,
 					override = overrides[id],
-					subtitle = item.authors.joinToString(", "),
 					counter = counters[id] ?: 0,
 					progress = progressMap[id],
 				)
-				ListMode.DETAILED_LIST -> MangaDetailedListModel(
-					manga = item,
-					override = overrides[id],
-					counter = counters[id] ?: 0,
-					progress = progressMap[id],
-					isFavorite = id in favouriteIds,
-					isSaved = id in savedIds,
-					tags = mapTags(item.tags),
-					favouriteElsewhere = favouriteElsewhere(item, sameTitles),
-				)
+				ListMode.DETAILED_LIST -> {
+					val lastRead = lastReadMap[id]
+					MangaDetailedListModel(
+						manga = item,
+						override = overrides[id],
+						counter = counters[id] ?: 0,
+						progress = progressMap[id],
+						isFavorite = id in favouriteIds,
+						isSaved = id in savedIds,
+						tags = mapTags(item.tags),
+						favouriteElsewhere = favouriteElsewhere(item, sameTitles),
+						lastReadChapterNumber = lastRead?.resolvedChapterNumber(),
+						lastReadChapterName = lastRead?.resolvedChapterName(),
+						lastReadAt = lastRead?.updatedAt ?: 0L,
+						totalChapters = detailedChapterCounts[id] ?: 0,
+					)
+				}
 				ListMode.GRID -> MangaGridModel(
 					manga = item,
 					override = overrides[id],
@@ -249,7 +268,6 @@ class MangaListMapper @Inject constructor(
 	) = MangaCompactListModel(
 		manga = manga,
 		override = override,
-		subtitle = manga.authors.joinToString(", "),
 		counter = getCounter(manga.id),
 		progress = getProgress(manga.id, options),
 	)
@@ -259,16 +277,38 @@ class MangaListMapper @Inject constructor(
 		@Options options: Int,
 		override: MangaOverride?,
 		sameTitles: FavouriteTitleIndex.Snapshot,
-	) = MangaDetailedListModel(
-		manga = manga,
-		override = override,
-		counter = getCounter(manga.id),
-		progress = getProgress(manga.id, options),
-		isFavorite = isFavorite(manga.id, options),
-		isSaved = isSaved(manga.id, options),
-		tags = mapTags(manga.tags),
-		favouriteElsewhere = favouriteElsewhere(manga, sameTitles),
-	)
+	): MangaDetailedListModel {
+		val lastRead = db.getHistoryDao().findLastRead(manga.id)
+		val totalChapters = if (lastRead == null) {
+			db.getChaptersDao().findCounts(listOf(manga.id))[manga.id] ?: 0
+		} else {
+			0
+		}
+		return MangaDetailedListModel(
+			manga = manga,
+			override = override,
+			counter = getCounter(manga.id),
+			progress = getProgress(manga.id, options),
+			isFavorite = isFavorite(manga.id, options),
+			isSaved = isSaved(manga.id, options),
+			tags = mapTags(manga.tags),
+			favouriteElsewhere = favouriteElsewhere(manga, sameTitles),
+			lastReadChapterNumber = lastRead?.resolvedChapterNumber(),
+			lastReadChapterName = lastRead?.resolvedChapterName(),
+			lastReadAt = lastRead?.updatedAt ?: 0L,
+			totalChapters = totalChapters,
+		)
+	}
+
+	private fun HistoryDao.HistoryLastRead.resolvedChapterNumber(): Float? = when {
+		chapterNumber != null && chapterNumber > 0f -> chapterNumber
+		!chapterName.isNullOrBlank() -> null
+		chaptersCount > 0 && percent > 0f -> ceil(percent * chaptersCount - 0.01f).coerceIn(1f, chaptersCount.toFloat())
+		else -> null
+	}
+
+	private fun HistoryDao.HistoryLastRead.resolvedChapterName(): String? =
+		if (chapterNumber != null && chapterNumber > 0f) null else chapterName?.trim()?.takeIf { it.isNotEmpty() }
 
 	private suspend fun toGridModel(
 		manga: Manga,
@@ -378,16 +418,16 @@ class MangaListMapper @Inject constructor(
 	@Options
 	@SuppressLint("WrongConstant")
 	private fun getOptions(@Flags flags: Int): Int {
-		var options = settings.getMangaListBadges() or PROGRESS
+		var options = settings.getMangaListBadges() or PROGRESS or UNREAD
 		options = options and flags.inv()
 		return options
 	}
 
-	@IntDef(DEFAULTS, NO_SAVED, NO_PROGRESS, NO_FAVORITE, flag = true)
+	@IntDef(DEFAULTS, NO_SAVED, NO_FAVORITE, NO_UNREAD, flag = true)
 	@Retention(AnnotationRetention.SOURCE)
 	annotation class Flags
 
-	@IntDef(NONE, SAVED, FAVORITE, PROGRESS)
+	@IntDef(NONE, SAVED, FAVORITE, PROGRESS, UNREAD)
 	@Retention(AnnotationRetention.SOURCE)
 	private annotation class Options
 
@@ -397,10 +437,13 @@ class MangaListMapper @Inject constructor(
 		private const val SAVED = 1
 		private const val PROGRESS = 2
 		private const val FAVORITE = 4
+		private const val UNREAD = 8
 
 		const val DEFAULTS = NONE
 		const val NO_SAVED = SAVED
-		const val NO_PROGRESS = PROGRESS
 		const val NO_FAVORITE = FAVORITE
+
+		/** For lists of titles to discover: "0 / ?" would be on nearly every compact row. */
+		const val NO_UNREAD = UNREAD
 	}
 }

@@ -66,13 +66,12 @@ import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
 import org.koitharu.kotatsu.core.ui.compose.topBarIconColor
 import org.koitharu.kotatsu.core.ui.image.FaviconDrawable
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginEnd
+import org.koitharu.kotatsu.core.ui.list.fastscroll.ListMarginStart
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.main.ui.nav.DrawablePainter
 import org.koitharu.kotatsu.parsers.model.MangaSource
 
-internal val SearchGroupOuterCorner = 24.dp
-internal val SearchGroupInnerCorner = 4.dp
-internal val SearchGroupGap = 2.dp
 internal val SearchBarPillHeight = 54.dp
 internal val ActiveSearchBarHeight = 64.dp
 
@@ -107,8 +106,8 @@ fun IncognitoTextInput(
 }
 
 /**
- * Extension favicon styled identically to Explore's `SourceIcon`: edge-to-edge crop for external
- * sources, 0.8x inset for novel plugins, subtle outline container for built-ins, and letter fallback.
+ * Extension favicon of Explore and search: edge-to-edge crop for external sources, 0.8x inset for novel
+ * plugins (theirs have no border of their own), an outlined container for built-ins, and a letter fallback.
  */
 @Composable
 fun SourceFavicon(
@@ -284,6 +283,7 @@ fun SearchSectionHeader(
 	val motion = MaterialTheme.motionScheme
 	Row(
 		modifier = modifier
+			.padding(start = ListMarginStart, end = ListMarginEnd, top = 2.dp, bottom = 8.dp)
 			.fillMaxWidth()
 			.heightIn(min = 32.dp),
 		verticalAlignment = Alignment.CenterVertically,
@@ -340,32 +340,4 @@ fun SearchSectionHeader(
 			}
 		}
 	}
-}
-
-/**
- * Joined-card vertical item shape matching Explore / Feed / Settings: 24dp outer corners,
- * 4dp inner seams that soften to 14dp while pressed.
- */
-@Composable
-fun joinedListRowShape(
-	index: Int,
-	count: Int,
-	interactionSource: MutableInteractionSource,
-	outerCorner: Dp = SearchGroupOuterCorner,
-	innerCorner: Dp = SearchGroupInnerCorner,
-): Shape {
-	val isPressed by interactionSource.collectIsPressedAsState()
-	val seam by animateDpAsState(
-		targetValue = if (isPressed) 14.dp else innerCorner,
-		animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-		label = "rowSeamCorner",
-	)
-	val top = if (index == 0) outerCorner else seam
-	val bottom = if (index >= count - 1) outerCorner else seam
-	return RoundedCornerShape(
-		topStart = top,
-		topEnd = top,
-		bottomStart = bottom,
-		bottomEnd = bottom,
-	)
 }

@@ -1,9 +1,5 @@
 package org.koitharu.kotatsu.settings
 
-import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,8 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.lifecycleScope
@@ -46,7 +40,6 @@ import org.koitharu.kotatsu.reader.ui.eyeReminderDuration
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.SettingsItem
@@ -66,44 +59,36 @@ class ServicesSettingsFragment : BaseComposeSettingsFragment(R.string.services) 
 
 	private val scrobblerSummary = MutableStateFlow<Map<ScrobblerService, String?>>(emptyMap())
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		val scrobblerSummaryFlow = scrobblerSummary.asStateFlow()
-		setContent {
-			DropSauceTheme {
-				val summaries by scrobblerSummaryFlow.collectAsState()
-				ServicesScreen(
-					scrobblerSummaries = summaries,
-					onOpenTracking = {
-						(activity as? SettingsActivity)?.openFragment(
-							TrackingSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenSuggestions = {
-						(activity as? SettingsActivity)?.openFragment(
-							SuggestionsSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
-					onOpenStatistics = router::openStatistic,
-					onScrobblerClick = ::handleScrobblerClick,
-					onOpenDiscord = {
-						(activity as? SettingsActivity)?.openFragment(
-							DiscordSettingsFragment::class.java,
-							null,
-							isFromRoot = false,
-						)
-					},
+	@Composable
+	override fun Content() {
+		val scrobblerSummaryFlow = remember { scrobblerSummary.asStateFlow() }
+		val summaries by scrobblerSummaryFlow.collectAsState()
+		ServicesScreen(
+			scrobblerSummaries = summaries,
+			onOpenTracking = {
+				(activity as? SettingsActivity)?.openFragment(
+					TrackingSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
 				)
-			}
-		}
+			},
+			onOpenSuggestions = {
+				(activity as? SettingsActivity)?.openFragment(
+					SuggestionsSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+			onOpenStatistics = router::openStatistic,
+			onScrobblerClick = ::handleScrobblerClick,
+			onOpenDiscord = {
+				(activity as? SettingsActivity)?.openFragment(
+					DiscordSettingsFragment::class.java,
+					null,
+					isFromRoot = false,
+				)
+			},
+		)
 	}
 
 	override fun onResume() {
@@ -350,13 +335,12 @@ private fun ServicesScreen(
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
-			SettingsGroup(title = "External") {
+			SettingsGroup(title = stringResource(R.string.discord)) {
 				item { pos ->
 					NavigationSettingsItem(
 						title = stringResource(R.string.discord_rpc),
 						subtitle = stringResource(R.string.discord_rpc_summary),
 						icon = R.drawable.ic_discord,
-						
 						shape = pos.shape,
 						onClick = onOpenDiscord,
 					)

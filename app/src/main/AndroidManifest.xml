@@ -16,12 +16,6 @@
 		android:required="false" />
 
 	<uses-permission android:name="android.permission.INTERNET" />
-	<!-- The Discord Social SDK declares voice-call permissions that Rich Presence does not use. -->
-	<uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" tools:ignore="PermissionImpliesUnsupportedHardware" />
-	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" tools:node="remove" />
-	<uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" tools:node="remove" />
-	<uses-permission android:name="android.permission.BLUETOOTH" tools:node="remove" tools:ignore="PermissionImpliesUnsupportedHardware" />
-	<uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:node="remove" />
 	<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 	<uses-permission
 		android:name="android.permission.FOREGROUND_SERVICE"
@@ -59,24 +53,15 @@
 		</intent>
 	</queries>
 
-	<!-- Discord Social SDK: finds the Discord app, or a Custom Tab, for the OAuth2 sign-in. -->
-	<queries>
-		<package android:name="com.discord" />
-		<intent>
-			<action android:name="android.support.customtabs.action.CustomTabsService" />
-		</intent>
-		<intent>
-			<action android:name="com.discord.socialsdk.rpc.IDiscordRpcService" />
-		</intent>
-	</queries>
-
 	<application
 		android:name="org.koitharu.kotatsu.KotatsuApp"
 		android:allowBackup="true"
 		android:dataExtractionRules="@xml/data_extraction_rules"
 		android:fullBackupContent="@xml/backup_rules"
+		android:backupAgent="org.koitharu.kotatsu.backup.local.CloudBackupAgent"
 		android:banner="@drawable/tv_banner"
 		android:enableOnBackInvokedCallback="@bool/is_predictive_back_enabled"
+		android:fullBackupOnly="true"
 		android:hasFragileUserData="true"
 		android:restoreAnyVersion="true"
 		android:icon="@mipmap/ic_launcher"
@@ -808,16 +793,30 @@
 			android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
 			android:windowSoftInputMode="adjustResize" />
 		<activity
-			android:name="org.koitharu.kotatsu.settings.sources.auth.SourceAuthActivity"
-			android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
-			android:windowSoftInputMode="adjustResize" />
-		<activity
 			android:name="org.koitharu.kotatsu.favourites.ui.categories.FavouriteCategoriesActivity"
 			android:label="@string/categories" />
 
 		<activity
 			android:name="org.koitharu.kotatsu.search.ui.multi.SearchActivity"
 			android:label="@string/search" />
+		<activity
+			android:name="org.koitharu.kotatsu.search.ui.OpenLinkActivity"
+			android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
+			android:exported="true"
+			android:label="@string/search"
+			android:launchMode="singleTask"
+			android:theme="@style/Theme.Kotatsu.Transparent">
+			<!-- Sent by an extension that a tapped link of its site was opened with -->
+			<intent-filter>
+				<action android:name="eu.kanade.tachiyomi.SEARCH" />
+				<category android:name="android.intent.category.DEFAULT" />
+			</intent-filter>
+			<intent-filter>
+				<action android:name="android.intent.action.SEND" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<data android:mimeType="text/plain" />
+			</intent-filter>
+		</activity>
 		<activity
 			android:name="org.koitharu.kotatsu.main.ui.protect.ProtectActivity"
 			android:noHistory="true"
@@ -890,7 +889,13 @@
 				<data android:scheme="kotatsu" android:host="add-repo" />
 				<data android:scheme="tachiyomi" android:host="add-repo" />
 				<data android:scheme="mihon" android:host="extension-store" />
-				<!-- lnreader.app's "Add to LNReader" button: lnreader://repo/add?url=... -->
+			</intent-filter>
+			<!-- lnreader.app's "Add to LNReader" button: lnreader://repo/add?url=...
+			     On its own, as a path in a filter applies to all of its links. -->
+			<intent-filter>
+				<action android:name="android.intent.action.VIEW" />
+				<category android:name="android.intent.category.DEFAULT" />
+				<category android:name="android.intent.category.BROWSABLE" />
 				<data android:scheme="lnreader" android:host="repo" android:path="/add" />
 			</intent-filter>
 		</activity>
@@ -948,14 +953,6 @@
 				<data android:mimeType="image/*" />
 			</intent-filter>
 		</activity>
-		<!-- Runs the Discord Social SDK OAuth2 sign-in from Settings. -->
-		<activity
-			android:name="org.koitharu.kotatsu.scrobbling.discord.ui.DiscordLoginActivity"
-			android:configChanges="keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
-			android:exported="false"
-			android:label="@string/discord"
-			android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
 		<activity
 			android:name="org.koitharu.kotatsu.secret.SecretRestartActivity"
 			android:excludeFromRecents="true"
@@ -963,28 +960,6 @@
 			android:process=":secret_restart"
 			android:taskAffinity=""
 			android:theme="@android:style/Theme.Translucent.NoTitleBar" />
-
-		<!-- Social SDK: receives the OAuth2 redirect (discord-APP_ID:/authorize/callback) once the
-			user approves the request in the Discord app or browser. -->
-		<activity
-			android:name="com.discord.socialsdk.AuthenticationActivity"
-			android:exported="true"
-			android:launchMode="singleTask"
-			android:theme="@android:style/Theme.Translucent.NoTitleBar">
-			<intent-filter>
-				<action android:name="android.intent.action.VIEW" />
-
-				<category android:name="android.intent.category.DEFAULT" />
-				<category android:name="android.intent.category.BROWSABLE" />
-
-				<data android:scheme="discord-${discordAppId}" />
-			</intent-filter>
-		</activity>
-
-		<!-- The SDK's voice-call service. Rich Presence never starts it. -->
-		<service
-			android:name="com.discord.socialsdk.ForegroundService"
-			tools:node="remove" />
 
 		<service
 			android:name="androidx.work.impl.foreground.SystemForegroundService"
@@ -1100,7 +1075,6 @@
 			<intent-filter>
 				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
 				<action android:name="android.intent.action.BOOT_COMPLETED" />
-				<action android:name="android.intent.action.CONFIGURATION_CHANGED" />
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 				<action android:name="org.koitharu.kotatsu.widget.continuereading.REFRESH" />
 			</intent-filter>
@@ -1116,7 +1090,6 @@
 			<intent-filter>
 				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
 				<action android:name="android.intent.action.BOOT_COMPLETED" />
-				<action android:name="android.intent.action.CONFIGURATION_CHANGED" />
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 				<action android:name="org.koitharu.kotatsu.widget.stats.REFRESH" />
 			</intent-filter>
@@ -1132,7 +1105,6 @@
 			<intent-filter>
 				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
 				<action android:name="android.intent.action.BOOT_COMPLETED" />
-				<action android:name="android.intent.action.CONFIGURATION_CHANGED" />
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 			</intent-filter>
 			<meta-data
@@ -1147,7 +1119,6 @@
 			<intent-filter>
 				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
 				<action android:name="android.intent.action.BOOT_COMPLETED" />
-				<action android:name="android.intent.action.CONFIGURATION_CHANGED" />
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 				<action android:name="org.koitharu.kotatsu.widget.favorites.REFRESH" />
 			</intent-filter>
@@ -1163,7 +1134,6 @@
 			<intent-filter>
 				<action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
 				<action android:name="android.intent.action.BOOT_COMPLETED" />
-				<action android:name="android.intent.action.CONFIGURATION_CHANGED" />
 				<action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
 				<action android:name="org.koitharu.kotatsu.widget.history.REFRESH" />
 				<action android:name="org.koitharu.kotatsu.widget.history.CLICK" />
@@ -1212,7 +1182,7 @@
 		<activity-alias
 			android:name="org.koitharu.kotatsu.details.ui.DetailsByLinkActivity"
 			android:exported="true"
-			android:targetActivity="org.koitharu.kotatsu.details.ui.DetailsExpressiveActivity">
+			android:targetActivity="org.koitharu.kotatsu.search.ui.OpenLinkActivity">
 
 			<intent-filter android:autoVerify="false">
 				<action android:name="android.intent.action.VIEW" />

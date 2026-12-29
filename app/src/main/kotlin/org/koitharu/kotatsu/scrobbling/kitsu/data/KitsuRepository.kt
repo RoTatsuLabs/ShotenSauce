@@ -19,7 +19,7 @@ import org.koitharu.kotatsu.parsers.util.json.toStringSet
 import org.koitharu.kotatsu.parsers.util.json.mapJSON
 import org.koitharu.kotatsu.parsers.util.parseJson
 import org.koitharu.kotatsu.parsers.util.urlEncoded
-import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerRepository
+import org.koitharu.kotatsu.scrobbling.common.data.BaseScrobblerRepository
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblerStorage
 import org.koitharu.kotatsu.scrobbling.common.data.ScrobblingEntity
 import org.koitharu.kotatsu.scrobbling.common.domain.isTitleMatch
@@ -47,21 +47,13 @@ private val KITSU_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter
 	.withZone(ZoneOffset.UTC)
 
 class KitsuRepository(
-	private val okHttp: OkHttpClient,
-	private val storage: ScrobblerStorage,
-	private val db: MangaDatabase,
+	okHttp: OkHttpClient,
+	storage: ScrobblerStorage,
+	db: MangaDatabase,
 	private val settings: AppSettings,
-) : ScrobblerRepository {
+) : BaseScrobblerRepository(ScrobblerService.KITSU, okHttp, storage, db) {
 
 	override val oauthUrl: String = "kotatsu+kitsu://auth"
-
-	override val isAuthorized: Boolean
-		get() = storage.accessToken != null
-
-	override val cachedUser: ScrobblerUser?
-		get() {
-			return storage.user
-		}
 
 	override suspend fun authorize(code: String?) {
 		val body = FormBody.Builder()
@@ -96,16 +88,8 @@ class KitsuRepository(
 		).also { storage.user = it }
 	}
 
-	override fun logout() {
-		storage.clear()
-	}
-
 	override suspend fun deleteRate(entity: ScrobblingEntity) {
 		okHttp.deleteRemote("$BASE_WEB_URL/api/edge/library-entries/${entity.id}")
-	}
-
-	override suspend fun unregister(mangaId: Long) {
-		return db.getScrobblingDao().delete(ScrobblerService.KITSU.id, mangaId)
 	}
 
 	override suspend fun findManga(query: String, offset: Int, type: ScrobblerMangaType): List<ScrobblerManga> {
@@ -225,37 +209,24 @@ class KitsuRepository(
 				}
 			}
 		}
-		val request = Request.Builder()
+		val response = Request.Builder()
 			.url("$BASE_WEB_URL/api/edge/library-entries?include=manga")
 			.post(payload.toKitsuRequestBody())
-		val response = okHttp.newCall(request.build()).await().parseJson().ensureSuccess().getJSONObject("data")
+			.fetchData()
 		saveRate(response, mangaId)
 		return false
 	}
 
 	override suspend fun refreshRate(entity: ScrobblingEntity): ScrobblingEntity {
-		val request = Request.Builder()
+		val response = Request.Builder()
 			.get()
 			.url("$BASE_WEB_URL/api/edge/library-entries/${entity.id}?include=manga")
-		val response = okHttp.newCall(request.build()).await().parseJson().ensureSuccess().getJSONObject("data")
+			.fetchData()
 		return saveRate(response, entity.mangaId)
 	}
 
-	override suspend fun updateRate(rateId: Int, mangaId: Long, chapter: Int) {
-		val payload = JSONObject()
-		payload.putJO("data") {
-			put("type", "libraryEntries")
-			put("id", rateId)
-			putJO("attributes") {
-				put("progress", chapter)
-			}
-		}
-		val request = Request.Builder()
-			.url("$BASE_WEB_URL/api/edge/library-entries/$rateId?include=manga")
-			.patch(payload.toKitsuRequestBody())
-		val response = okHttp.newCall(request.build()).await().parseJson().ensureSuccess().getJSONObject("data")
-		saveRate(response, mangaId)
-	}
+	override suspend fun updateRate(rateId: Int, mangaId: Long, chapter: Int) =
+		patchRate(rateId, mangaId) { put("progress", chapter) }
 
 	override suspend fun updateRate(
 		rateId: Int,
@@ -265,29 +236,38 @@ class KitsuRepository(
 		comment: String?,
 		setStartDate: Boolean,
 		setFinishDate: Boolean,
-	) {
+		chapter: Int?,
+	) = patchRate(rateId, mangaId) {
+		put("status", status)
+		put("ratingTwenty", (rating * 20).toInt().coerceIn(2, 20))
+		put("notes", comment)
+		if (chapter != null) {
+			put("progress", chapter)
+		}
+		if (setStartDate) {
+			put("startedAt", KITSU_DATE_FORMAT.format(Instant.now()))
+		}
+		if (setFinishDate) {
+			put("finishedAt", KITSU_DATE_FORMAT.format(Instant.now()))
+		}
+	}
+
+	private suspend fun patchRate(rateId: Int, mangaId: Long, attributes: JSONObject.() -> Unit) {
 		val payload = JSONObject()
 		payload.putJO("data") {
 			put("type", "libraryEntries")
 			put("id", rateId)
-			putJO("attributes") {
-				put("status", status)
-				put("ratingTwenty", (rating * 20).toInt().coerceIn(2, 20))
-				put("notes", comment)
-				if (setStartDate) {
-					put("startedAt", KITSU_DATE_FORMAT.format(Instant.now()))
-				}
-				if (setFinishDate) {
-					put("finishedAt", KITSU_DATE_FORMAT.format(Instant.now()))
-				}
-			}
+			putJO("attributes", attributes)
 		}
-		val request = Request.Builder()
+		val response = Request.Builder()
 			.url("$BASE_WEB_URL/api/edge/library-entries/$rateId?include=manga")
 			.patch(payload.toKitsuRequestBody())
-		val response = okHttp.newCall(request.build()).await().parseJson().ensureSuccess().getJSONObject("data")
+			.fetchData()
 		saveRate(response, mangaId)
 	}
+
+	private suspend fun Request.Builder.fetchData(): JSONObject =
+		okHttp.newCall(build()).await().parseJson().ensureSuccess().getJSONObject("data")
 
 	private fun selectTitle(attrs: JSONObject, titlesObj: JSONObject?, titles: List<String>): String {
 		val canonical = attrs.getStringOrNull("canonicalTitle")

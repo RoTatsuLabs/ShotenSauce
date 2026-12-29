@@ -192,6 +192,12 @@ class ReaderViewModel @Inject constructor(
         valueProducer = { readerAnimation },
     )
 
+    val swipeFriction = settings.observeAsStateFlow(
+        scope = viewModelScope + Dispatchers.Default,
+        key = AppSettings.KEY_READER_SWIPE_FRICTION,
+        valueProducer = { readerSwipeFriction },
+    )
+
     val isInfoBarEnabled = settings.observeAsStateFlow(
         scope = viewModelScope + Dispatchers.Default,
         key = AppSettings.KEY_READER_BAR,
@@ -303,11 +309,11 @@ class ReaderViewModel @Inject constructor(
     }
 
     fun onStart() {
-        discordRpc.onEnterReader()
+        launchJob(Dispatchers.Default) { updateDiscordStatus() }
     }
 
-    fun onStop(isFinishing: Boolean, isChangingConfigurations: Boolean) {
-        discordRpc.onReaderStopped(isFinishing, isChangingConfigurations)
+    fun onStop() {
+        discordRpc.clearRpc()
     }
 
     fun switchMode(newMode: ReaderMode) {
@@ -743,6 +749,7 @@ class ReaderViewModel @Inject constructor(
                                 exception = e.mergeWith(exception)
                                 return@collect
                             }
+                            exception = null // it opened with the refreshed details
                         }
                         mangaDetails.value = details.filterChapters(selectedBranch.value)
                         val pages = chaptersLoader.snapshot()
@@ -1016,11 +1023,21 @@ class ReaderViewModel @Inject constructor(
         if (isIncognitoMode.value == false) {
             val pageState = if (state.hasRichEpubOffset) state.copy(page = state.epubPage) else state
             statsCollector.onStateChanged(m.id, pageState, totalPages)
-            // Only http(s) covers work on Discord (URL override or source default); a local custom
-            // image can't be reached by Discord's servers, so fall back to the source cover.
-            val discordCover = m.toManga().coverUrl?.takeIf { it.isHttpUrl() } ?: m.sourceManga.coverUrl
-            discordRpc.updateRpc(m, newState, discordCover)
         }
+        updateDiscordStatus()
+    }
+
+    private fun updateDiscordStatus() {
+        val m = mangaDetails.value ?: return
+        val state = uiState.value ?: return
+        if (isIncognitoMode.value != false) {
+            discordRpc.clearRpc()
+            return
+        }
+        // Only http(s) covers work on Discord (URL override or source default); a local custom
+        // image can't be reached by Discord's servers, so fall back to the source cover.
+        val cover = m.toManga().coverUrl?.takeIf { it.isHttpUrl() } ?: m.sourceManga.coverUrl
+        discordRpc.updateRpc(m.toManga(), state, cover)
     }
 
     /** Progress saved before a PDF was split by its contents counted pages from the start of the file. */

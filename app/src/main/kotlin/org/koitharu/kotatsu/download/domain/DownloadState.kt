@@ -12,6 +12,8 @@ data class DownloadState(
 	val manga: Manga,
 	val isIndeterminate: Boolean,
 	val isPaused: Boolean = false,
+	val isQueued: Boolean = false,
+	val isOfflineError: Boolean = false,
 	val isStopped: Boolean = false,
 	val error: Throwable? = null,
 	val errorMessage: String? = null,
@@ -21,11 +23,6 @@ data class DownloadState(
 	val currentPage: Int = 0,
 	val eta: Long = -1L,
 	val isStuck: Boolean = false,
-	val speed: Long = 0L,
-	val isQueued: Boolean = false,
-	/** One char per page segment of the current chapter: 0 waiting, 1 downloading, 2 done. */
-	val pageStates: String = "",
-	val downloadedBytes: Long = 0L,
 	val localManga: LocalManga? = null,
 	val downloadedChapters: Int = 0,
 	val timestamp: Long = System.currentTimeMillis(),
@@ -33,17 +30,7 @@ data class DownloadState(
 
 	val max: Int = totalChapters * totalPages
 
-	val progress: Int = totalPages * currentChapter + currentPage + 1
-
-	/** Total size guessed from the average size of the pages saved so far; 0 while unknown. */
-	val estimatedBytes: Long = if (downloadedBytes > 0L && progress > 0 && max > 0) {
-		maxOf(downloadedBytes, downloadedBytes * max / progress)
-	} else {
-		0L
-	}
-
-	/** How far the chapter being downloaded is, from 0 to 1. */
-	val chapterProgress: Float = if (totalPages > 0) (currentPage + 1f) / totalPages else 0f
+	val progress: Int = if (max > 0) (totalPages * currentChapter + currentPage + 1).coerceAtMost(max) else 0
 
 	val percent: Float = if (max > 0) progress.toFloat() / max else PROGRESS_NONE
 
@@ -51,7 +38,7 @@ data class DownloadState(
 		get() = localManga != null || (error != null && !isPaused)
 
 	val isParticularProgress: Boolean
-		get() = localManga == null && error == null && !isPaused && !isStopped && max > 0 && !isIndeterminate
+		get() = localManga == null && error == null && !isPaused && !isQueued && !isStopped && max > 0 && !isIndeterminate
 
 	fun toWorkData() = Data.Builder()
 		.putLong(DATA_MANGA_ID, manga.id)
@@ -64,13 +51,8 @@ data class DownloadState(
 		.putInt(DATA_CHAPTERS, downloadedChapters)
 		.putBoolean(DATA_INDETERMINATE, isIndeterminate)
 		.putBoolean(DATA_PAUSED, isPaused)
-		.putLong(DATA_SPEED, speed)
 		.putBoolean(DATA_QUEUED, isQueued)
-		.putString(DATA_PAGE_STATES, pageStates)
-		.putLong(DATA_BYTES, downloadedBytes)
-		.putLong(DATA_TOTAL_BYTES, estimatedBytes)
-		.putInt(DATA_TOTAL_CHAPTERS, totalChapters)
-		.putFloat(DATA_CHAPTER_PROGRESS, chapterProgress)
+		.putBoolean(DATA_OFFLINE, isOfflineError)
 		.apply {
 			val cfError = error as? CloudFlareProtectedException
 			if (cfError != null) {
@@ -88,19 +70,14 @@ data class DownloadState(
 		private const val DATA_CHAPTERS = "chapter_cnt"
 		private const val DATA_ETA = "eta"
 		private const val DATA_STUCK = "stuck"
-		const val DATA_TIMESTAMP = "timestamp"
+		private const val DATA_TIMESTAMP = "timestamp"
 		private const val DATA_ERROR = "error"
 		private const val DATA_CAPTCHA_URL = "captcha_url"
 		private const val DATA_CAPTCHA_UA = "captcha_ua"
 		private const val DATA_INDETERMINATE = "indeterminate"
 		private const val DATA_PAUSED = "paused"
-		private const val DATA_SPEED = "speed"
 		private const val DATA_QUEUED = "queued"
-		private const val DATA_BYTES = "bytes"
-		private const val DATA_PAGE_STATES = "page_states"
-		private const val DATA_TOTAL_BYTES = "bytes_total"
-		private const val DATA_TOTAL_CHAPTERS = "chapters_total"
-		private const val DATA_CHAPTER_PROGRESS = "chapter_progress"
+		private const val DATA_OFFLINE = "offline"
 
 		fun getMangaId(data: Data): Long = data.getLong(DATA_MANGA_ID, 0L)
 
@@ -108,19 +85,9 @@ data class DownloadState(
 
 		fun isPaused(data: Data): Boolean = data.getBoolean(DATA_PAUSED, false)
 
-		fun getSpeed(data: Data): Long = data.getLong(DATA_SPEED, 0L)
-
 		fun isQueued(data: Data): Boolean = data.getBoolean(DATA_QUEUED, false)
 
-		fun getPageStates(data: Data): String = data.getString(DATA_PAGE_STATES).orEmpty()
-
-		fun getDownloadedBytes(data: Data): Long = data.getLong(DATA_BYTES, 0L)
-
-		fun getEstimatedBytes(data: Data): Long = data.getLong(DATA_TOTAL_BYTES, 0L)
-
-		fun getTotalChapters(data: Data): Int = data.getInt(DATA_TOTAL_CHAPTERS, 0)
-
-		fun getChapterProgress(data: Data): Float = data.getFloat(DATA_CHAPTER_PROGRESS, 0f)
+		fun isOfflineError(data: Data): Boolean = data.getBoolean(DATA_OFFLINE, false)
 
 		fun getMax(data: Data): Int = data.getInt(DATA_MAX, 0)
 

@@ -8,6 +8,7 @@
     <string name="network_error">Kesalahan jaringan</string>
     <string name="details">Detail</string>
     <string name="chapters">Bab</string>
+    <string name="chapter_short">Bab %s</string>
     <string name="list">Daftar</string>
     <string name="detailed_list">Rinci</string>
     <string name="grid">Kisi</string>
@@ -254,7 +255,6 @@
     <string name="reverse_list">Balik daftar</string>
     <string name="chapters_grid_view">Tampilan kisi</string>
     <string name="sign_in">Masuk</string>
-    <string name="auth_required">Masuk untuk melihat konten ini</string>
     <string name="next">Berikutnya</string>
     <string name="confirm">Konfirmasi</string>
     <string name="text_clear_search_history_prompt">Hapus permanen semua riwayat pencarian?</string>
@@ -263,7 +263,6 @@
     <string name="tracker_warning">Sebagian perangkat memiliki perilaku sistem berbeda yang dapat menghentikan tugas latar belakang.</string>
     <string name="queued">Dalam antrean</string>
     <string name="chapter_is_missing">Bab tidak ditemukan</string>
-    <string name="auth_not_supported_by">Masuk di %s tidak didukung</string>
     <string name="text_clear_cookies_prompt">Semua akun di setiap sumber akan keluar</string>
     <string name="genres">Genre</string>
     <string name="state_finished">Tamat</string>
@@ -585,7 +584,7 @@
     <string name="pause">Jeda</string>
     <string name="resume">Lanjutkan</string>
     <string name="paused">Dijeda</string>
-    <string name="remove_completed">Hapus yang selesai</string>
+    <string name="remove_completed">Hapus semua</string>
     <string name="cancel_all">Batalkan semua</string>
     <string name="downloads_wifi_only">Unduh hanya lewat Wi-Fi</string>
     <string name="suggestion_manga">Saran: %s</string>
@@ -595,7 +594,8 @@
     <string name="no_thanks">Lain kali</string>
     <string name="cancel_all_downloads_confirm">Semua unduhan aktif akan dibatalkan, dan data yang sudah terunduh sebagian akan hilang</string>
     <string name="remove_completed_downloads_confirm">Riwayat unduhan akan dihapus permanen. File yang sudah diunduh tidak akan terhapus</string>
-    <string name="text_downloads_list_holder">Belum ada unduhan</string>
+    <string name="downloads_tab_active">Aktif</string>
+    <string name="no_active_downloads">Tidak ada unduhan aktif</string>
     <string name="downloads_resumed">Unduhan dilanjutkan</string>
     <string name="downloads_paused">Unduhan dijeda</string>
     <string name="downloads_removed">Unduhan dihapus</string>
@@ -718,6 +718,7 @@
     <string name="extension_install_permission_required_title">Izinkan instal aplikasi</string>
     <string name="extension_install_permission_required_message">Aktifkan \"Instal aplikasi yang tidak dikenal\" untuk aplikasi ini agar bisa menginstal atau memperbarui ekstensi.</string>
     <string name="installed">Terinstal</string>
+    <string name="added">Ditambahkan</string>
     <string name="extension_installed">Ekstensi terinstal</string>
     <string name="action_open">Buka</string>
     <string name="available_to_install">Tersedia untuk diinstal</string>
@@ -734,7 +735,6 @@
     <string name="upscale_open_settings">Pengaturan upscale</string>
     <string name="reader_optimize">Kurangi penggunaan memori</string>
     <string name="reader_optimize_summary">Turunkan kualitas halaman di luar layar agar lebih hemat memori</string>
-    <string name="state">Status</string>
     <string name="error_multiple_genres_not_supported">Filter lebih dari satu genre tidak didukung oleh sumber manga ini</string>
     <string name="error_multiple_states_not_supported">Filter lebih dari satu status tidak didukung oleh sumber manga ini</string>
     <string name="error_search_not_supported">Pencarian tidak didukung oleh sumber manga ini</string>
@@ -805,6 +805,9 @@
     <string name="config_reset_confirm">Kembalikan pengaturan ke nilai bawaan? Tindakan ini tidak dapat dibatalkan.</string>
     <string name="use_two_pages_landscape">Gunakan halaman ganda di mode lanskap</string>
     <string name="auto_double_foldable">Halaman ganda otomatis di ponsel lipat</string>
+    <string name="swipe_friction">Hambatan geser halaman</string>
+    <string name="swipe_friction_firm">Kuat</string>
+    <string name="swipe_friction_firmest">Paling kuat</string>
     <string name="two_page_scroll_sensitivity">Sensitivitas gulir halaman ganda</string>
     <string name="webtoon_zoom">Zoom webtoon</string>
     <string name="webtoon_zoom_summary">Izinkan zoom lewat gestur cubit atau ketuk dua kali di mode webtoon</string>
@@ -914,7 +917,6 @@
     <string name="skipped">Dilewati</string>
     <string name="migration_pick_match">Pilih yang cocok</string>
     <string name="migration_pick_match_summary">\"%1$s\" di %2$s</string>
-    <string name="migration_search_manually">Cari dengan judul lain</string>
     <string name="migration_skip_title">Jangan migrasi judul ini</string>
     <string name="migration_progress_summary">%1$d diganti, %2$d gagal</string>
     <string name="recommended">Disarankan</string>
@@ -971,6 +973,10 @@
     <string name="all_languages">Semua bahasa</string>
     <string name="screenshots_block_incognito">Blokir saat mode samaran</string>
     <string name="crop_pages">Potong tepi halaman</string>
+    <string name="reader_bar_many_title">Lebih dari 6 tombol</string>
+    <string name="reader_bar_many_text">Tergantung ukuran layar, dock pembaca bisa terlihat sempit dan penggeser halaman menjadi sangat pendek</string>
+    <string name="reader_control_browser_summary">Hanya untuk judul online</string>
+    <string name="reader_control_crop_summary">Menyalakan atau mematikan pemotongan tepi untuk mode baca saat ini</string>
     <string name="double_tap_zoom">Zoom ketuk dua kali</string>
     <string name="double_tap_zoom_summary">Seberapa jauh zoom saat ketuk dua kali di mode berhalaman</string>
     <string name="double_tap_zoom_standard">Standar</string>
@@ -1016,6 +1022,8 @@
     <string name="invalid_proxy_configuration">Konfigurasi proxy tidak valid</string>
     <string name="show_quick_filters">Tampilkan filter cepat</string>
     <string name="show_quick_filters_summary">Tampilkan tombol untuk menyaring daftar manga berdasarkan parameter tertentu</string>
+    <string name="remember_filters">Ingat filter</string>
+    <string name="remember_filters_summary">Pertahankan filter cepat yang dipilih setelah aplikasi ditutup</string>
     <string name="sfw">SFW</string>
     <string name="content_warning_mixed">Campuran</string>
     <string name="show_extensions">Tampilkan ekstensi</string>
@@ -1049,17 +1057,13 @@
     <string name="popular_in_week">Populer minggu ini</string>
     <string name="popular_in_month">Populer bulan ini</string>
     <string name="popular_in_year">Populer tahun ini</string>
-    <string name="original_language">Bahasa asli</string>
     <string name="original_cover">Sampul asli</string>
     <string name="copied_to_clipboard">Disalin ke papan klip</string>
     <string name="year">Tahun</string>
-    <string name="demographics">Demografi</string>
     <string name="demographic_shounen">Shounen</string>
     <string name="demographic_shoujo">Shoujo</string>
     <string name="demographic_seinen">Seinen</string>
     <string name="demographic_josei">Josei</string>
-    <string name="years">Tahun</string>
-    <string name="any">Apa saja</string>
     <string name="filter_search_warning">Sumber ini tidak mendukung pencarian dengan filter. Filter yang dipilih telah dihapus</string>
     <string name="demographic_kodomo">Kodomo</string>
     <string name="content_type_one_shot">One-shot</string>
@@ -1228,10 +1232,14 @@
     <string name="main_screen_fab_summary">Lanjutkan membaca dengan satu ketukan. Tombol ini disembunyikan di mode samaran atau saat riwayat kosong</string>
     <string name="error_corrupted_zip">Arsip ZIP rusak (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Koneksi Discord</string>
+    <string name="discord_app_active">Aktif lewat aplikasi Discord, tanpa perlu masuk</string>
+    <string name="discord_app_missing">Aplikasi Discord tidak ditemukan. Ketuk untuk memasangnya</string>
+    <string name="discord_app_outdated">Aplikasi Discord kamu terlalu lama untuk fitur ini. Ketuk untuk memperbaruinya</string>
+    <string name="discord_app_unavailable">Aplikasi Discord tidak dapat dijangkau. Buka dan pastikan kamu sudah masuk</string>
     <string name="discord_rpc_summary">Tampilkan status membaca di Discord</string>
     <string name="discord_rpc_description">Membaca manga di ShotenSauce - aplikasi pembaca manga</string>
     <string name="reading_s">Membaca %s</string>
-    <string name="read_on_s">Baca di %s</string>
     <string name="rpc_skip_nsfw_summary">Jangan tampilkan RPC untuk konten dewasa</string>
     <string name="unavailable">Tidak tersedia</string>
     <string name="manga_restricted_description">Manga ini tidak tersedia di sumber ini. Coba cari di sumber lain atau buka di browser untuk info lebih lanjut</string>
@@ -1262,7 +1270,6 @@
     <string name="developer_status_blocked">Diblokir</string>
     <string name="developer_status_error">Error</string>
     <string name="developer_status_passed">Lolos</string>
-    <string name="developer_status_skipped">Dilewati</string>
     <string name="private_extensions">Ekstensi sandbox</string>
     <string name="private_extensions_summary">Instal ekstensi di penyimpanan sandbox aplikasi. Tidak perlu izin instal sistem, pembaruan otomatis, dan tersembunyi dari aplikasi lain.</string>
     <string name="private_extensions_migration_title">Beralih ke mode sandbox?</string>
@@ -1403,6 +1410,7 @@
     </plurals>
     <string name="use_system_font">Gunakan font sistem</string>
     <string name="use_system_font_summary">Tidak disarankan — mengganti font aplikasi dengan font perangkat Anda, yang dapat memengaruhi tata letak teks</string>
+    <string name="migration_search_manually">Cari dengan judul lain</string>
     <string name="recent_chapters">Chapter terbaru</string>
     <string name="release_calendar">Kalender rilis</string>
     <string name="release_calendar_empty">Tidak ada chapter favoritmu yang rilis hari ini</string>
@@ -1533,7 +1541,6 @@
     <string name="source_auto_delete_on">Selalu hapus</string>
     <string name="source_auto_delete_off">Jangan pernah hapus</string>
     <string name="downloads_sort_current">Urutan: %1$s</string>
-    <string name="downloads_tab_active">Aktif</string>
     <string name="downloads_tab_failed">Gagal</string>
     <string name="downloads_tab_done">Selesai</string>
     <string name="downloads_empty_active">Tidak ada yang sedang diunduh</string>
@@ -2032,4 +2039,5 @@
     <string name="translate_info">Balon teks dicari dan dibaca di HP Anda oleh model di bawah, lalu teksnya dikirim ke penyedia yang Anda pilih, dengan kunci milik Anda. Gambar halaman hanya dikirim bila Kirim gambar halaman aktif.\n\nDi pembaca, ketuk tombol terjemahkan untuk menerjemahkan, ketuk lagi untuk melihat aslinya, dan ketuk lagi untuk kembali ke terjemahan. Tahan tombol untuk menerjemahkan ulang. Terjemahkan di layar hanya mengerjakan yang terlihat, tombol chapter semua halaman.</string>
     <string name="tracking_info">Lacak otomatis favorit menautkan judul ke pelacak yang sudah Anda masuki saat judul itu difavoritkan. Kirim ulang progres menelusuri favorit Anda di latar belakang, secepat yang diizinkan pelacak.\n\nHanya kecocokan yang jelas yang ditautkan otomatis. Sisanya menunggu di Perlu ditinjau, tempat Anda mengetuk judul untuk memilih entrinya.</string>
     <string name="secret_info">Ruang rahasia punya pustaka, riwayat, dan pengaturan sendiri, terpisah dari aplikasi utama. Dibuka dengan kode rahasia atau dengan menahan Incognito, sesuai cara masuk, dan terkunci lagi setelah waktu di Kunci otomatis.\n\nPIN jebakan membuka ruang kosong dan menghapus yang asli. Ekspor cadangan sesekali: cadangan dikunci dengan kata sandinya sendiri.</string>
+    <string name="state">Status</string>
 </resources>

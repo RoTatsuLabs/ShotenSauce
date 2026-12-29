@@ -2,7 +2,6 @@
 <resources>
 	<string name="url_github" translatable="false">https://github.com/RoTatsuLabs/ShotenSauce</string>
 	<string name="url_discord_web" translatable="false">https://discord.gg/PTd2bYgz9m</string>
-	<string name="url_shotensauce_discord" translatable="false">https://discord.gg/6BsAKp4XUN</string>
 	<string name="url_dropsauce_website" translatable="false">https://drop-sauce.app/</string>
 	<string name="url_user_manual" translatable="false">https://drop-sauce.app/guide/</string>
 	<string name="github_updates_repo" translatable="false">RoTatsuLabs/ShotenSauce</string>
@@ -13,14 +12,10 @@
 	<string name="mal_clientId" translatable="false">6cd8e6349e9a36bc1fc1ab97703c9fd1</string>
 	<string name="mangabaka_clientId" translatable="false">fYKQAWhMFjYnXOKiIcrPKIZKQMjhAdBJ</string>
 	<string name="comick_clientId" translatable="false">ntAbYSnyDDWFwaVYRihzHZqmsBnXkrkT</string>
-	<string name="discord_app_id" translatable="false">1444242650067894303</string>
+	<string name="url_discord_store" translatable="false">https://play.google.com/store/apps/details?id=com.discord</string>
+	<string name="discord_app_id" translatable="false">1563199688310521938</string>
 	<string name="app_icon_url" translatable="false">https://raw.githubusercontent.com/RoTatsuLabs/ShotenSauce/main/assets/icon.png</string>
 	<string name="discord_placeholder_url" translatable="false">https://raw.githubusercontent.com/RoTatsuLabs/ShotenSauce/main/assets/discord_placeholder.png</string>
-	<string-array name="values_theme" translatable="false">
-		<item>-1</item>
-		<item>1</item>
-		<item>2</item>
-	</string-array>
 	<string-array name="values_track_sources" translatable="false">
 		<item>favourites</item>
 		<item>history</item>
@@ -74,5 +69,11 @@
 		<item>NONE</item>
 		<item>PERCENT_READ</item>
 		<item>CHAPTERS_READ</item>
+	</string-array>
+	<string name="url_shotensauce_discord" translatable="false">https://discord.gg/6BsAKp4XUN</string>
+	<string-array name="values_theme" translatable="false">
+		<item>-1</item>
+		<item>1</item>
+		<item>2</item>
 	</string-array>
 </resources>

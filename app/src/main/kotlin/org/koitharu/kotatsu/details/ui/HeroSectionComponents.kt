@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import org.koitharu.kotatsu.settings.compose.detailsFontFamily
 import org.koitharu.kotatsu.settings.compose.withFamily
@@ -37,7 +38,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.runtime.setValue
 import coil3.ImageLoader
 import org.koitharu.kotatsu.details.ui.scrobbling.labelResId
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
@@ -372,11 +375,12 @@ internal fun HeroTexts(
 	)
 	val altTitles = manga.altTitles.filter { it.isNotBlank() }
 	if (altTitles.isNotEmpty()) {
+		var isExpanded by rememberSaveable(manga.id) { mutableStateOf(false) }
 		val others = altTitles.size - 1
-		val altText = if (others > 0) {
-			altTitles.first() + " · " + pluralStringResource(R.plurals.also_known_as_others, others, others)
-		} else {
-			altTitles.first()
+		val altText = when {
+			others == 0 -> altTitles.first()
+			isExpanded -> altTitles.joinToString("\n")
+			else -> altTitles.first() + " · " + pluralStringResource(R.plurals.also_known_as_others, others, others)
 		}
 		Spacer(Modifier.height(6.dp))
 		Text(
@@ -384,8 +388,12 @@ internal fun HeroTexts(
 			style = MaterialTheme.typography.bodyMedium,
 			color = MaterialTheme.colorScheme.onSurfaceVariant,
 			textAlign = align,
-			maxLines = 2,
+			maxLines = if (isExpanded) Int.MAX_VALUE else 2,
 			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier
+				.clip(RoundedCornerShape(8.dp))
+				.clickable { isExpanded = !isExpanded }
+				.animateContentSize(),
 		)
 	}
 	val authors = manga.authors.filter { it.isNotBlank() }

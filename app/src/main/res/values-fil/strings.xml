@@ -8,6 +8,7 @@
     <string name="network_error">Error sa network</string>
     <string name="details">Mga detalye</string>
     <string name="chapters">Mga kabanata</string>
+    <string name="chapter_short">Kab. %s</string>
     <string name="list">Listahan</string>
     <string name="detailed_list">Detalyado</string>
     <string name="grid">Grid</string>
@@ -255,7 +256,6 @@
     <string name="reverse_list">Baliktarin ang listahan</string>
     <string name="chapters_grid_view">Grid view</string>
     <string name="sign_in">Mag-sign in</string>
-    <string name="auth_required">Mag-sign in para makita ang nilalamang ito</string>
     <string name="next">Susunod</string>
     <string name="confirm">Kumpirmahin</string>
     <string name="text_clear_search_history_prompt">Permanenteng alisin lahat ng kamakailang hinanap?</string>
@@ -264,7 +264,6 @@
     <string name="tracker_warning">Magkakaiba ang system behavior ng ilang device, na puwedeng makaapekto sa mga task sa background.</string>
     <string name="queued">Nasa pila</string>
     <string name="chapter_is_missing">Nawawala ang kabanata</string>
-    <string name="auth_not_supported_by">Hindi suportado ang pag-log in sa %s</string>
     <string name="text_clear_cookies_prompt">Mala-log out ka sa lahat ng source</string>
     <string name="genres">Mga genre</string>
     <string name="state_finished">Tapos na</string>
@@ -588,7 +587,7 @@
     <string name="resume">Ituloy</string>
     <string name="paused">Naka-pause</string>
     <!-- Menu item; action to remove completed items -->
-    <string name="remove_completed">Alisin ang mga tapos na</string>
+    <string name="remove_completed">Alisin lahat</string>
     <string name="cancel_all">Kanselahin lahat</string>
     <string name="downloads_wifi_only">Mag-download sa Wi-Fi lang</string>
     <string name="suggestion_manga">Suhestiyon: %s</string>
@@ -598,7 +597,8 @@
     <string name="no_thanks">Huwag na lang</string>
     <string name="cancel_all_downloads_confirm">Makakansela ang lahat ng aktibong download at mawawala ang bahagyang na-download na data</string>
     <string name="remove_completed_downloads_confirm">Permanenteng mabubura ang kasaysayan ng mga download mo. Walang na-download na file ang maaapektuhan</string>
-    <string name="text_downloads_list_holder">Wala ka pang mga download</string>
+    <string name="downloads_tab_active">Aktibo</string>
+    <string name="no_active_downloads">Walang aktibong download</string>
     <string name="downloads_resumed">Ipinagpatuloy ang mga download</string>
     <string name="downloads_paused">Naka-pause ang mga download</string>
     <string name="downloads_removed">Naalis ang mga download</string>
@@ -721,6 +721,7 @@
     <string name="extension_install_permission_required_title">Payagan ang pag-install ng app</string>
     <string name="extension_install_permission_required_message">I-on ang \"Mag-install ng mga hindi kilalang app\" para sa app na ito para makapag-install o makapag-update ng mga extension.</string>
     <string name="installed">Naka-install</string>
+    <string name="added">Idinagdag</string>
     <string name="extension_installed">Na-install ang extension</string>
     <string name="action_open">Buksan</string>
     <string name="available_to_install">Available i-install</string>
@@ -737,7 +738,6 @@
     <string name="upscale_open_settings">Mga setting ng upscaling</string>
     <string name="reader_optimize">Bawasan ang paggamit ng memory</string>
     <string name="reader_optimize_summary">Bawasan ang kalidad ng mga pahinang wala sa screen para mas kaunting memory ang magamit</string>
-    <string name="state">Estado</string>
     <string name="error_multiple_genres_not_supported">Hindi suportado ng manga source na ito ang pag-filter ng maramihang genre</string>
     <string name="error_multiple_states_not_supported">Hindi suportado ng manga source na ito ang pag-filter ng maramihang estado</string>
     <string name="error_search_not_supported">Hindi suportado ng manga source na ito ang paghahanap</string>
@@ -809,6 +809,9 @@
     <string name="config_reset_confirm">I-reset ang mga setting sa default? Hindi na ito maibabalik.</string>
     <string name="use_two_pages_landscape">Dalawahang pahina kapag naka-landscape</string>
     <string name="auto_double_foldable">Kusang dalawahang pahina sa foldable</string>
+    <string name="swipe_friction">Friction ng pag-swipe ng pahina</string>
+    <string name="swipe_friction_firm">Matigas</string>
+    <string name="swipe_friction_firmest">Pinakamatigas</string>
     <string name="two_page_scroll_sensitivity">Sensitivity ng pag-scroll sa dalawahang pahina</string>
     <string name="webtoon_zoom">Pag-zoom sa webtoon</string>
     <string name="webtoon_zoom_summary">Payagan ang pag-zoom gamit ang pinch o double-tap sa webtoon mode</string>
@@ -985,6 +988,10 @@
     <string name="all_languages">Lahat ng wika</string>
     <string name="screenshots_block_incognito">I-block kapag naka-incognito</string>
     <string name="crop_pages">I-crop ang mga pahina</string>
+    <string name="reader_bar_many_title">Mahigit 6 na button</string>
+    <string name="reader_bar_many_text">Depende sa laki ng screen mo, baka magmukhang masikip ang reader dock at maging napakaikli ng slider ng pahina</string>
+    <string name="reader_control_browser_summary">Para lang sa mga online na pamagat</string>
+    <string name="reader_control_crop_summary">Ino-on o ino-off ang pag-crop para sa kasalukuyang mode sa pagbabasa</string>
     <string name="double_tap_zoom">Double-tap zoom</string>
     <string name="double_tap_zoom_summary">Gaano kalapit mag-zoom ang double-tap sa pa-pahinang mode</string>
     <string name="double_tap_zoom_standard">Standard</string>
@@ -1030,6 +1037,8 @@
     <string name="invalid_proxy_configuration">Hindi valid ang setup ng proxy</string>
     <string name="show_quick_filters">Ipakita ang mga quick filter</string>
     <string name="show_quick_filters_summary">Nagbibigay ng paraan para i-filter ang mga listahan ng manga ayon sa ilang katangian</string>
+    <string name="remember_filters">Tandaan ang mga filter</string>
+    <string name="remember_filters_summary">Panatilihin ang mga napiling quick filter kahit isara ang app</string>
     <string name="sfw">SFW</string>
     <string name="content_warning_mixed">Halo-halo</string>
     <string name="show_extensions">Ipakita ang mga extension</string>
@@ -1063,17 +1072,13 @@
     <string name="popular_in_week">Sikat ngayong linggo</string>
     <string name="popular_in_month">Sikat ngayong buwan</string>
     <string name="popular_in_year">Sikat ngayong taon</string>
-    <string name="original_language">Orihinal na wika</string>
     <string name="original_cover">Orihinal na cover</string>
     <string name="copied_to_clipboard">Nakopya sa clipboard</string>
     <string name="year">Taon</string>
-    <string name="demographics">Demograpiko</string>
     <string name="demographic_shounen">Shounen</string>
     <string name="demographic_shoujo">Shoujo</string>
     <string name="demographic_seinen">Seinen</string>
     <string name="demographic_josei">Josei</string>
-    <string name="years">Mga taon</string>
-    <string name="any">Kahit ano</string>
     <string name="filter_search_warning">Hindi suportado ng source na ito ang paghahanap na may mga filter. Na-clear ang mga filter mo</string>
     <string name="demographic_kodomo">Kodomo</string>
     <string name="content_type_one_shot">One shot</string>
@@ -1245,10 +1250,14 @@
     <string name="main_screen_fab_summary">Direktang ituloy ang pagbabasa sa isang tap. Hindi lilitaw kapag naka-incognito o walang laman ang kasaysayan</string>
     <string name="error_corrupted_zip">Sirang ZIP archive (%s)</string>
     <string name="discord_rpc">Discord Rich Presence</string>
+    <string name="discord_connection">Koneksyon sa Discord</string>
+    <string name="discord_app_active">Aktibo sa pamamagitan ng Discord app, hindi kailangang mag-sign in</string>
+    <string name="discord_app_missing">Hindi nakita ang Discord app. I-tap para i-install ito</string>
+    <string name="discord_app_outdated">Masyadong luma ang Discord app mo para dito. I-tap para i-update ito</string>
+    <string name="discord_app_unavailable">Hindi maabot ang Discord app. Buksan ito at tiyaking naka-sign in ka</string>
     <string name="discord_rpc_summary">Ipakita sa Discord ang binabasa mo</string>
     <string name="discord_rpc_description">Bumamasa ng manga sa ShotenSauce - isang manga reader app</string>
     <string name="reading_s">Binabasa: %s</string>
-    <string name="read_on_s">Basahin sa %s</string>
     <string name="rpc_skip_nsfw_summary">Huwag gamitin ang RPC para sa pang-matandang nilalaman</string>
     <string name="unavailable">Hindi available</string>
     <string name="manga_restricted_description">Hindi available basahin ang manga na ito sa source na ito. Subukang hanapin sa ibang source o buksan sa browser para sa dagdag na impormasyon</string>
@@ -1279,7 +1288,6 @@
     <string name="developer_status_blocked">Na-block</string>
     <string name="developer_status_error">Error</string>
     <string name="developer_status_passed">Pumasa</string>
-    <string name="developer_status_skipped">Nilaktawan</string>
     <string name="private_extensions">Mga sandbox extension</string>
     <string name="private_extensions_summary">Mag-install ng mga extension sa loob ng sandboxed storage ng app. Hindi kailangan ng pahintulot sa pag-install ng system, awtomatiko ang mga update, at hindi nakikita ng ibang app.</string>
     <string name="private_extensions_migration_title">Lumipat sa sandbox mode?</string>
@@ -1434,4 +1442,5 @@
     <string name="memory_usage_pattern">%1$s - %2$s</string>
     <string name="new_chapters_pattern">%1$s: %2$d</string>
     <string name="rating">Kaurian</string>
+    <string name="state">Estado</string>
 </resources>

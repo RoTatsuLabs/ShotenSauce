@@ -1,10 +1,12 @@
 package org.koitharu.kotatsu.backup.local.ui
 
+import android.app.Notification
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.widget.Toast
-import androidx.core.app.NotificationChannelCompat
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.PendingIntentCompat
@@ -23,6 +25,8 @@ import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.powerManager
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.withPartialWakeLock
+import org.koitharu.kotatsu.core.util.progress.Progress
+import org.koitharu.kotatsu.core.work.createQuietChannel
 import androidx.appcompat.R as appcompatR
 
 abstract class BaseBackupRestoreService : CoroutineIntentService() {
@@ -61,6 +65,37 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 	override fun IntentJobContext.onError(error: Throwable) {
 		showResultNotification(null, CompositeResult.failure(error))
 	}
+
+	protected fun IntentJobContext.buildProgressNotification(
+		@StringRes title: Int,
+		@DrawableRes icon: Int,
+		progress: Progress,
+	): Notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+		.setContentTitle(getString(title))
+		.setPriority(NotificationCompat.PRIORITY_DEFAULT)
+		.setDefaults(0)
+		.setSilent(true)
+		.setOngoing(true)
+		.setProgress(
+			progress.total.coerceAtLeast(0),
+			progress.progress.coerceAtLeast(0),
+			progress.isIndeterminate,
+		)
+		.setContentText(
+			if (progress.isIndeterminate) {
+				getString(R.string.processing_)
+			} else {
+				getString(R.string.fraction_pattern, progress.progress, progress.total)
+			},
+		)
+		.setSmallIcon(icon)
+		.setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+		.setCategory(NotificationCompat.CATEGORY_PROGRESS)
+		.addAction(
+			appcompatR.drawable.abc_ic_clear_material,
+			applicationContext.getString(android.R.string.cancel),
+			getCancelIntent(),
+		).build()
 
 	protected fun IntentJobContext.showResultNotification(
 		fileUri: Uri?,
@@ -155,15 +190,10 @@ abstract class BaseBackupRestoreService : CoroutineIntentService() {
 
 		const val CHANNEL_ID = "backup_restore"
 
-		fun createNotificationChannel(context: Context) {
-			val channel = NotificationChannelCompat.Builder(CHANNEL_ID, NotificationManagerCompat.IMPORTANCE_DEFAULT)
-				.setName(context.getString(R.string.backup_restore))
-				.setShowBadge(false)
-				.setVibrationEnabled(false)
-				.setSound(null, null)
-				.setLightsEnabled(false)
-				.build()
-			NotificationManagerCompat.from(context).createNotificationChannel(channel)
-		}
+		fun createNotificationChannel(context: Context) = context.createQuietChannel(
+			CHANNEL_ID,
+			context.getString(R.string.backup_restore),
+			NotificationManagerCompat.IMPORTANCE_DEFAULT,
+		)
 	}
 }

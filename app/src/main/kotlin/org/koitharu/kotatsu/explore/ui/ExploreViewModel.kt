@@ -329,7 +329,6 @@ class ExploreViewModel @Inject constructor(
 		MangaCompactListModel(
 			manga = manga,
 			override = null,
-			subtitle = manga.authors.joinToString(", "),
 			counter = 0,
 		)
 	}

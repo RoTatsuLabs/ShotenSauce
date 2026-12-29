@@ -74,6 +74,7 @@ import org.koitharu.kotatsu.explore.ui.MangaCarousel
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.ui.list.scrollSection
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.core.util.FileSize
@@ -81,10 +82,10 @@ import org.koitharu.kotatsu.list.ui.model.MangaListModel
 import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
-import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import org.koitharu.kotatsu.details.ui.scrobbling.MAX_STARS
 import org.koitharu.kotatsu.details.ui.scrobbling.formatRating
+import org.koitharu.kotatsu.details.ui.scrobbling.ScrobblerLabel
 import org.koitharu.kotatsu.details.ui.scrobbling.labelResId
 import java.util.Locale
 
@@ -110,9 +111,10 @@ internal fun DescriptionCard(
 	LaunchedEffect(expanded) {
 		if (expanded) isSettledCollapsed = false
 	}
-	// Links only become tappable once expanded, so a tap on a collapsed description always expands it.
-	val rich = remember(description, linkColor, expanded) {
-		description?.toAnnotatedString(linkColor, linksClickable = expanded) ?: AnnotatedString("")
+	// While there is more to show, links aren't tappable, so a tap on a collapsed description always expands it.
+	val linksClickable = expanded || !hasOverflow
+	val rich = remember(description, linkColor, linksClickable) {
+		description?.toAnnotatedString(linkColor, linksClickable) ?: AnnotatedString("")
 	}
 	val text = rich.text
 	val cardColor = MaterialTheme.colorScheme.surfaceContainer
@@ -122,7 +124,10 @@ internal fun DescriptionCard(
 		label = "descriptionFade",
 	)
 	SectionCard {
-		Row(verticalAlignment = Alignment.CenterVertically) {
+		Row(
+			modifier = Modifier.scrollSection(stringResource(R.string.description)).fillMaxWidth(),
+			verticalAlignment = Alignment.CenterVertically,
+		) {
 			Text(
 				text = stringResource(R.string.description),
 				style = MaterialTheme.typography.titleMedium,
@@ -360,28 +365,7 @@ internal fun ScrobblingSection(
 								horizontalArrangement = Arrangement.SpaceBetween,
 								verticalAlignment = Alignment.CenterVertically,
 							) {
-								Row(
-									verticalAlignment = Alignment.CenterVertically,
-									horizontalArrangement = Arrangement.spacedBy(6.dp),
-								) {
-									Icon(
-										painter = painterResource(
-											if (info.scrobbler == ScrobblerService.SHIKIMORI) {
-												R.drawable.ic_shikimori_raw
-											} else {
-												info.scrobbler.iconResId
-											},
-										),
-										contentDescription = null,
-										tint = Color.Unspecified,
-										modifier = Modifier.size(16.dp),
-									)
-									Text(
-										text = stringResource(info.scrobbler.titleResId),
-										style = MaterialTheme.typography.labelMedium,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
-									)
-								}
+								ScrobblerLabel(info.scrobbler)
 								info.status?.let { status ->
 									Text(
 										text = stringResource(status.labelResId),

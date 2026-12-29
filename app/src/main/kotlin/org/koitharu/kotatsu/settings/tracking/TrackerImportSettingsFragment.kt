@@ -1,12 +1,10 @@
 package org.koitharu.kotatsu.settings.tracking
 
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.Menu
 import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
-import android.view.ViewGroup
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,9 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.platform.rememberNestedScrollInteropConnection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -87,7 +83,6 @@ import org.koitharu.kotatsu.scrobbling.importer.ImportSession
 import org.koitharu.kotatsu.scrobbling.importer.TrackerImporter
 import org.koitharu.kotatsu.settings.compose.ChoiceDialog
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.rememberStringPref
 import org.koitharu.kotatsu.settings.compose.rememberStringSetPref
 import org.koitharu.kotatsu.settings.sources.migration.SourceDivider
@@ -112,23 +107,15 @@ class TrackerImportSettingsFragment : BaseComposeSettingsFragment(R.string.track
 
 	private val isInfoVisible = MutableStateFlow(false)
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				ImportScreen(
-					importer = importer,
-					favourites = favourites,
-					imageLoader = imageLoader,
-					isInfoVisible = isInfoVisible,
-					onSearch = { AppRouter.from(requireView())?.openSearchToPick(it.title, it.key) },
-				)
-			}
-		}
+	@Composable
+	override fun Content() {
+		ImportScreen(
+			importer = importer,
+			favourites = favourites,
+			imageLoader = imageLoader,
+			isInfoVisible = isInfoVisible,
+			onSearch = { AppRouter.from(requireView())?.openSearchToPick(it.title, it.key) },
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

@@ -3,9 +3,7 @@ package org.koitharu.kotatsu.settings.about
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import android.graphics.Matrix
@@ -69,12 +67,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,6 +79,7 @@ import androidx.graphics.shapes.Morph
 import androidx.graphics.shapes.RoundedPolygon
 import androidx.graphics.shapes.rectangle
 import androidx.graphics.shapes.transformed
+import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.google.android.material.snackbar.Snackbar
@@ -98,13 +94,11 @@ import org.koitharu.kotatsu.settings.SettingsActivity
 import org.koitharu.kotatsu.settings.compose.NavigationSettingsItem
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.BaseComposeSettingsFragment
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import org.koitharu.kotatsu.settings.compose.asHero
 import org.koitharu.kotatsu.settings.compose.SettingsGroup
 import org.koitharu.kotatsu.settings.compose.PullReveal
 import org.koitharu.kotatsu.settings.compose.SettingsScaffold
 import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
-import androidx.compose.runtime.setValue
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.settings.developer.DeveloperToolsFragment
 import javax.inject.Inject
@@ -140,45 +134,38 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 		}
 	}
 
-	override fun onCreateView(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-		savedInstanceState: Bundle?,
-	): View = ComposeView(requireContext()).apply {
-		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		setContent {
-			DropSauceTheme {
-				val isUpdateSupported = viewModel.isUpdateSupported
-				val isLoading by viewModel.isLoading.collectAsState()
-				val isVerboseLogging by viewModel.isVerboseLogging.collectAsState()
-				val canExportLog by viewModel.canExportLog.collectAsState()
-				val wrappedYear by viewModel.wrappedYear.collectAsState()
-				val isAutoUpdateEnabled by rememberBooleanPref(AppSettings.KEY_APP_AUTO_UPDATE, true)
-				// Without the system's permission to install apps it can't work, so the switch shows off.
-				var canInstall by remember { mutableStateOf(requireContext().packageManager.canRequestPackageInstalls()) }
-				LifecycleResumeEffect(Unit) {
-					canInstall = requireContext().packageManager.canRequestPackageInstalls()
-					onPauseOrDispose { }
-				}
-				AboutScreen(
-					appVersion = BuildConfig.VERSION_NAME,
-					wrappedYear = wrappedYear,
-					onOpenWrapped = { router.openWrapped() },
-					checkUpdatesEnabled = isUpdateSupported && !isLoading,
-					isVerboseLogging = isVerboseLogging,
-					canExportLog = canExportLog,
-					onCheckUpdates = viewModel::checkForUpdates,
-					onChangelog = { router.openWhatsNew(since = null) },
-					isAutoUpdateSupported = isUpdateSupported,
-					isAutoUpdateEnabled = isAutoUpdateEnabled && canInstall,
-					onAutoUpdateToggle = ::setAutoUpdateEnabled,
-					onOpenLink = ::openLink,
-					onVerboseLoggingToggle = viewModel::setVerboseLogging,
-					onExportLog = viewModel::exportLog,
-					onOpenDeveloperTools = ::openDeveloperTools,
-				)
-			}
+	@Composable
+	override fun Content() {
+		val isUpdateSupported = viewModel.isUpdateSupported
+		val isLoading by viewModel.isLoading.collectAsState()
+		val isVerboseLogging by viewModel.isVerboseLogging.collectAsState()
+		val canExportLog by viewModel.canExportLog.collectAsState()
+		val wrappedYear by viewModel.wrappedYear.collectAsState()
+		val isAutoUpdateEnabled by rememberBooleanPref(AppSettings.KEY_APP_AUTO_UPDATE, true)
+		// Without the system's permission to install apps it can't work, so the switch shows off.
+		var canInstall by remember { mutableStateOf(requireContext().packageManager.canRequestPackageInstalls()) }
+		LifecycleResumeEffect(Unit) {
+			canInstall = requireContext().packageManager.canRequestPackageInstalls()
+			onPauseOrDispose { }
 		}
+		AboutScreen(
+			appVersion = BuildConfig.VERSION_NAME,
+			wrappedYear = wrappedYear,
+			onOpenWrapped = { router.openWrapped() },
+			checkUpdatesEnabled = isUpdateSupported && !isLoading,
+			isVerboseLogging = isVerboseLogging,
+			canExportLog = canExportLog,
+			onCheckUpdates = viewModel::checkForUpdates,
+			onChangelog = { router.openWhatsNew(since = null) },
+			isAutoUpdateSupported = isUpdateSupported,
+			isAutoUpdateEnabled = isAutoUpdateEnabled && canInstall,
+			onAutoUpdateToggle = ::setAutoUpdateEnabled,
+			onOpenLink = ::openLink,
+			onOpenLicenses = { openPage(LicensesFragment::class.java) },
+			onVerboseLoggingToggle = viewModel::setVerboseLogging,
+			onExportLog = viewModel::exportLog,
+			onOpenDeveloperTools = { openPage(DeveloperToolsFragment::class.java) },
+		)
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -197,12 +184,8 @@ class AboutSettingsFragment : BaseComposeSettingsFragment(R.string.about) {
 		}
 	}
 
-	private fun openDeveloperTools() {
-		(activity as? SettingsActivity)?.openFragment(
-			DeveloperToolsFragment::class.java,
-			null,
-			isFromRoot = false,
-		)
+	private fun openPage(fragmentClass: Class<out Fragment>) {
+		(activity as? SettingsActivity)?.openFragment(fragmentClass, null, isFromRoot = false)
 	}
 
 	private fun openLink(@StringRes urlRes: Int, titleRes: Int) {
@@ -239,6 +222,7 @@ private fun AboutScreen(
 	isAutoUpdateEnabled: Boolean,
 	onAutoUpdateToggle: (Boolean) -> Unit,
 	onOpenLink: (urlRes: Int, titleRes: Int) -> Unit,
+	onOpenLicenses: () -> Unit,
 	onVerboseLoggingToggle: (Boolean) -> Unit,
 	onExportLog: () -> Unit,
 	onOpenDeveloperTools: () -> Unit,
@@ -335,6 +319,15 @@ private fun AboutScreen(
 						icon = R.drawable.ic_discord,
 						shape = pos.shape,
 						onClick = { onOpenLink(R.string.url_discord_web, R.string.discord) },
+					)
+				}
+				item { pos ->
+					ActionSettingsItem(
+						title = stringResource(R.string.licenses),
+						subtitle = stringResource(R.string.licenses_summary),
+						icon = R.drawable.ic_license,
+						shape = pos.shape,
+						onClick = onOpenLicenses,
 					)
 				}
 			}

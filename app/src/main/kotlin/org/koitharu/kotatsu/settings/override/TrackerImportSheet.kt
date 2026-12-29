@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -45,6 +44,7 @@ import org.koitharu.kotatsu.core.model.titleResId
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.dialog.ExpressivePillButton
 import org.koitharu.kotatsu.core.ui.image.coverBlur
+import org.koitharu.kotatsu.core.ui.sheet.SheetContentPadding
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -133,7 +133,7 @@ fun TrackerImportSheet(
 		containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
 	) {
 		CompositionLocalProvider(LocalSettingsItemColor provides MaterialTheme.colorScheme.surfaceContainerHigh) {
-			Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+			Column(Modifier.padding(start = SheetContentPadding, end = SheetContentPadding, bottom = 24.dp)) {
 				Text(
 					text = stringResource(R.string.import_from_tracker),
 					style = MaterialTheme.typography.headlineSmall,

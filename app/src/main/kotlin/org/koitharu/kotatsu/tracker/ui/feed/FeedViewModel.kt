@@ -12,9 +12,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.plus
@@ -26,6 +24,7 @@ import org.koitharu.kotatsu.core.model.isNovelSource
 import org.koitharu.kotatsu.core.model.toChipModel
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.observeAsFlow
+import org.koitharu.kotatsu.core.prefs.withContentFilter
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.core.ui.model.DateTimeAgo
 import org.koitharu.kotatsu.core.ui.util.ReversibleAction
@@ -78,12 +77,7 @@ class FeedViewModel @Inject constructor(
 
 	init {
 		quickFilter.isStateFilterEnabled = false
-		if (settings.isFeedUnreadOnly) {
-			quickFilter.setFilterOption(ListFilterOption.Unread, true)
-		}
-		quickFilter.appliedOptions
-			.onEach { settings.isFeedUnreadOnly = ListFilterOption.Unread in it }
-			.launchIn(viewModelScope)
+		quickFilter.remember("feed", viewModelScope)
 	}
 
 	private val window = MutableStateFlow(MangaWindow())
@@ -118,7 +112,7 @@ class FeedViewModel @Inject constructor(
 	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, settings.isFeedSwipeGesturesEnabled)
 
 	private val baseSlice: Flow<FeedBaseSlice> = combine(
-		quickFilter.appliedOptions.combineWithSettings().flatMapLatest { filters ->
+		quickFilter.appliedOptions.withContentFilter(settings).flatMapLatest { filters ->
 			val sqlFilters = filters.filterNotTo(HashSet()) { it is ListFilterOption.ContentKind }
 			repository.observeFeedIndex(sqlFilters).flatMapLatest { rows ->
 				historyRepository.observeChapterIds(rows.mapTo(HashSet()) { it.mangaId })
@@ -365,15 +359,6 @@ class FeedViewModel @Inject constructor(
 		} else {
 			date.toString()
 		}
-	}
-
-	private fun Flow<Set<ListFilterOption>>.combineWithSettings(): Flow<Set<ListFilterOption>> = combine(
-		this,
-		settings.observeAsFlow(AppSettings.KEY_CONTENT_FILTER) { contentFilter },
-		settings.observeAsFlow(AppSettings.KEY_MIXED_SOURCE_NAMES) { mixedSourceNames },
-	) { filters, contentFilter, mixedSources ->
-		val global = settings.effectiveContentFilterOptions(contentFilter, mixedSources)
-		if (global.isEmpty()) filters else filters + global
 	}
 
 	private data class FeedBaseSlice(
