@@ -1,5 +1,8 @@
 package org.koitharu.kotatsu.settings.appearance
 
+import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
+import org.koitharu.kotatsu.settings.compose.SwitchSettingsItem
+import org.koitharu.kotatsu.settings.compose.DropSauceFonts
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
@@ -84,6 +87,7 @@ class FontSettingsFragment : BaseComposeSettingsFragment(R.string.app_font) {
 			onAdd = { picker.launch(FONT_MIME_TYPES) },
 			onRoleChange = ::setRole,
 			onRolesReset = ::resetRoles,
+			onSystemFontChange = ::setSystemFont,
 		)
 	}
 
@@ -123,6 +127,12 @@ class FontSettingsFragment : BaseComposeSettingsFragment(R.string.app_font) {
 		}
 	}
 
+	private fun setSystemFont(enabled: Boolean) {
+		settings.isSystemFontEnabled = enabled
+		DropSauceFonts.useSystemFont = enabled
+		activityRecreationHandle.recreateAll()
+	}
+
 	private fun setRole(role: AppFont.Role, id: String) {
 		if (settings.appFontRole(role) == id) return
 		settings.setAppFontRole(role, id)
@@ -155,11 +165,28 @@ private fun FontScreen(
 	onAdd: () -> Unit,
 	onRoleChange: (AppFont.Role, String) -> Unit,
 	onRolesReset: () -> Unit,
+	onSystemFontChange: (Boolean) -> Unit,
 ) {
 	val ctx = LocalContext.current
 	val activeId by rememberStringPref(AppSettings.KEY_APP_FONT_ID, "")
+	val useSystemFont by rememberBooleanPref(AppSettings.KEY_USE_SYSTEM_FONT, false)
 	var editingRole by remember { mutableStateOf<AppFont.Role?>(null) }
 	SettingsScaffold {
+		item {
+			SettingsGroup {
+				item { pos ->
+					SwitchSettingsItem(
+						title = stringResource(R.string.use_system_font),
+						subtitle = stringResource(R.string.use_system_font_summary),
+						checked = useSystemFont,
+						onCheckedChange = onSystemFontChange,
+						icon = R.drawable.ic_system_font,
+						shape = pos.shape,
+					)
+				}
+			}
+		}
+		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
 			SettingsGroup {
 				item { pos ->
