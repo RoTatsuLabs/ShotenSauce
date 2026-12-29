@@ -1,5 +1,8 @@
 package org.koitharu.kotatsu.alternatives.domain
 
+import org.koitharu.kotatsu.wrapped.data.WrappedRepository
+import org.koitharu.kotatsu.stats.data.StatsEntity
+import org.koitharu.kotatsu.stats.data.ChapterOpenStore
 import androidx.room.withTransaction
 import org.koitharu.kotatsu.bookmarks.data.BookmarkEntity
 import org.koitharu.kotatsu.core.db.MangaDatabase
@@ -29,6 +32,8 @@ class MangaRows(
 	val bookmarks: List<BookmarkEntity>,
 	val history: HistoryEntity?,
 	val track: TrackEntity?,
+	val stats: List<StatsEntity>,
+	val chapterOpens: Map<String, String>,
 )
 
 /** Both sides of one migration as they were before it, so it can be put back. Kept in memory only. */
@@ -50,6 +55,8 @@ constructor(
 	private val progressUpdateUseCase: ProgressUpdateUseCase,
 	private val scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
 	private val localMangaRepository: LocalMangaRepository,
+	private val chapterOpenStore: ChapterOpenStore,
+	private val wrappedRepository: WrappedRepository,
 ) {
 	/**
 	 * @param migrateProgress when false the new manga simply takes the old one's place in the library:
@@ -70,6 +77,9 @@ constructor(
 			restore(snapshot.oldId, snapshot.old)
 			restore(snapshot.newId, snapshot.new)
 		}
+		chapterOpenStore.restore(snapshot.oldId, snapshot.old.chapterOpens)
+		chapterOpenStore.restore(snapshot.newId, snapshot.new.chapterOpens)
+		wrappedRepository.invalidate()
 		for ((scrobbler, info) in snapshot.oldScrobbling) {
 			if (!scrobbler.isEnabled) continue
 			runCatchingCancellable {
@@ -111,6 +121,11 @@ constructor(
 		val tracksDao = database.getTracksDao()
 		tracksDao.delete(mangaId)
 		rows.track?.let { tracksDao.upsert(it) }
+		val statsDao = database.getStatsDao()
+		statsDao.delete(mangaId)
+		for (session in rows.stats) {
+			statsDao.upsert(session)
+		}
 	}
 
 	private suspend fun readRows(mangaId: Long) = MangaRows(
@@ -119,6 +134,8 @@ constructor(
 		bookmarks = database.getBookmarksDao().findAll(mangaId),
 		history = database.getHistoryDao().find(mangaId),
 		track = database.getTracksDao().find(mangaId),
+		stats = database.getStatsDao().findAll(mangaId),
+		chapterOpens = chapterOpenStore.entriesOf(mangaId),
 	)
 
 	suspend fun migrate(
@@ -225,6 +242,10 @@ constructor(
 						historyDao.delete(oldDetails.id)
 					}
 					historyDao.upsert(newHistory)
+					// A copy keeps them where they are, or every session would be counted twice
+					if (!copy) {
+						database.getStatsDao().move(oldDetails.id, newDetails.id)
+					}
 					newHistory
 				} else {
 					null
@@ -277,6 +298,10 @@ constructor(
 					)
 				}
 			}
+		}
+		if (migrateProgress && !copy) {
+			chapterOpenStore.move(oldDetails.id, newDetails.id, mapChapterIds(oldDetails, newDetails))
+			wrappedRepository.invalidate()
 		}
 		if (options.removeDownloads && !oldDetails.isLocal) {
 			runCatchingCancellable {

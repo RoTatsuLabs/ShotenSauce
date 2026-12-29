@@ -95,6 +95,11 @@ class WrappedRepository @Inject constructor(
 		return data
 	}
 
+	/** For changes that move sessions between titles without adding one, such as a migration. */
+	fun invalidate() {
+		cached = null
+	}
+
 	private class Cached(val latest: Long?, val zone: ZoneId, val report: WrappedReport?)
 
 	private companion object {

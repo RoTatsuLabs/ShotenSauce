@@ -41,6 +41,29 @@ class ChapterOpenStore @Inject constructor(
 		(value as? String)?.let { parse(mangaId, chapterId, it) }?.takeIf { it.count >= 2 }
 	}.sortedWith(compareByDescending<ChapterOpens> { it.count }.thenByDescending { it.lastAt })
 
+	/** Carries the reopen counts over to the matching chapters of another source. */
+	@Synchronized
+	fun move(oldId: Long, newId: Long, chapterIds: Map<Long, Long>) = prefs.edit {
+		for ((key, value) in entriesOf(oldId)) {
+			val (year, _, chapter) = key.split(':')
+			val newChapter = chapterIds[chapter.toLongOrNull()] ?: continue
+			putString("$year:$newId:$newChapter", value)
+			remove(key)
+		}
+	}
+
+	@Synchronized
+	fun entriesOf(mangaId: Long): Map<String, String> = prefs.all.mapNotNull { (key, value) ->
+		if (key.split(':').getOrNull(1) != mangaId.toString()) return@mapNotNull null
+		(value as? String)?.let { key to it }
+	}.toMap()
+
+	@Synchronized
+	fun restore(mangaId: Long, entries: Map<String, String>) = prefs.edit {
+		entriesOf(mangaId).keys.forEach(::remove)
+		entries.forEach(::putString)
+	}
+
 	@Synchronized
 	fun clear() = prefs.edit { clear() }
 
