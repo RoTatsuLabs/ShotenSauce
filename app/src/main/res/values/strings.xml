@@ -2091,15 +2091,15 @@
     <string name="secret_info">The secret space has its own library, history and settings, apart from the main app. It opens with the secret code or by holding Incognito, depending on the entry method, and locks again after the time set in Auto-lock.\n\nA duress PIN opens an empty space and deletes the real one. Export a backup now and then: it is locked with its own password.</string>
     <string name="state">State</string>
     <string name="tracker_import_picking">Adding %s…</string>
+    <string name="read_on_s">Read on %s</string>
+    <string name="tracker_import_state_header">Category for each release status</string>
     <string name="tracker_import_state_completed">Completed</string>
     <string name="tracker_import_state_hiatus">Hiatus</string>
     <string name="tracker_import_state_canceled">Canceled</string>
-    <string name="tracker_import_state_header">Category for each release status</string>
-    <string name="translate_font_import">Import a font</string>
-    <string name="translate_font_remove">Remove this font</string>
-    <string name="translate_font_import_summary">Add a TTF or OTF file from your phone</string>
     <string name="translate_lettering">Lettering</string>
     <string name="translate_font">Font</string>
+    <string name="translate_font_import">Import a font</string>
+    <string name="translate_font_import_summary">Add a TTF or OTF file from your phone</string>
+    <string name="translate_font_remove">Remove this font</string>
     <string name="translate_font_invalid">That file is not a TTF or OTF font</string>
-    <string name="read_on_s">Read on %s</string>
 </resources>

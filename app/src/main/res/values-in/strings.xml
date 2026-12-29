@@ -2031,15 +2031,15 @@
     <string name="secret_info">Ruang rahasia punya pustaka, riwayat, dan pengaturan sendiri, terpisah dari aplikasi utama. Dibuka dengan kode rahasia atau dengan menahan Incognito, sesuai cara masuk, dan terkunci lagi setelah waktu di Kunci otomatis.\n\nPIN jebakan membuka ruang kosong dan menghapus yang asli. Ekspor cadangan sesekali: cadangan dikunci dengan kata sandinya sendiri.</string>
     <string name="state">Status</string>
     <string name="tracker_import_picking">Menambahkan %s…</string>
+    <string name="read_on_s">Baca di %s</string>
+    <string name="tracker_import_state_header">Kategori untuk tiap status rilis</string>
     <string name="tracker_import_state_completed">Tamat</string>
     <string name="tracker_import_state_hiatus">Hiatus</string>
     <string name="tracker_import_state_canceled">Dibatalkan</string>
-    <string name="tracker_import_state_header">Kategori untuk tiap status rilis</string>
-    <string name="translate_font_import">Impor font</string>
-    <string name="translate_font_remove">Hapus font ini</string>
-    <string name="translate_font_import_summary">Tambahkan file TTF atau OTF dari HP</string>
     <string name="translate_lettering">Huruf terjemahan</string>
     <string name="translate_font">Font</string>
+    <string name="translate_font_import">Impor font</string>
+    <string name="translate_font_import_summary">Tambahkan file TTF atau OTF dari HP</string>
+    <string name="translate_font_remove">Hapus font ini</string>
     <string name="translate_font_invalid">File itu bukan font TTF atau OTF</string>
-    <string name="read_on_s">Baca di %s</string>
 </resources>

@@ -269,6 +269,20 @@ private fun TrackingScreen(
 			}
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
+		val titleLanguageItem: SettingsGroupScope.() -> Unit = {
+			item { pos ->
+				val languages = TrackerTitleLanguage.entries
+				ListSettingsItem(
+					title = stringResource(R.string.tracker_title_language),
+					entries = languages.map { stringResource(it.titleResId) },
+					entryValues = languages.map { it.name },
+					selectedValue = trackerTitleLanguage,
+					onValueChange = { trackerTitleLanguage = it },
+					icon = R.drawable.ic_tracker_language,
+					shape = pos.shape,
+				)
+			}
+		}
 		item {
 			SettingsGroup(title = stringResource(R.string.tracking_section_progress)) {
 				item { pos ->
@@ -304,20 +318,8 @@ private fun TrackingScreen(
 						},
 					)
 				}
-			}
-		}
-		val titleLanguageItem: SettingsGroupScope.() -> Unit = {
-			item { pos ->
-				val languages = TrackerTitleLanguage.entries
-				ListSettingsItem(
-					title = stringResource(R.string.tracker_title_language),
-					entries = languages.map { stringResource(it.titleResId) },
-					entryValues = languages.map { it.name },
-					selectedValue = trackerTitleLanguage,
-					onValueChange = { trackerTitleLanguage = it },
-					icon = R.drawable.ic_tracker_language,
-					shape = pos.shape,
-				)
+				// Otherwise it closes the sync group below
+				if (tracked.size < 2) titleLanguageItem()
 			}
 		}
 		// Nothing to reconcile with fewer than two trackers signed in
@@ -347,9 +349,6 @@ private fun TrackingScreen(
 				}
 				titleLanguageItem()
 			}
-		}
-		if (tracked.size < 2) item {
-			SettingsGroup { titleLanguageItem() }
 		}
 		item { Spacer(Modifier.height(8.dp).fillMaxWidth()) }
 		item {
