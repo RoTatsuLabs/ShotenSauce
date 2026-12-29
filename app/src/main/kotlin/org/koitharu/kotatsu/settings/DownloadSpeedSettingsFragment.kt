@@ -27,6 +27,7 @@ class DownloadSpeedSettingsFragment : BaseComposeSettingsFragment(R.string.downl
 private fun DownloadSpeedScreen() {
 	var connections by rememberIntPref(AppSettings.KEY_DOWNLOADS_CONNECTIONS, 5)
 	var simultaneous by rememberIntPref(AppSettings.KEY_DOWNLOADS_SIMULTANEOUS, 3)
+	var chapters by rememberIntPref(AppSettings.KEY_DOWNLOADS_CHAPTERS, 1)
 	var retries by rememberIntPref(AppSettings.KEY_DOWNLOADS_RETRIES, 2)
 
 	SettingsScaffold {
@@ -54,6 +55,19 @@ private fun DownloadSpeedScreen() {
 						valueTo = 5,
 						stepSize = 1,
 						onValueChange = { simultaneous = it },
+						icon = R.drawable.ic_download,
+						shape = pos.shape,
+					)
+				}
+				item { pos ->
+					SliderSettingsItem(
+						title = stringResource(R.string.download_chapters_at_once),
+						subtitle = stringResource(R.string.download_chapters_at_once_summary),
+						value = chapters.coerceIn(1, 5),
+						valueFrom = 1,
+						valueTo = 5,
+						stepSize = 1,
+						onValueChange = { chapters = it },
 						icon = R.drawable.ic_download,
 						shape = pos.shape,
 					)

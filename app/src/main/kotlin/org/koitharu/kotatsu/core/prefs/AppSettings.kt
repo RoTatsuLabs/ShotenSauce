@@ -1288,6 +1288,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val downloadMaxSimultaneous: Int
 		get() = prefs.getInt(KEY_DOWNLOADS_SIMULTANEOUS, 3).coerceIn(1, 5)
 
+	/** How many chapters of one manga download together. */
+	val downloadChapters: Int
+		get() = prefs.getInt(KEY_DOWNLOADS_CHAPTERS, 1).coerceIn(1, 5)
+
 	val isNextChapterAutoDownloadEnabled: Boolean
 		get() = prefs.getBoolean(KEY_DOWNLOADS_NEXT_CHAPTER, false)
 
@@ -2020,6 +2024,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DOWNLOADS_BATTERY_NOT_LOW = "downloads_battery_not_low"
 		const val KEY_DOWNLOADS_RETRIES = "downloads_retries"
 		const val KEY_DOWNLOADS_SIMULTANEOUS = "downloads_simultaneous"
+		const val KEY_DOWNLOADS_CHAPTERS = "downloads_chapters"
 		const val KEY_DOWNLOADS_NEXT_CHAPTER = "downloads_next_chapter"
 		const val KEY_DOWNLOADS_NEXT_CHAPTER_WIFI_ONLY = "downloads_next_chapter_wifi_only"
 		const val KEY_DOWNLOADS_NEXT_CHAPTER_COUNT = "downloads_next_chapter_count"

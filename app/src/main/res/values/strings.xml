@@ -1522,6 +1522,8 @@
     <string name="download_connections_summary">How many pages load at the same time from one website. Higher is faster, but some sites block you. Start with 5 and go lower if downloads fail.</string>
     <string name="download_simultaneous">Manga at once</string>
     <string name="download_simultaneous_summary">How many manga download at once. The rest wait their turn. Pages from the same website still share the limit above.</string>
+    <string name="download_chapters_at_once">Chapters at once</string>
+    <string name="download_chapters_at_once_summary">How many chapters of one manga download together. Pages from the same website still share the limit above. Novels always go one by one.</string>
     <string name="tracker_edit_progress">Edit chapter progress</string>
     <string name="recent_chapters">Recent chapters</string>
     <string name="release_calendar">Release calendar</string>

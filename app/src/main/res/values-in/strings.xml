@@ -1581,6 +1581,8 @@
     <string name="download_connections_summary">Berapa halaman yang dimuat bersamaan dari satu situs. Makin tinggi makin cepat, tetapi sebagian situs akan memblokir kamu. Mulai dari 5 dan turunkan jika unduhan gagal.</string>
     <string name="download_simultaneous">Manga sekaligus</string>
     <string name="download_simultaneous_summary">Berapa manga yang diunduh sekaligus. Sisanya menunggu giliran. Halaman dari situs yang sama tetap berbagi batas di atas.</string>
+    <string name="download_chapters_at_once">Chapter sekaligus</string>
+    <string name="download_chapters_at_once_summary">Berapa chapter dari satu manga yang diunduh bersamaan. Halaman dari situs yang sama tetap berbagi batas di atas. Novel selalu satu per satu.</string>
     <string name="tracker_edit_progress">Ubah progres bab</string>
     <string name="app_font">Font</string>
     <string name="app_font_default">Bawaan</string>
