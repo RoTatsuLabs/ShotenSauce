@@ -18,18 +18,25 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - A Translate on screen button for the reader bar (turn it on in the bar settings) that translates only what is in view, so a webtoon does not have to be translated whole. Balloons cut by the screen's edge wait until you ask again
 - Novel TTS can start reading from any sentence (reader menu), and its pill has a tap-to-jump button to change the reading position
 - Blank page between chapters in the reader, plus a clearer chapter popup (settings > reader)
-- Option to use your device's system font (settings > appearance)
+- Option to use your device's system font (settings > appearance > font)
 - Open manga and novel links straight in the app (paste text with a link in search, share it, or tap it)
 - Page swipe friction and new dock buttons in the reader (settings > reader)
 - Alternative titles from extensions, shown in details and used in search
 - A manga/novel filter in Favourites and History, and an option to remember filters after closing the app (settings > appearance)
 - Licenses page in About, with the notices for the code the app uses
+- Migrating a title takes its downloaded chapters to the new source, readable there right away
+- A Chapters at once option for downloads (settings > downloads > speed and retries)
+- Import your own TTF or OTF font for translations (settings > translation)
+- Google Translate with no API key as a translation provider
+- A small Japanese reader, Manga OCR CharSpot nano (7 MB, non-commercial licence), in the translation text recognition choices
 
 ### Changed
+- The app lock and screenshot settings moved from Appearance to Privacy & Security
+- Import from tracker files titles by release status (Ongoing, Completed, Hiatus, Canceled, Upcoming) or by type (Manga, Manhwa, Manhua, Novel), and you can pick the category for each
 - The novel reader menu remembers the last tab you opened
 - Redesigned chapters, pages and bookmarks sheet, with reversing also applying to Pages
 - Redesigned downloads, bookmarks and storage pages, with Active and History tabs, continuing cancelled downloads and instant pause (6-title queue, 2 per extension)
-- Discord status now goes through the Discord app on your phone, with no sign-in or account token (settings > services, needs an up-to-date Discord app)
+- Discord status now goes through the Discord app on your phone, with no sign-in or account token (settings > services > Discord Rich Presence, needs an up-to-date Discord app). Activity name, elapsed time and two buttons with placeholders are on their own Discord page inside Services
 - Novel plugins show chapter dates, support more filters and site logins, and refresh long chapter lists faster
 - Crop pages removes borders more reliably, black ones too
 - Marking a title completed on a tracker sets chapters read to the total
@@ -48,14 +55,21 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - Scrollbars only move when dragged instead of jumping on edge taps
 - Eye health reminders include quick rest tips at the bottom
 - The mascot is back on the empty Downloads, Bulk track and library search screens
+- The alternative titles card on the details page folds like the description
+- Translations are lettered in free comic fonts (Comic Neue and Patrick Hand SC) in place of the system font
+- Android's backup to your Google account no longer includes tracker logins or the app lock (sign in again after restoring)
+- Restoring a new backup turns off password-protected proxies (set up again in settings > storage & network > proxy)
 
 ### Removed
+- Wide covers on the details page: every cover uses the same portrait frame
 - The old downloads page with its per-page progress and speed, the download summary notification and the page it offered from 1DM, replaced by the redesigned one
-- The Discord login, its custom button labels and links, replaced by the status through the Discord app
+- The Discord login and Smart Account Status, replaced by the status through the Discord app
 - The "Pre-release versions" update option in About. Test builds from the Releases page are installed by hand
 - The glossary and the Edit text option of the Translate menu; holding Translate no longer opens a menu
 
 ### Fixed
+- Import from tracker keeps a title you searched for and picked yourself, also from a single source's full results and when you leave before it has loaded
+- Migrating a title keeps its reading statistics, so Shoten Wrapped and Statistics no longer start over for it
 - Downloading the first few chapters saving the whole title
 - Chapters asking you to refresh the manga after an extension update
 - "Add store" links on extension store websites not opening the app
@@ -79,8 +93,15 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - One failed title or chapter no longer stops a whole bulk download
 - The app lock is no longer skipped when quickly reopening the app or returning from recents
 - The TTS pill is no longer missing in landscape and on tablets
-- Other small bug fixes
 - Notifications show the ShotenSauce logo instead of the DropSauce one
+- Losing the whole CBZ if deleting a chapter failed
+- Wrong pages or broken bookmarks after adding chapters to a single CBZ (if pages are already mixed up, delete the download and download it again)
+- Downloaded novels showing the wrong text or chapter order after new chapters were inserted
+- Incomplete backup files restoring only part of your library without telling you
+- App closing on start when Android's WebView is turned off
+- App closing when switching between light and dark on Android 8
+- Selection handles and highlight taps missing the word in novels
+- Other small bug fixes
 
 ## 1.2.3 (2026-12-08)
 

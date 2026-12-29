@@ -74,12 +74,12 @@ It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSa
 - Tracking with Shikimori, AniList, MyAnimeList, Kitsu and MangaBaka, with tracker import to fill a title's covers, titles, descriptions and genres field by field.
 - Auto-track: favourites are tracked on every tracker you use together with your reading progress. Uncertain matches wait for your review.
 - Smart categories: when a title's status changes on a tracker, it moves to the category you bound to that status.
-- Downloads with Active and History tabs, drag to reorder, parallel pages, charging-only mode, smart retries, and download-ahead while you read.
-- Mass migration between sources: matches scored by title and author, copy or replace, review with undo, retry and saved presets.
+- Downloads with Active and History tabs, drag to reorder, parallel pages and chapters, charging-only mode, smart retries, and download-ahead while you read.
+- Mass migration between sources: matches scored by title and author, copy or replace, downloaded chapters that move with the title, review with undo, retry and saved presets.
 - Local and scheduled backups, Telegram backups with selectable contents, and Kotatsu and Mihon backup restore. Every backup and restore runs with a progress notification and a cancel button.
 - Material 3 Expressive details page with colours taken from the cover, custom fonts (`.ttf` or `.otf`), and home screen widgets.
 - Secret space (hidden library, history, bookmarks and downloads behind a PIN or fingerprint) and app lock.
-- Manga translation on the phone: a reader dock button translates the chapter or the current page in the background, with a progress line on the reader dock, and each page is swapped in as soon as it is ready. Text is found and read on the device, translated by the provider you choose (Gemini, OpenAI, DeepL, your own endpoint, or Google ML Kit on the phone with no key) and painted back over cleaned pages. Translated pages are kept on the phone with a size limit; each manga has a glossary, the original can be shown again, and lines can be corrected by hand. Models download on first use.
+- Manga translation on the phone: a reader dock button translates the chapter or the current page in the background, with a progress line on the reader dock, and each page is swapped in as soon as it is ready. Text is found and read on the device, translated by the provider you choose (Gemini, OpenAI, DeepL, your own endpoint, Google Translate with no key, or Google ML Kit on the phone) and painted back over cleaned pages. Translated pages are kept on the phone with a size limit; and the original can be shown again. Models download on first use, and you can letter translations in your own TTF or OTF font.
 - Blurred 18+ titles and genres you pick, everywhere. Hold a cover to peek.
 - In-app updates, with APKs also published on GitHub Releases.
 
