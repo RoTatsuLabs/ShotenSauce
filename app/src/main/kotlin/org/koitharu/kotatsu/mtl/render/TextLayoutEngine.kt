@@ -3,6 +3,8 @@ package org.koitharu.kotatsu.mtl.render
 import android.content.Context
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.core.content.res.ResourcesCompat
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.mtl.model.Box
 import org.koitharu.kotatsu.mtl.model.FontCatalog
 import org.koitharu.kotatsu.mtl.model.FontLibrary
@@ -36,6 +38,13 @@ object FontProvider {
 
     private fun load(context: Context, family: String): Typeface? = runCatching {
         when {
+            // CC Wild Words is a commercial face that cannot ship with the app, so free
+            // look-alikes stand in for it under the ids that projects already store
+            family == Fonts.CCWILDWORDS_LOWER -> ResourcesCompat.getFont(context, R.font.comic_neue_bold)
+
+            family == Fonts.CCWILDWORDS || family == Fonts.CCWILDWORDS_BOLD || family == Fonts.CCWILDWORDS_ITALIC ->
+                ResourcesCompat.getFont(context, R.font.patrick_hand_sc)
+
             FontCatalog.isLocal(family) -> {
                 // A font the user imported; the catalog owns its path. Older
                 // entries stored a bare file name inside the app's private folder.
