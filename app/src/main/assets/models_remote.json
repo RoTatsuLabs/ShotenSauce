@@ -1,7 +1,7 @@
 {
   "version": 1,
   "base": "https://huggingface.co/finnuen/lemon-mtl-models/resolve/main/",
-  "total": 992902896,
+  "total": 999877490,
   "models": [
     {
       "file": "animetext_yolo12x.onnx",
@@ -65,6 +65,24 @@
       ],
       "bytes": 12509314,
       "sha256": "760146a01c3e9f547bc271751bedacd30ae973bfa043dd7761069be7ae0b1336"
+    },
+    {
+      "file": "charspot_nano.onnx",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 6926056,
+      "sha256": "f4fc3f4d59f982f050dd4f57bde0e8d7335041a224c3813a5dfbc20c34b0e28c"
+    },
+    {
+      "file": "charspot_nano_vocab.json",
+      "label": "OCR",
+      "stages": [
+        "ocr"
+      ],
+      "bytes": 48538,
+      "sha256": "9f1059427b54216c869dbf1244157f86bef74b1a0061c46a6001402c6f0c1dbf"
     },
     {
       "file": "hayai_prefill_int4.onnx",

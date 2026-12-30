@@ -290,6 +290,15 @@ class Pipeline(
                 threads = engineThreads,
             )
 
+            ModelKind.CHARSPOT -> CharSpotOcr(
+                modelFile = choice.files.first { it.endsWith(".onnx") },
+                vocabFile = choice.files.first { it.endsWith(".json") },
+                vocabPad = choice.vocabPad,
+                budgetCells = choice.budgetCells,
+                name = choice.name,
+                threads = engineThreads,
+            )
+
             else -> error("No reader is built for ${choice.kind}")
         }
         PipelineLog.line("ocr: ${choice.name}")

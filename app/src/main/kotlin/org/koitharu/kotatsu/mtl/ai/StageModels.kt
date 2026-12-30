@@ -59,6 +59,7 @@ enum class ModelKind {
     COMIC_TEXT,
     HAYAI,
     PADDLE,
+    CHARSPOT,
     LAMA,
     HAYAI_INPAINT,
     TEXT_MASK,
@@ -215,6 +216,18 @@ object StageModels {
                 "paddle_v6_dict_18708.json",
             ),
             licence = "PaddlePaddle/PP-OCRv6 · Apache-2.0",
+        ),
+        ModelChoice(
+            id = "charspot-nano",
+            kind = ModelKind.CHARSPOT,
+            stage = Stage.OCR,
+            name = "Manga OCR CharSpot nano",
+            note = "Japanese only, horizontal and vertical. Small and quick at 7 MB, " +
+                "a little less sure of long lines. Free for non-commercial use.",
+            files = listOf("charspot_nano.onnx", "charspot_nano_vocab.json"),
+            licence = "muscgab/manga-ocr-charspot-nano · CC BY-NC-SA 4.0",
+            vocabPad = 6818,
+            budgetCells = 196,
         ),
         ModelChoice(
             id = "hayai-v27",
