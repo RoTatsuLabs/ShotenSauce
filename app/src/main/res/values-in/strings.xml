@@ -2045,4 +2045,10 @@
     <string name="tracker_import_state_hiatus">Hiatus</string>
     <string name="tracker_import_state_canceled">Dibatalkan</string>
     <string name="tracker_import_state_header">Kategori untuk tiap status rilis</string>
+    <string name="translate_font_import">Impor font</string>
+    <string name="translate_font_remove">Hapus font ini</string>
+    <string name="translate_font_import_summary">Tambahkan file TTF atau OTF dari HP</string>
+    <string name="translate_lettering">Huruf terjemahan</string>
+    <string name="translate_font">Font</string>
+    <string name="translate_font_invalid">File itu bukan font TTF atau OTF</string>
 </resources>

@@ -557,7 +557,8 @@ class SettingsRepository(context: Context) {
 
     /** The forced style, as the renderer and exporter read it. */
     fun textDefaults(): TextDefaults = TextDefaults(
-        enabled = forceTextStyle,
+        // The renderer looks imported faces up in the catalog, so it has to know them first
+        enabled = forceTextStyle.also { org.koitharu.kotatsu.mtl.model.FontCatalog.update(localFontList()) },
         font = defaultFont,
         color = defaultTextColor,
         borderColor = defaultBorderColor,

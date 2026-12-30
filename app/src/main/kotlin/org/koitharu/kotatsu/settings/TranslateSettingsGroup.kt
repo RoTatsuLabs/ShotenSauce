@@ -1,5 +1,8 @@
 package org.koitharu.kotatsu.settings
 
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -7,17 +10,24 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.mtl.auto.TranslatedPages
 import org.koitharu.kotatsu.mtl.ai.Provider
 import org.koitharu.kotatsu.mtl.ai.StageModels
 import org.koitharu.kotatsu.mtl.ai.ThreadMode
 import org.koitharu.kotatsu.mtl.ai.Threading
+import org.koitharu.kotatsu.mtl.data.ImportedFonts
 import org.koitharu.kotatsu.mtl.data.SettingsRepository
+import org.koitharu.kotatsu.mtl.model.FontCatalog
+import org.koitharu.kotatsu.mtl.model.Fonts
 import org.koitharu.kotatsu.mtl.model.Languages
 import org.koitharu.kotatsu.settings.compose.ActionSettingsItem
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
@@ -56,6 +66,24 @@ fun TranslateSettingsGroup() {
 	val cachePages = remember(cacheRevision) { TranslatedPages.pageCount(ctx) }
 	val cacheSize = remember(cacheRevision) { android.text.format.Formatter.formatShortFileSize(ctx, TranslatedPages.sizeBytes(ctx)) }
 	var dialog by remember { mutableStateOf<TranslateDialog?>(null) }
+
+	var font by remember { mutableStateOf(repo.defaultFont) }
+	var fonts by remember { mutableStateOf(repo.localFontList()) }
+	val scope = rememberCoroutineScope()
+	val fontPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+		if (uri != null) {
+			scope.launch {
+				val added = withContext(Dispatchers.IO) { ImportedFonts.add(ctx, repo, uri) }
+				if (added == null) {
+					Toast.makeText(ctx, R.string.translate_font_invalid, Toast.LENGTH_LONG).show()
+				} else {
+					repo.defaultFont = added.id
+					font = added.id
+					fonts = repo.localFontList()
+				}
+			}
+		}
+	}
 
 	val key = remember(provider, revision) { repo.key(provider.id) }
 	val model = remember(provider, revision) { repo.model(provider.id) }
@@ -269,6 +297,48 @@ fun TranslateSettingsGroup() {
 					enabled = combined,
 					shape = pos.shape,
 				)
+			}
+		}
+
+		SettingsGroup(title = stringResource(R.string.translate_lettering)) {
+			item { pos ->
+				ListSettingsItem(
+					title = stringResource(R.string.translate_font),
+					entries = listOf("Comic Neue", "Patrick Hand SC") + fonts.map { it.label },
+					entryValues = listOf(Fonts.CCWILDWORDS_LOWER, Fonts.CCWILDWORDS) + fonts.map { it.id },
+					selectedValue = font,
+					onValueChange = {
+						repo.defaultFont = it
+						font = it
+					},
+					icon = R.drawable.ic_title,
+					shape = pos.shape,
+				)
+			}
+			item { pos ->
+				ActionSettingsItem(
+					title = stringResource(R.string.translate_font_import),
+					subtitle = stringResource(R.string.translate_font_import_summary),
+					icon = R.drawable.ic_storage,
+					shape = pos.shape,
+					onClick = { fontPicker.launch(arrayOf("*/*")) },
+				)
+			}
+			if (FontCatalog.isLocal(font)) {
+				item { pos ->
+					ActionSettingsItem(
+						title = stringResource(R.string.translate_font_remove),
+						subtitle = fonts.firstOrNull { it.id == font }?.label.orEmpty(),
+						icon = R.drawable.ic_delete,
+						shape = pos.shape,
+						onClick = {
+							ImportedFonts.remove(ctx, repo, font)
+							repo.defaultFont = Fonts.CCWILDWORDS_LOWER
+							font = Fonts.CCWILDWORDS_LOWER
+							fonts = repo.localFontList()
+						},
+					)
+				}
 			}
 		}
 

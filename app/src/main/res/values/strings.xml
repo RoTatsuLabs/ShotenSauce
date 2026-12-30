@@ -2106,4 +2106,10 @@
     <string name="tracker_import_state_hiatus">Hiatus</string>
     <string name="tracker_import_state_canceled">Canceled</string>
     <string name="tracker_import_state_header">Category for each release status</string>
+    <string name="translate_font_import">Import a font</string>
+    <string name="translate_font_remove">Remove this font</string>
+    <string name="translate_font_import_summary">Add a TTF or OTF file from your phone</string>
+    <string name="translate_lettering">Lettering</string>
+    <string name="translate_font">Font</string>
+    <string name="translate_font_invalid">That file is not a TTF or OTF font</string>
 </resources>
