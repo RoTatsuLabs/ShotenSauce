@@ -42,16 +42,17 @@ enum class Provider(
     ),
     DEEPL("deepl", "DeepL", Kind.DEEPL, "https://api-free.deepl.com/v2", "", "…:fx"),
     CUSTOM("custom", "Custom endpoint", Kind.OPENAI, "", "", ""),
+    GOOGLE("google", "Google Translate (no key)", Kind.GOOGLE, "", "", ""),
     MLKIT("mlkit", "On-device (Google ML Kit, no key)", Kind.MLKIT, "", "", ""),
     ;
 
-    enum class Kind { GEMINI, OPENAI, DEEPL, MLKIT }
+    enum class Kind { GEMINI, OPENAI, DEEPL, GOOGLE, MLKIT }
 
-    /** DeepL and the on-device translator take no model; the chat providers do. */
+    /** DeepL, Google Translate and the on-device translator take no model; the chat providers do. */
     val needsModel: Boolean get() = kind == Kind.GEMINI || kind == Kind.OPENAI
 
-    /** The on-device translator runs on the phone and has no account. */
-    val needsKey: Boolean get() = kind != Kind.MLKIT
+    /** Google Translate and the on-device translator have no account. */
+    val needsKey: Boolean get() = kind != Kind.MLKIT && kind != Kind.GOOGLE
 
     /** Only the chat providers read instructions, so only they get the previous page as context. */
     val understandsInstructions: Boolean get() = kind == Kind.GEMINI || kind == Kind.OPENAI

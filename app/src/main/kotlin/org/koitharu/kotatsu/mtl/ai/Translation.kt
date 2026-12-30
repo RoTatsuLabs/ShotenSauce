@@ -67,6 +67,8 @@ object Translation {
 
             Provider.Kind.DEEPL -> DeepLTranslator(key, baseUrl)
 
+            Provider.Kind.GOOGLE -> GoogleTranslator()
+
             Provider.Kind.MLKIT -> MlKitTranslator()
         }
     }
