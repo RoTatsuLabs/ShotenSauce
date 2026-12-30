@@ -37,7 +37,6 @@ concurrency:
 jobs:
   build:
     name: Build ${{ matrix.variant }} APK
-    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -150,7 +149,6 @@ jobs:
   publish:
     name: Publish pre-release
     needs: build
-    if: github.actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Write access creates the release. The build job above stays read-only.
@@ -214,7 +212,7 @@ jobs:
   telegram:
     name: Send to Telegram
     needs: publish
-    if: inputs.push_to_telegram && github.actor == github.repository_owner
+    if: inputs.push_to_telegram
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
