@@ -1037,7 +1037,7 @@ class ReaderViewModel @Inject constructor(
         // Only http(s) covers work on Discord (URL override or source default); a local custom
         // image can't be reached by Discord's servers, so fall back to the source cover.
         val cover = m.toManga().coverUrl?.takeIf { it.isHttpUrl() } ?: m.sourceManga.coverUrl
-        discordRpc.updateRpc(m.toManga(), state, cover)
+        discordRpc.updateRpc(m, state, cover)
     }
 
     /** Progress saved before a PDF was split by its contents counted pages from the start of the file. */

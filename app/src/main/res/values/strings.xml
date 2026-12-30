@@ -1692,19 +1692,10 @@
     <string name="bookmark_place_add">Bookmark this place</string>
     <string name="bookmark_place_added">Place bookmarked</string>
     <string name="bookmark_place_exists">This place is already bookmarked</string>
-    <string name="discord_account">Discord account</string>
-    <string name="discord_account_summary">Sign in with Discord to enable Rich Presence</string>
-    <string name="discord_signed_in_as">Signed in as %s</string>
-    <string name="discord_sign_out">Sign out</string>
-    <string name="discord_sign_out_message">Sign out of %s and stop sharing your reading status?</string>
-    <string name="discord_sign_in_failed">Discord sign-in failed</string>
-    <string name="discord_rpc_state" translatable="false">Chapter %1$s of %2$s</string>
     <string name="discord_activity_name">Activity name</string>
     <string name="discord_activity_name_hint">Leave blank to use the app name</string>
     <string name="discord_show_timestamp">Show elapsed time</string>
     <string name="discord_show_timestamp_summary">Show how long you have been reading</string>
-    <string name="discord_reading_presence">Smart Account Status</string>
-    <string name="discord_reading_presence_summary">Do Not Disturb while you read, Idle when you leave the app with the reader still open, and Online again when you leave the reader</string>
     <string name="discord_section_presence">Presence</string>
     <string name="discord_section_buttons">Buttons</string>
     <string name="discord_placeholders">Placeholders</string>
@@ -1724,8 +1715,6 @@
     <string name="discord_button_summary">Show a button on your presence</string>
     <string name="discord_button_label">Button %d label</string>
     <string name="discord_button_url">Button %d link</string>
-    <string name="discord_button_read_chapter">Read chapter</string>
-    <string name="discord_presence_failed">Discord presence could not start. Open the app again, or sign in again.</string>
     <string name="shotensauce_discord" translatable="false">ShotenSauce Discord</string>
     <string name="upstream_discord" translatable="false">DropSauce Discord (upstream)</string>
     <string name="about_fork_of" translatable="false">Fork of DropSauce by HuzaifaKhalid1311</string>
@@ -2112,4 +2101,5 @@
     <string name="translate_lettering">Lettering</string>
     <string name="translate_font">Font</string>
     <string name="translate_font_invalid">That file is not a TTF or OTF font</string>
+    <string name="read_on_s">Read on %s</string>
 </resources>

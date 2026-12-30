@@ -1439,7 +1439,6 @@
     <string name="bookmark_color_none">Tanpa warna</string>
     <string name="bookmarks_filter_all">Semua</string>
     <string name="no_bookmarks_with_color">Tidak ada markah dengan warna ini</string>
-    <string name="discord_presence_failed">Presence Discord gagal dimulai. Buka ulang aplikasi, atau masuk lagi.</string>
     <string name="privacy_security">Privasi &amp; Keamanan</string>
     <string name="privacy_on_screen">Layar dan notifikasi</string>
     <string name="hide_recents_preview">Sembunyikan di aplikasi terbaru</string>
@@ -1653,18 +1652,10 @@
     <string name="bookmark_place_add">Bookmark posisi ini</string>
     <string name="bookmark_place_added">Posisi dibookmark</string>
     <string name="bookmark_place_exists">Posisi ini sudah dibookmark</string>
-    <string name="discord_account">Akun Discord</string>
-    <string name="discord_account_summary">Masuk dengan Discord untuk mengaktifkan Rich Presence</string>
-    <string name="discord_signed_in_as">Masuk sebagai %s</string>
-    <string name="discord_sign_out">Keluar</string>
-    <string name="discord_sign_out_message">Keluar dari %s dan berhenti membagikan status membaca kamu?</string>
-    <string name="discord_sign_in_failed">Gagal masuk ke Discord</string>
     <string name="discord_activity_name">Nama aktivitas</string>
     <string name="discord_activity_name_hint">Kosongkan untuk memakai nama aplikasi</string>
     <string name="discord_show_timestamp">Tampilkan waktu berjalan</string>
     <string name="discord_show_timestamp_summary">Tampilkan sudah berapa lama kamu membaca</string>
-    <string name="discord_reading_presence">Status akun pintar</string>
-    <string name="discord_reading_presence_summary">Jangan Ganggu saat membaca, Tidak Aktif saat kamu keluar dari aplikasi dengan pembaca masih terbuka, dan Online lagi saat kamu keluar dari pembaca</string>
     <string name="discord_section_presence">Presence</string>
     <string name="discord_section_buttons">Tombol</string>
     <string name="discord_placeholders">Placeholder</string>
@@ -1684,7 +1675,6 @@
     <string name="discord_button_summary">Tampilkan tombol di presence kamu</string>
     <string name="discord_button_label">Label tombol %d</string>
     <string name="discord_button_url">Tautan tombol %d</string>
-    <string name="discord_button_read_chapter">Baca chapter</string>
     <string name="smart_update_skip_fetch_once">Dilewati: sumber meminta judul ini hanya diambil sekali</string>
     <string name="alt_names">Nama alternatif</string>
     <string name="alt_names_heading">Nama Alternatif:</string>
@@ -2051,4 +2041,5 @@
     <string name="translate_lettering">Huruf terjemahan</string>
     <string name="translate_font">Font</string>
     <string name="translate_font_invalid">File itu bukan font TTF atau OTF</string>
+    <string name="read_on_s">Baca di %s</string>
 </resources>

@@ -1524,6 +1524,33 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isDiscordRpcSkipNsfw: Boolean
 		get() = prefs.getBoolean(KEY_DISCORD_RPC_SKIP_NSFW, false)
 
+	/** Name shown after "Watching" in the Rich Presence. Blank means the app name. */
+	val discordActivityName: String
+		get() = prefs.getString(KEY_DISCORD_RPC_ACTIVITY_NAME, null)?.trim().orEmpty()
+
+	val isDiscordRpcShowTimestamp: Boolean
+		get() = prefs.getBoolean(KEY_DISCORD_RPC_SHOW_TIMESTAMP, true)
+
+	val isDiscordButton1Enabled: Boolean
+		get() = prefs.getBoolean(KEY_DISCORD_RPC_BUTTON1_ENABLED, true)
+
+	/** Blank means the default label. */
+	val discordButton1Label: String
+		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON1_LABEL, null).orEmpty()
+
+	/** Blank means the default link. */
+	val discordButton1Url: String
+		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON1_URL, null).orEmpty()
+
+	val isDiscordButton2Enabled: Boolean
+		get() = prefs.getBoolean(KEY_DISCORD_RPC_BUTTON2_ENABLED, false)
+
+	val discordButton2Label: String
+		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON2_LABEL, null).orEmpty()
+
+	val discordButton2Url: String
+		get() = prefs.getString(KEY_DISCORD_RPC_BUTTON2_URL, null).orEmpty()
+
 	var isVerboseLoggingEnabled: Boolean
 		get() = prefs.getBoolean(KEY_VERBOSE_LOGGING, false)
 		set(value) = prefs.edit { putBoolean(KEY_VERBOSE_LOGGING, value) }
@@ -2158,6 +2185,14 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_LAST_EXTENSION_UPDATE_NOTIFICATION_TIME = "last_extension_update_notification_time"
 		const val KEY_DISCORD_RPC = "discord_rpc"
 		const val KEY_DISCORD_RPC_SKIP_NSFW = "discord_rpc_skip_nsfw"
+		const val KEY_DISCORD_RPC_ACTIVITY_NAME = "discord_rpc_activity_name"
+		const val KEY_DISCORD_RPC_SHOW_TIMESTAMP = "discord_rpc_show_timestamp"
+		const val KEY_DISCORD_RPC_BUTTON1_ENABLED = "discord_rpc_button1_enabled"
+		const val KEY_DISCORD_RPC_BUTTON1_LABEL = "discord_rpc_button1_label"
+		const val KEY_DISCORD_RPC_BUTTON1_URL = "discord_rpc_button1_url"
+		const val KEY_DISCORD_RPC_BUTTON2_ENABLED = "discord_rpc_button2_enabled"
+		const val KEY_DISCORD_RPC_BUTTON2_LABEL = "discord_rpc_button2_label"
+		const val KEY_DISCORD_RPC_BUTTON2_URL = "discord_rpc_button2_url"
 		private const val KEY_DISCORD_TOKEN_OLD = "discord_token"
 		const val KEY_ONBOARDING_COMPLETED = "onboarding_completed"
 		const val KEY_ONBOARDING_INSTALL_ID = "onboarding_install_id"
