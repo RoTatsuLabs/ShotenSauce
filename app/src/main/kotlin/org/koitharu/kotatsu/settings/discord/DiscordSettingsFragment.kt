@@ -4,6 +4,10 @@ import android.os.Bundle
 import android.view.View
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -96,7 +100,14 @@ private fun DiscordScreen(
 	val button2LabelHint = stringResource(R.string.read_on_s, "{${DiscordPlaceholders.SOURCE_NAME}}")
 	SettingsScaffold {
 		item {
-			AnimatedVisibility(visible = isInfoVisible) { PlaceholderInfo() }
+			AnimatedVisibility(
+				visible = isInfoVisible,
+				// A list item is no Column, so without these it grows out of a corner
+				enter = expandVertically() + fadeIn(),
+				exit = shrinkVertically() + fadeOut(),
+			) {
+				PlaceholderInfo()
+			}
 		}
 		item {
 			SettingsGroup {
