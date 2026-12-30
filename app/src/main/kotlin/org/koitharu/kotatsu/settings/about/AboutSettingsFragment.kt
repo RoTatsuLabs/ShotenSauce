@@ -554,7 +554,7 @@ private fun AboutHero(appVersion: String) {
 				)
 				AboutMetaPill(
 					icon = R.drawable.ic_github,
-					text = "RoTatsuLabs",
+					text = "ShotenLabs",
 				)
 			}
 			Text(

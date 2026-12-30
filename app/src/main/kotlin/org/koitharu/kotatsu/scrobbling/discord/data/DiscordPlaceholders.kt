@@ -26,7 +26,7 @@ object DiscordPlaceholders {
 	const val APP_URL = "app_url"
 
 	/** Where [APP_URL] points: this app's repository. */
-	const val APP_REPOSITORY = "https://github.com/RoTatsuLabs/ShotenSauce"
+	const val APP_REPOSITORY = "https://github.com/ShotenLabs/ShotenSauce"
 
 	/** Every placeholder that can be used, in the order they are listed in settings. */
 	val ALL = listOf(

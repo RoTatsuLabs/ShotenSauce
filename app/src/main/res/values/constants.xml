@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-	<string name="url_github" translatable="false">https://github.com/RoTatsuLabs/ShotenSauce</string>
+	<string name="url_github" translatable="false">https://github.com/ShotenLabs/ShotenSauce</string>
 	<string name="url_discord_web" translatable="false">https://discord.gg/PTd2bYgz9m</string>
 	<string name="url_dropsauce_website" translatable="false">https://drop-sauce.app/</string>
 	<string name="url_user_manual" translatable="false">https://drop-sauce.app/guide/</string>
-	<string name="github_updates_repo" translatable="false">RoTatsuLabs/ShotenSauce</string>
+	<string name="github_updates_repo" translatable="false">ShotenLabs/ShotenSauce</string>
 	<string name="shikimori_clientId" translatable="false">Mw6F0tPEOgyV7F9U9Twg50Q8SndMY7hzIOfXg0AX_XU</string>
 	<string name="shikimori_clientSecret" translatable="false">euBMt1GGRSDpVIFQVPxZrO7Kh6X4gWyv0dABuj4B-M8</string>
 	<string name="anilist_clientId" translatable="false">9887</string>
@@ -14,8 +14,8 @@
 	<string name="comick_clientId" translatable="false">ntAbYSnyDDWFwaVYRihzHZqmsBnXkrkT</string>
 	<string name="url_discord_store" translatable="false">https://play.google.com/store/apps/details?id=com.discord</string>
 	<string name="discord_app_id" translatable="false">1563199688310521938</string>
-	<string name="app_icon_url" translatable="false">https://raw.githubusercontent.com/RoTatsuLabs/ShotenSauce/main/assets/icon.png</string>
-	<string name="discord_placeholder_url" translatable="false">https://raw.githubusercontent.com/RoTatsuLabs/ShotenSauce/main/assets/discord_placeholder.png</string>
+	<string name="app_icon_url" translatable="false">https://raw.githubusercontent.com/ShotenLabs/ShotenSauce/main/assets/icon.png</string>
+	<string name="discord_placeholder_url" translatable="false">https://raw.githubusercontent.com/ShotenLabs/ShotenSauce/main/assets/discord_placeholder.png</string>
 	<string name="discord_rpc_button" translatable="false">Get ShotenSauce on GitHub</string>
 	<string-array name="values_track_sources" translatable="false">
 		<item>favourites</item>
