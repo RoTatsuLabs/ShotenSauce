@@ -5,25 +5,21 @@
 <h1 align="center">ShotenSauce</h1>
 
 <p align="center">
-  A fast, modern manga and novel reader for Android, built with Material 3 Expressive.<br>
-  Works with Mihon and LNReader extensions.
+  A manga, webtoon and novel reader for Android, built with Material 3 Expressive.
 </p>
 
 <p align="center">
-  <a href="https://github.com/RoTatsuLabs/ShotenSauce/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/RoTatsuLabs/ShotenSauce?style=for-the-badge&logo=github&label=latest"></a>
-  <a href="https://github.com/RoTatsuLabs/ShotenSauce/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/RoTatsuLabs/ShotenSauce/total?style=for-the-badge&logo=github&label=downloads"></a>
-  <a href="LICENSE"><img alt="GPLv3 license" src="https://img.shields.io/github/license/RoTatsuLabs/ShotenSauce?style=for-the-badge"></a>
+  <a href="https://github.com/ShotenLabs/ShotenSauce/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/ShotenLabs/ShotenSauce?label=release&color=6750A4"></a>
+  <a href="https://github.com/ShotenLabs/ShotenSauce/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/ShotenLabs/ShotenSauce/total?label=downloads&color=6750A4"></a>
+  <a href="https://github.com/ShotenLabs/ShotenSauce/actions/workflows/quality.yml"><img alt="Code Quality" src="https://github.com/ShotenLabs/ShotenSauce/actions/workflows/quality.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: GPL v3" src="https://img.shields.io/badge/license-GPLv3-FF4F87.svg"></a>
+  <img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?logo=android&logoColor=white">
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?logo=kotlin&logoColor=white">
+  <img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?logo=jetpackcompose&logoColor=white">
 </p>
 
 <p align="center">
-  <a href="https://developer.android.com/"><img alt="Android 8.0+" src="https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white"></a>
-  <a href="https://kotlinlang.org/"><img alt="Kotlin" src="https://img.shields.io/github/languages/top/RoTatsuLabs/ShotenSauce?style=for-the-badge&logo=kotlin&logoColor=white"></a>
-  <a href="https://developer.android.com/compose"><img alt="Jetpack Compose" src="https://img.shields.io/badge/Jetpack%20Compose-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white"></a>
-  <a href="https://m3.material.io/"><img alt="Material 3 Expressive" src="https://img.shields.io/badge/Material%203-Expressive-6750A4?style=for-the-badge&logo=materialdesign&logoColor=white"></a>
-</p>
-
-<p align="center">
-  <a href="https://github.com/RoTatsuLabs/ShotenSauce/releases/latest"><strong>Download</strong></a>
+  <a href="https://github.com/ShotenLabs/ShotenSauce/releases/latest"><strong>Download</strong></a>
   &nbsp;·&nbsp;
   <a href="CHANGELOG.md"><strong>Changelog</strong></a>
   &nbsp;·&nbsp;
@@ -35,7 +31,9 @@
   <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
   <a href="#faq">FAQ</a> ·
+  <a href="#building-from-source">Build</a> ·
   <a href="#project-structure">Structure</a> ·
+  <a href="#translations">Translations</a> ·
   <a href="#credits">Credits</a>
 </p>
 
@@ -43,14 +41,21 @@
 
 ## About
 
-ShotenSauce is a free, open-source reader for manga, webtoons and novels on Android. It aims to feel quick and clean while still packing in a lot of features.
+ShotenSauce is a free, open-source reader for manga, webtoons and novels on Android. It reads from Mihon, Tsundoku and LNReader sources you add yourself, translates manga on the phone and keeps your trackers in step with what you read.
 
 It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSauce), built for my own use and shared as is. It takes no issues or pull requests, and comes with no support, no guarantees and no promise of updates or fixes.
 
 > [!NOTE]
-> This app code is mostly written with AI assistance (Claude), directed and reviewed by me. If you are not comfortable with that, this project may not be for you.
+> This app's code is written with help from AI (Claude). If you are not comfortable with that, this project may not be for you.
 
-## Highlights
+## Features
+
+- **Reader:** manga, webtoons and novels, with guided reading, text-to-speech and offline EPUB and PDF import.
+- **Sources:** native sources, LNReader JS plugins, and Mihon and Tsundoku APK extensions.
+- **Manga translation:** pages are read on the phone, translated by the provider you choose and painted back.
+- **Tracking:** AniList, MyAnimeList, Kitsu, Shikimori and MangaBaka, with auto-track and smart categories.
+- **Library:** categories, history, bookmarks, statistics, Shoten Wrapped and a secret space.
+- **Downloads and backups:** a reorderable queue, mass migration between sources, and local, scheduled and Telegram backups.
 
 <p align="center">
   <img src="assets/main_favorites-preview.webp" alt="ShotenSauce favorites screen" width="31%" />
@@ -65,34 +70,69 @@ It is a personal fork of [DropSauce](https://github.com/HuzaifaKhalid1311/DropSa
 </p>
 
 <details>
-<summary><strong>Features</strong></summary>
+<summary><strong>All features</strong></summary>
 
-- Manga, webtoon and novel reader with configurable behavior, haptics and zoom gestures.
-- Offline EPUB import, and PDF import that turns PDFs into readable CBZ chapters.
-- Native sources, LNReader JS plugins, and Mihon and Tsundoku APK extensions.
-- Favourites with categories, history, bookmarks with colour labels, reading stats, and a find-duplicates tool.
-- Tracking with Shikimori, AniList, MyAnimeList, Kitsu and MangaBaka, with tracker import to fill a title's covers, titles, descriptions and genres field by field.
-- Auto-track: favourites are tracked on every tracker you use together with your reading progress. Uncertain matches wait for your review.
-- Smart categories: when a title's status changes on a tracker, it moves to the category you bound to that status.
-- Downloads with Active and History tabs, drag to reorder, parallel pages and chapters, charging-only mode, smart retries, and download-ahead while you read.
-- Mass migration between sources: matches scored by title and author, copy or replace, downloaded chapters that move with the title, review with undo, retry and saved presets.
-- Local and scheduled backups, Telegram backups with selectable contents, and Kotatsu and Mihon backup restore. Every backup and restore runs with a progress notification and a cancel button.
-- Material 3 Expressive details page with colours taken from the cover, custom fonts (`.ttf` or `.otf`), and home screen widgets.
-- Secret space (hidden library, history, bookmarks and downloads behind a PIN or fingerprint) and app lock.
-- Manga translation on the phone: a reader dock button translates the chapter or the current page in the background, with a progress line on the reader dock, and each page is swapped in as soon as it is ready. Text is found and read on the device, translated by the provider you choose (Gemini, OpenAI, DeepL, your own endpoint, Google Translate with no key, or Google ML Kit on the phone) and painted back over cleaned pages. Translated pages are kept on the phone with a size limit; and the original can be shown again. Models download on first use, and you can letter translations in your own TTF or OTF font.
-- Blurred 18+ titles and genres you pick, everywhere. Hold a cover to peek.
-- In-app updates, with APKs also published on GitHub Releases.
+### Reading
+
+- Configurable reader behaviour, haptics and zoom gestures.
+- Hold a speech bubble to zoom, or use guided reading.
+- Novel text-to-speech that can start from any sentence.
+- Offline EPUB import, and PDF import that turns PDFs into CBZ chapters.
+- Custom fonts (`.ttf` or `.otf`).
+
+### Translation
+
+- The whole chapter in one tap, or only what is on the screen.
+- Text is found and read on the device.
+- Translation by Gemini, OpenAI, DeepL, your own endpoint, Google Translate with no key, or Google ML Kit on the phone.
+- Translated pages are kept on the phone with a size limit, and you can switch back to the original.
+- Models download on first use. You can letter translations in your own font.
+
+### Library
+
+- Favourites with categories and a manga or novel filter.
+- History, bookmarks with colour labels, reading statistics and a find-duplicates tool.
+- Shoten Wrapped, a recap of your reading year that you can share or save as a video.
+- Secret space behind a PIN or fingerprint, and app lock.
+- Blurred covers for 18+ titles and genres you pick.
+
+### Tracking
+
+- Auto-track for favourites, with uncertain matches held for your review.
+- Smart categories that follow a title's status on a tracker.
+- Tracker import that fills covers, titles, descriptions and genres field by field.
+- Discord status through the Discord app on your phone.
+
+### Downloads, migration and backups
+
+- Active and History tabs, drag to reorder, parallel pages and chapters, charging-only mode, smart retries and download-ahead.
+- Mass migration with matches scored by title and author, downloaded chapters that move with the title, and undo.
+- Local, scheduled and Telegram backups, and Kotatsu and Mihon backup restore.
+
+### App
+
+- Material 3 Expressive, with colours taken from the cover on the details page.
+- Home screen widgets and tablet layouts.
+- In-app updates.
 
 </details>
 
-The full list of changes is in the [changelog](CHANGELOG.md).
+The full list of changes is in the [changelog](CHANGELOG.md). Features on `main` can be newer than the latest release.
 
 ## Install
 
-1. Open the [latest release](https://github.com/RoTatsuLabs/ShotenSauce/releases/latest).
-2. Download the newest `ShotenSauce` APK.
+1. Open the [latest release](https://github.com/ShotenLabs/ShotenSauce/releases/latest).
+2. Download the APK that matches your device.
 3. Install it on a device running Android 8.0 or newer.
 4. Add a source or extension repository, then start reading.
+
+| APK | For |
+| --- | --- |
+| `arm64-v8a` | Most phones and tablets |
+| `armeabi-v7a` | Older 32-bit ARM devices |
+| `x86_64` | 64-bit x86 devices and emulators |
+| `x86` | 32-bit x86 devices and emulators |
+| `universal` | All four architectures, larger download |
 
 Android may ask you to allow installs from your browser or file manager. That is normal for APKs downloaded outside the Play Store.
 
@@ -126,6 +166,18 @@ Yes. Restore a Kotatsu or Mihon backup from the Backup screen.
 
 </details>
 
+## Building from source
+
+You need JDK 25 and the Android SDK with the NDK version set in `app/build.gradle`. The JPEG XL decoder builds from the libjxl submodule, so fetch it first:
+
+```sh
+bash .github/scripts/setup-native.sh
+./gradlew testGithubDebugUnitTest
+./gradlew assembleGithubDebug
+```
+
+Add `-PabiOnly=arm64-v8a` to build a single architecture.
+
 ## Project structure
 
 ```plaintext
@@ -158,13 +210,17 @@ app/src/main/
     └── xml/           # Android XML configuration
 ```
 
+## Translations
+
+ShotenSauce is available in English and 22 other languages. To improve a translation, edit `strings.xml` in the matching `app/src/main/res/values-*` folder.
+
 ## Star history
 
-<a href="https://www.star-history.com/?repos=rotatsulabs%2Fshotensauce&type=date&releases=&legend=bottom-right">
+<a href="https://www.star-history.com/?repos=shotenlabs%2Fshotensauce&type=date&releases=&legend=bottom-right">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=rotatsulabs/shotensauce&type=date&theme=dark&legend=bottom-right" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=rotatsulabs/shotensauce&type=date&legend=bottom-right" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=rotatsulabs/shotensauce&type=date&legend=bottom-right" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=shotenlabs/shotensauce&type=date&theme=dark&legend=bottom-right" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=shotenlabs/shotensauce&type=date&legend=bottom-right" />
+   <img alt="ShotenSauce star history chart" src="https://api.star-history.com/chart?repos=shotenlabs/shotensauce&type=date&legend=bottom-right" />
  </picture>
 </a>
 
