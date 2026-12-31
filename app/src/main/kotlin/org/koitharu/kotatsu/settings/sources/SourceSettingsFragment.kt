@@ -96,12 +96,42 @@ class SourceSettingsFragment : BaseComposeSettingsFragment(0) {
 		val novelSource = remember { viewModel.source.unwrap() as? LnMangaSource }
 		val novelPluginId = remember { novelSource?.pluginId }
 		val isNovelSource = remember { viewModel.source.isNovelSource }
-		val novelPluginLabel = remember { novelSource?.plugin?.let { plugin -> }
-		val siblings = remember { viewModel.getSiblingMihonSources() }
-		val isMulti = remember { siblings.size > 1 }
-		val languageOptions = remember { if (isMulti) { }
-		val initialLang = remember { if (isMulti) { }
-		val variantProvider: (String?) -> SourceVariant = remember { { lang -> }
+		// Mirrors the Mihon row, which is subtitled with its package name. A plugin's id is its
+		// equivalent identity, and the version is what tells two builds apart.
+		val novelPluginLabel = remember {
+			novelSource?.plugin?.let { plugin ->
+				listOfNotNull(plugin.id, plugin.version.takeIf { it.isNotBlank() }).joinToString(" • ")
+			}
+		}
+		// Language variants of this logical source (same package + name). More than one shows a picker.
+		val siblings = remember {
+			viewModel.getSiblingMihonSources().sortedBy { it.languageDisplayName.lowercase() }
+		}
+		val isMulti = siblings.size > 1
+		val languageOptions = remember {
+			if (isMulti) siblings.map { LanguageOption(it.language, it.languageDisplayName) } else emptyList()
+		}
+		val initialLang = remember {
+			if (isMulti) viewModel.getActiveLanguage(siblings) ?: siblings.first().language else null
+		}
+		val variantProvider: (String?) -> SourceVariant = remember {
+			{ lang ->
+				if (lang != null && isMulti) {
+					variantCache.getOrPut(lang) {
+						val src = siblings.first { it.language == lang }
+						buildVariant(src.catalogueSource, src.name)
+					}
+				} else {
+					variantCache.getOrPut(DEFAULT_VARIANT_KEY) {
+						if (mihonSource != null) {
+							buildVariant(mihonSource.catalogueSource, mihonSource.name)
+						} else {
+							buildVariant(null, viewModel.source.name)
+						}
+					}
+				}
+			}
+		}
 		SourceSettingsScreen(
 			isValidSource = isValidSource,
 			languageOptions = languageOptions,

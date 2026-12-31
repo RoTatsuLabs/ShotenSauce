@@ -1,5 +1,9 @@
 package org.koitharu.kotatsu.list.ui.compose
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.colorResource
+import androidx.compose.ui.res.painterResource
 import org.koitharu.kotatsu.core.nav.AppRouter
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics

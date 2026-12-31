@@ -14,6 +14,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
+import androidx.core.view.updatePadding
 import kotlinx.coroutines.flow.Flow
 import android.view.LayoutInflater
 import android.view.ViewGroup
@@ -59,6 +60,7 @@ import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.sheet.BaseAdaptiveSheet
 import org.koitharu.kotatsu.core.ui.sheet.SheetContentPadding
+import org.koitharu.kotatsu.core.util.ext.consume
 import org.koitharu.kotatsu.core.util.ext.padSheetContent
 import org.koitharu.kotatsu.databinding.SheetDuplicatesBinding
 import org.koitharu.kotatsu.favourites.ui.duplicates.MangaChoiceCard

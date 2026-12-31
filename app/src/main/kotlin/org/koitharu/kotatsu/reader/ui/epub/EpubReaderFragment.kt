@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.epub
 
+import android.annotation.SuppressLint
 import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
@@ -1059,6 +1060,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	private fun styledChapterText(chapterIndex: Int): Spanned =
 		chapters[chapterIndex].styledText(captureStyleSpec(currentAvailableTextWidthPx()))
 
+	// LineBreaker's constant is the same number as the deprecated Layout one, and inlined at build time.
+	@SuppressLint("InlinedApi")
 	private fun applyTextStyle(textView: TextView, paged: Boolean) = with(textView) {
 		setTextColor(foregroundColor)
 		setBackgroundColor(backgroundColor)
@@ -1114,6 +1117,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_HIGHLIGHT, Menu.NONE, R.string.highlight)
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
+			menu.add(Menu.NONE, ACTION_NOTE, Menu.NONE, R.string.highlight_note)
+				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_REMOVE_HIGHLIGHT, Menu.NONE, R.string.remove_highlight_action)
 				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			return updateSelectionActions(menu)
@@ -1126,6 +1131,12 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			return when (item.itemId) {
 				ACTION_DICTIONARY -> {
 					DictionarySheet.show(requireContext(), viewLifecycleOwner.lifecycleScope, httpClient, selection.text)
+					mode?.finish()
+					true
+				}
+
+				ACTION_NOTE -> {
+					editNote(selection)
 					mode?.finish()
 					true
 				}
@@ -1155,6 +1166,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			val selection = selectedText(textView)
 			val highlight = selection?.let(::selectedHighlight)
 			menu.findItem(ACTION_DICTIONARY)?.isVisible = selection?.text?.let(DictionarySheet::isWord) == true
+			menu.findItem(ACTION_NOTE)?.isVisible = selection != null
 			menu.findItem(ACTION_HIGHLIGHT)?.isVisible = selection != null && highlight == null
 			menu.findItem(ACTION_REMOVE_HIGHLIGHT)?.isVisible = highlight != null
 			return true
@@ -1212,8 +1224,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		val paragraphEnd = text.indexOf('\n', at).let { if (it < 0) text.length else it }
 		if (paragraphStart >= paragraphEnd) return // tapped the blank line between paragraphs
 		val sentences = BreakIterator.getSentenceInstance()
-	// LineBreaker's constant is the same number as the deprecated Layout one, and inlined at build time.
-	@SuppressLint("InlinedApi")
 		sentences.setText(text.substring(paragraphStart, paragraphEnd))
 		var end = sentences.following(at - paragraphStart)
 		if (end == BreakIterator.DONE) end = paragraphEnd - paragraphStart
@@ -1226,6 +1236,72 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		val selection = SelectedText(location.chapter, start, end, text.substring(start, end))
 		// the sentence lighting up is the feedback - no toast
 		if (selectedHighlight(selection) == null) addHighlight(selection, showToast = false)
+	}
+
+	/** Asks for a note on the selection, making it a highlight first when it is not one yet. */
+	private fun editNote(selection: SelectedText) {
+		val existing = selectedHighlight(selection)
+		showTextInputDialog(
+			context = requireContext(),
+			icon = R.drawable.ic_ink_highlighter,
+			title = getString(R.string.highlight_note),
+			message = existing?.epubHighlight?.text ?: selection.text,
+			initialValue = existing?.epubHighlight?.note.orEmpty(),
+			isValid = { true },
+		) { text ->
+			saveNote(existing, selection, text.trim())
+		}
+	}
+
+	private fun saveNote(existing: Bookmark?, selection: SelectedText, note: String) {
+		val highlight = existing?.epubHighlight
+		if (existing == null || highlight == null) {
+			if (note.isNotEmpty()) addHighlight(selection, showToast = false, note = note)
+			return
+		}
+		viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
+			bookmarksRepository.updateBookmark(existing, epubHighlightUrl(highlight.end, highlight.text, note))
+		}
+	}
+
+	private fun editNoteOf(bookmark: Bookmark) {
+		val highlight = bookmark.epubHighlight ?: return
+		val index = chapters.indexOfFirst { it.id == bookmark.chapterId }
+		if (index < 0) return
+		editNote(SelectedText(index, highlight.start, highlight.end, highlight.text))
+	}
+
+	/** Saves the place at the top of the screen as a bookmark of this chapter, listed with the highlights. */
+	fun addPositionBookmark() {
+		val manga = viewModel.getMangaOrNull() ?: return
+		val locator = currentLocator()
+		val chapter = chapters.getOrNull(locator.chapter) ?: return
+		val full = chapter.text
+		if (full.isEmpty()) return
+		val start = locator.offset.coerceIn(0, full.length - 1)
+		if (highlights.any { it.chapterId == chapter.id && it.epubHighlight?.let { h -> h.isPosition && h.start == start } == true }) {
+			Toast.makeText(requireContext(), R.string.bookmark_place_exists, Toast.LENGTH_SHORT).show()
+			return
+		}
+		// A line of the text there is what the bookmark shows in the list
+		val snippet = full.subSequence(start, minOf(full.length, start + POSITION_SNIPPET_LENGTH)).toString()
+			.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+		if (snippet.isEmpty()) return
+		val chapterLength = full.length.coerceAtLeast(1)
+		val bookmark = Bookmark(
+			manga = manga,
+			pageId = UUID.randomUUID().leastSignificantBits and Long.MAX_VALUE,
+			chapterId = chapter.id,
+			page = start,
+			scroll = (start.toLong() * 1000 / chapterLength).toInt(),
+			imageUrl = epubHighlightUrl(start + snippet.length, snippet, isPosition = true),
+			createdAt = Instant.now(),
+			percent = start / chapterLength.toFloat(),
+		)
+		viewLifecycleOwner.lifecycleScope.launch {
+			withContext(Dispatchers.IO) { bookmarksRepository.addBookmark(bookmark) }
+			Toast.makeText(requireContext(), R.string.bookmark_place_added, Toast.LENGTH_SHORT).show()
+		}
 	}
 
 	private fun selectedHighlight(selection: SelectedText): Bookmark? {
@@ -1343,7 +1419,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		} else {
 			getString(R.string.epub_footnote)
 		}
-			if (highlight.isPosition) return@forEach
 		showConfirmDialog(
 			context = requireContext(),
 			icon = R.drawable.ic_info_outline,
@@ -1388,8 +1463,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			if (isAtVerticalBottom(recycler, manager)) {
 				val lastIndex = chapters.lastIndex
 				return Locator(lastIndex, (chapters[lastIndex].text.length - 1).coerceAtLeast(0))
-	// LineBreaker's constant is the same number as the deprecated Layout one, and inlined at build time.
-	@SuppressLint("InlinedApi")
 			}
 			val index = manager.findFirstVisibleItemPosition().takeIf { it >= 0 } ?: return lastLocator
 			val child = manager.findViewByPosition(index) ?: return Locator(index, 0)
@@ -1445,8 +1518,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		val chapter = chapters[locator.chapter]
 		// A network error page has no text to anchor. Keep the saved position until text loads.
 		if (pendingUnloadedPosition?.chapterId == chapter.id) return
-			menu.add(Menu.NONE, ACTION_NOTE, Menu.NONE, R.string.highlight_note)
-				.setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 		pendingUnloadedPosition = null
 		val chapterPm = verticalView?.let { verticalChapterPermille(it, locator) }
 			?: (locator.offset.toLong() * 1000 / chapter.text.length.coerceAtLeast(1)).toInt()
@@ -1469,12 +1540,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			ReaderState.encodeEpubPage(page),
 			ReaderState.encodeEpubOffset(locator.offset),
 		)
-				ACTION_NOTE -> {
-					editNote(selection)
-					mode?.finish()
-					true
-				}
-
 	}
 
 	override fun switchPageBy(delta: Int) {
@@ -1494,7 +1559,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			return
 		}
 		val chapter = currentLocator().chapter
-			menu.findItem(ACTION_NOTE)?.isVisible = selection != null
 		val recycler = verticalView
 		val manager = recycler?.layoutManager as? LinearLayoutManager
 		if (chapter == chapters.lastIndex && recycler != null && manager != null) {
@@ -1541,72 +1605,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		restoring = true
 		pendingVerticalLayoutListener?.let(recycler::removeOnLayoutChangeListener)
 		val listener = object : View.OnLayoutChangeListener {
-	/** Asks for a note on the selection, making it a highlight first when it is not one yet. */
-	private fun editNote(selection: SelectedText) {
-		val existing = selectedHighlight(selection)
-		showTextInputDialog(
-			context = requireContext(),
-			icon = R.drawable.ic_ink_highlighter,
-			title = getString(R.string.highlight_note),
-			message = existing?.epubHighlight?.text ?: selection.text,
-			initialValue = existing?.epubHighlight?.note.orEmpty(),
-			isValid = { true },
-		) { text ->
-			saveNote(existing, selection, text.trim())
-		}
-	}
-
-	private fun saveNote(existing: Bookmark?, selection: SelectedText, note: String) {
-		val highlight = existing?.epubHighlight
-		if (existing == null || highlight == null) {
-			if (note.isNotEmpty()) addHighlight(selection, showToast = false, note = note)
-			return
-		}
-		viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
-			bookmarksRepository.updateBookmark(existing, epubHighlightUrl(highlight.end, highlight.text, note))
-		}
-	}
-
-	private fun editNoteOf(bookmark: Bookmark) {
-		val highlight = bookmark.epubHighlight ?: return
-		val index = chapters.indexOfFirst { it.id == bookmark.chapterId }
-		if (index < 0) return
-		editNote(SelectedText(index, highlight.start, highlight.end, highlight.text))
-	}
-
-	/** Saves the place at the top of the screen as a bookmark of this chapter, listed with the highlights. */
-	fun addPositionBookmark() {
-		val manga = viewModel.getMangaOrNull() ?: return
-		val locator = currentLocator()
-		val chapter = chapters.getOrNull(locator.chapter) ?: return
-		val full = chapter.text
-		if (full.isEmpty()) return
-		val start = locator.offset.coerceIn(0, full.length - 1)
-		if (highlights.any { it.chapterId == chapter.id && it.epubHighlight?.let { h -> h.isPosition && h.start == start } == true }) {
-			Toast.makeText(requireContext(), R.string.bookmark_place_exists, Toast.LENGTH_SHORT).show()
-			return
-		}
-		// A line of the text there is what the bookmark shows in the list
-		val snippet = full.subSequence(start, minOf(full.length, start + POSITION_SNIPPET_LENGTH)).toString()
-			.lineSequence().firstOrNull { it.isNotBlank() }?.trim().orEmpty()
-		if (snippet.isEmpty()) return
-		val chapterLength = full.length.coerceAtLeast(1)
-		val bookmark = Bookmark(
-			manga = manga,
-			pageId = UUID.randomUUID().leastSignificantBits and Long.MAX_VALUE,
-			chapterId = chapter.id,
-			page = start,
-			scroll = (start.toLong() * 1000 / chapterLength).toInt(),
-			imageUrl = epubHighlightUrl(start + snippet.length, snippet, isPosition = true),
-			createdAt = Instant.now(),
-			percent = start / chapterLength.toFloat(),
-		)
-		viewLifecycleOwner.lifecycleScope.launch {
-			withContext(Dispatchers.IO) { bookmarksRepository.addBookmark(bookmark) }
-			Toast.makeText(requireContext(), R.string.bookmark_place_added, Toast.LENGTH_SHORT).show()
-		}
-	}
-
 			override fun onLayoutChange(
 				v: View,
 				left: Int,
@@ -1936,4 +1934,3 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		const val DEFAULT_HIGHLIGHT_COLOR = 0x66FFD54F
 	}
 }
-		private val fallback: (suspend (MangaChapter) -> String?)? = null,

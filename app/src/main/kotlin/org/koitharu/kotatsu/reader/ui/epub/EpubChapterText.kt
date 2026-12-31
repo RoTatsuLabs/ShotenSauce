@@ -141,6 +141,7 @@ internal fun NativeChapter.styledText(spec: StyleSpec): Spanned {
 	spec.highlights.forEach { bookmark ->
 		if (bookmark.chapterId != id) return@forEach
 		val highlight = bookmark.epubHighlight ?: return@forEach
+		if (highlight.isPosition) return@forEach
 		val range = resolveHighlightRange(text, highlight.start, highlight.end, highlight.text) ?: return@forEach
 		text.setSpan(HighlightColorSpan(spec.highlightColor), range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
 		text.setSpan(HighlightMarker(bookmark.pageId), range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)

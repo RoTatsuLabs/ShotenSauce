@@ -36,7 +36,7 @@ import org.koitharu.kotatsu.list.domain.ReadingProgress
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-private val FrostedScrim = Color(0x99000000)
+internal val FrostedScrim = Color(0x99000000)
 
 /**
  * Mirrors `CoverCornersLayout`: places the favourite/saved pill at top-start and the end stack

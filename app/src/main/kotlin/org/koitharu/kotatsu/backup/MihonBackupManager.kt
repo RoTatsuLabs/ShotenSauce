@@ -562,6 +562,10 @@ class MihonBackupManager @Inject constructor(
                     is MihonStringPreferenceValue -> putString(pref.key, value.value)
                     is MihonStringSetPreferenceValue -> putStringSet(pref.key, value.value)
                 }
+            }
+        }
+    }
+
     private fun SharedPreferences.putAll(preferences: List<MihonBackupPreference>) = edit {
         preferences.forEach { pref ->
             when (val value = pref.value) {
