@@ -170,11 +170,10 @@ class ScrobblingSelectorViewModel @Inject constructor(
 			runCatchingCancellable {
 				// Publish on the same thread as tab changes, so a cancelled search can't refill the list.
 				withContext(Dispatchers.Default) {
-					val text = checkNotNull(query.value)
-					var found = tracker.findManga(text, if (append) previous.size else 0, type)
+					var found = tracker.findManga(query, if (append) previous.size else 0, type)
 					if (!append && found.isEmpty()) {
 						// Nothing for the query as typed: try the same text with look-alike symbols swapped
-						for (variant in TitleMatch.queryVariants(text)) {
+						for (variant in TitleMatch.queryVariants(query)) {
 							found = tracker.findManga(variant, 0, type)
 							if (found.isNotEmpty()) break
 						}

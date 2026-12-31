@@ -74,6 +74,10 @@ class SettingsSearchHelper @Inject constructor(
 			block(listOf(ctx.getString(section.titleRes)))
 		}
 
+		fun group(sectionCrumbs: List<String>, groupTitle: String, block: (List<String>) -> Unit) {
+			block(sectionCrumbs + groupTitle)
+		}
+
 		section(SettingsSection.APPEARANCE) { sectionCrumbs ->
 			group(sectionCrumbs, "Theme") { crumbs ->
 				addItem(AppSettings.KEY_COLOR_THEME, R.string.color_theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
