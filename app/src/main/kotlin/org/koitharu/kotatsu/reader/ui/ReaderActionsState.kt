@@ -202,7 +202,7 @@ class ReaderActionsState(
 		listener?.openMenu()
 	}
 
-	fun setTranslateState(state: TranslateState) {
+	fun showTranslateState(state: TranslateState) {
 		translateState = state
 	}
 

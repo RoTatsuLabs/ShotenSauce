@@ -106,7 +106,7 @@ class ReaderTranslation(
 			TranslatedPages.isShowingOriginal(pageId) -> ReaderActionsState.TranslateState.ORIGINAL
 			else -> ReaderActionsState.TranslateState.TRANSLATED
 		}
-		bar().setTranslateState(state)
+		bar().showTranslateState(state)
 	}
 
 	/** Translates the whole chapter, from the page being read. */
