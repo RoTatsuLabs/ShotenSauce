@@ -135,7 +135,7 @@ internal class TopBarTitle(
 	}
 
 	/** [scope]'s size is that of the whole expanded bar. */
-	fun draw(scope: DrawScope, state: TopBarState) = with(scope) {
+	fun draw(scope: DrawScope, state: TopBarState): Unit = with(scope) {
 		val lines = current ?: return
 		val progress = state.titleProgress
 		val old = previous

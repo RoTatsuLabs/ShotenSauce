@@ -225,7 +225,7 @@ class MainActivity : BaseActivity(), AppBarOwner, BottomNavOwner, ListCheckpoint
 		)
 		navigationDelegate.addOnFragmentChangedListener(this)
 		navigationDelegate.observeTitle().observe(this) { title ->
-			currentTabTitle.value = title?.toString().orEmpty()
+			currentTabTitle.value = title.orEmpty()
 		}
 		navigationDelegate.onExploreReselected = {
 			if (isSearchOpen.value) {
