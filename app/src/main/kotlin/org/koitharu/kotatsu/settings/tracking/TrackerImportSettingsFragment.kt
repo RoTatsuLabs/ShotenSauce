@@ -57,9 +57,11 @@ import androidx.compose.runtime.collectAsState
 import coil3.ImageLoader
 import coil3.request.ImageRequest
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import com.google.android.material.appbar.AppBarLayout
+import org.koitharu.kotatsu.alternatives.domain.AlternativesUseCase
 import org.koitharu.kotatsu.core.ui.compose.InfoBlock
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
@@ -71,6 +73,7 @@ import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.explore.ui.PagerSwitcherPill
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
+import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.scrobbling.bulk.COVER_HEIGHT
 import org.koitharu.kotatsu.scrobbling.bulk.EntrySide
 import org.koitharu.kotatsu.scrobbling.bulk.SetupRow
@@ -106,6 +109,9 @@ class TrackerImportSettingsFragment : BaseComposeSettingsFragment(R.string.track
 	@Inject
 	lateinit var imageLoader: ImageLoader
 
+	@Inject
+	lateinit var alternativesUseCase: AlternativesUseCase
+
 	private val isInfoVisible = MutableStateFlow(false)
 
 	@Composable
@@ -116,6 +122,10 @@ class TrackerImportSettingsFragment : BaseComposeSettingsFragment(R.string.track
 			imageLoader = imageLoader,
 			isInfoVisible = isInfoVisible,
 			onSearch = { AppRouter.from(requireView())?.openSearchToPick(it.title, it.key) },
+			onSearchManually = { item, query ->
+				alternativesUseCase.search(query, isNovel = item.type == ImportType.NOVEL.name)
+			},
+			onPreview = { AppRouter.from(requireView())?.openDetails(it) },
 		)
 	}
 
@@ -168,6 +178,8 @@ private fun ImportScreen(
 	imageLoader: ImageLoader,
 	isInfoVisible: MutableStateFlow<Boolean>,
 	onSearch: (ImportItem) -> Unit,
+	onSearchManually: (ImportItem, String) -> Flow<Manga>,
+	onPreview: (Manga) -> Unit,
 ) {
 	val session by importer.session.collectAsState()
 	val info by isInfoVisible.collectAsState()
@@ -209,7 +221,7 @@ private fun ImportScreen(
 					onCategory = { category = it },
 				)
 			} else {
-				ResultsPage(session, imageLoader, importer, onSearch)
+				ResultsPage(session, imageLoader, importer, onSearch, onSearchManually, onPreview)
 			}
 		}
 		BottomBar(
@@ -339,6 +351,8 @@ private fun ResultsPage(
 	imageLoader: ImageLoader,
 	importer: TrackerImporter,
 	onSearch: (ImportItem) -> Unit,
+	onSearchManually: (ImportItem, String) -> Flow<Manga>,
+	onPreview: (Manga) -> Unit,
 ) {
 	val context = LocalContext.current
 	val matched = session.items.filter { it.checked && it.chosen != null }
@@ -346,8 +360,24 @@ private fun ResultsPage(
 	val pagerState = rememberPagerState { 2 }
 	var selected by remember { mutableStateOf<ImportItem?>(null) }
 	val scope = rememberCoroutineScope()
+	var searching by remember { mutableStateOf<ImportItem?>(null) }
+	searching?.let { item ->
+		TrackerSearchSheet(
+			title = item.title,
+			imageLoader = imageLoader,
+			onSearch = { query -> onSearchManually(item, query) },
+			onPreview = onPreview,
+			onChoose = { manga ->
+				// Loads the chapters first and says so, also when the title has none
+				importer.pickInBackground(item.key, manga) {}
+				searching = null
+			},
+			onDismiss = { searching = null },
+		)
+	}
 	selected?.let { item ->
 		val entries = item.candidates.map { "${it.title} · ${it.source}" } +
+			context.getString(R.string.tracker_import_search_manual) +
 			context.getString(R.string.tracker_import_search) +
 			context.getString(R.string.tracker_import_skip)
 		ChoiceDialog(
@@ -357,7 +387,8 @@ private fun ResultsPage(
 			onSelect = { index ->
 				when {
 					index < item.candidates.size -> importer.pick(item.key, index)
-					index == item.candidates.size -> onSearch(item)
+					index == item.candidates.size -> searching = item
+					index == item.candidates.size + 1 -> onSearch(item)
 					else -> scope.launch { importer.skip(item.key) }
 				}
 			},

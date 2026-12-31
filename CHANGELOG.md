@@ -50,7 +50,7 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - Peeking mode shows the chapter name next to a Peeking badge in the reader
 - Reversing the chapters now also reverses the Pages tab
 - Tracker sync, tracker priority and title language moved from Services into Tracking options, and the trackers on the details page are grouped under a Tracking heading
-- Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good
+- Importing from a tracker now also moves your reading progress to the chapter the tracker has, offers titles that could not be linked again on the next scan, picks the result you tap in "Search in sources" (a long press opens it first, and a title without chapters is refused), and can skip a title for good. "Search manually" searches every source right on the import screen, with the chapter count of each result
 - The description no longer shows a white ripple, and a long press on it selects text with the usual handles and Copy menu instead of copying all of it
 - Scrollbars only move when dragged instead of jumping on edge taps
 - Eye health reminders include quick rest tips at the bottom

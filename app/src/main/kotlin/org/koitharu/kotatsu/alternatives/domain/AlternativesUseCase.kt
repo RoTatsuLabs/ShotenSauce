@@ -143,9 +143,17 @@ class AlternativesUseCase @Inject constructor(
 	 * A search the user typed: the first results of every source in [targets], whatever they are
 	 * called, with details loaded so that their chapters can be compared.
 	 */
-	fun search(manga: Manga, query: String, targets: Collection<String>): Flow<Manga> = channelFlow {
-		val isNovel = manga.source.isNovelSource
-		val sources = getSources().filter { it.name in targets && it.isNovelSource == isNovel }
+	fun search(manga: Manga, query: String, targets: Collection<String>): Flow<Manga> =
+		search(query, manga.source.isNovelSource, targets, excludeId = manga.id)
+
+	/** The same for a title that is not in the library yet; [targets] null means every enabled source. */
+	fun search(
+		query: String,
+		isNovel: Boolean,
+		targets: Collection<String>? = null,
+		excludeId: Long = 0L,
+	): Flow<Manga> = channelFlow {
+		val sources = getSources().filter { it.isNovelSource == isNovel && (targets == null || it.name in targets) }
 		val semaphore = Semaphore(MAX_PARALLELISM)
 		for (source in sources) {
 			launch {
@@ -154,7 +162,7 @@ class AlternativesUseCase @Inject constructor(
 						searchHelperFactory.create(source)(query, SearchKind.SIMPLE)?.manga
 					}
 				}.getOrNull().orEmpty()
-				for (found in list.filter { it.id != manga.id }.take(MANUAL_RESULTS_PER_SOURCE)) {
+				for (found in list.filter { it.id != excludeId }.take(MANUAL_RESULTS_PER_SOURCE)) {
 					launch {
 						val details = semaphore.withPermit {
 							runCatchingCancellable {
