@@ -12,7 +12,8 @@ git -C app/src/main/cpp/libjxl submodule update --init --depth 1 \
 ndk="$(sed -nE "s/^[[:space:]]*ndkVersion = '([^']+)'.*/\1/p" app/build.gradle | head -n1)"
 if [ -n "$ndk" ]; then
   for attempt in 1 2 3 4; do
-    yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${ndk}" && break
+    # Not piped: with pipefail, "yes" dying on the closed pipe would count as a failed install.
+    "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;${ndk}" < <(yes) && break
     echo "NDK install attempt ${attempt} failed, retrying"
     sleep $((attempt * 10))
   done || true
