@@ -18,6 +18,7 @@ import org.koitharu.kotatsu.settings.DownloadsSettingsFragment
 import org.koitharu.kotatsu.settings.ProxySettingsFragment
 import org.koitharu.kotatsu.settings.ReaderSettingsFragment
 import org.koitharu.kotatsu.settings.ServicesSettingsFragment
+import org.koitharu.kotatsu.settings.SettingsSection
 import org.koitharu.kotatsu.settings.discord.DiscordSettingsFragment
 import org.koitharu.kotatsu.settings.tracking.SmartStatusSettingsFragment
 import org.koitharu.kotatsu.settings.tracking.TrackerImportSettingsFragment
@@ -40,6 +41,7 @@ class SettingsSearchHelper @Inject constructor(
 	fun inflatePreferences(): List<SettingsItem> {
 		val result = ArrayList<SettingsItem>()
 		val ctx = context
+		var current = SettingsSection.APPEARANCE
 
 		fun addItem(
 			key: String,
@@ -59,6 +61,7 @@ class SettingsSearchHelper @Inject constructor(
 				SettingsItem(
 					key = key,
 					title = title,
+					section = current,
 					breadcrumbs = breadcrumbs,
 					searchText = searchText,
 					fragmentClass = fragmentClass,
@@ -66,20 +69,12 @@ class SettingsSearchHelper @Inject constructor(
 			)
 		}
 
-		fun section(
-			titleRes: Int,
-			fragmentClass: Class<out Fragment>,
-			block: (List<String>) -> Unit,
-		) {
-			val title = ctx.getString(titleRes)
-			block(listOf(title))
+		fun section(section: SettingsSection, block: (List<String>) -> Unit) {
+			current = section
+			block(listOf(ctx.getString(section.titleRes)))
 		}
 
-		fun group(sectionCrumbs: List<String>, groupTitle: String, block: (List<String>) -> Unit) {
-			block(sectionCrumbs + groupTitle)
-		}
-
-		section(R.string.appearance, AppearanceSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.APPEARANCE) { sectionCrumbs ->
 			group(sectionCrumbs, "Theme") { crumbs ->
 				addItem(AppSettings.KEY_COLOR_THEME, R.string.color_theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
 				addItem(AppSettings.KEY_THEME, R.string.theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordRes = intArrayOf(R.string.black_dark_theme, R.string.black_dark_theme_summary), keywordArrayRes = intArrayOf(R.array.themes))
@@ -128,7 +123,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.extensions, ExtensionsSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.EXTENSIONS) { sectionCrumbs ->
 			group(sectionCrumbs, ctx.getString(R.string.auto_update)) { crumbs ->
 				addItem(AppSettings.KEY_SHIZUKU_INSTALLER, R.string.shizuku_title, R.string.shizuku_summary, crumbs, ExtensionsSettingsFragment::class.java)
 				if (BuildConfig.FLAVOR == "fdroid") {
@@ -154,7 +149,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.reader_settings, ReaderSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.READER) { sectionCrumbs ->
 			group(sectionCrumbs, "Mode") { crumbs ->
 				addItem(AppSettings.KEY_READER_MODE, R.string.default_mode, breadcrumbs = crumbs, fragmentClass = ReaderSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.reader_modes))
 				addItem(AppSettings.KEY_SOURCE_FALLBACK, R.string.source_fallback, R.string.source_fallback_summary, crumbs, ReaderSettingsFragment::class.java)
@@ -216,7 +211,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.privacy_security, PrivacySettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.PRIVACY) { sectionCrumbs ->
 			group(sectionCrumbs, ctx.getString(R.string.privacy)) { crumbs ->
 				addItem(AppSettings.KEY_PROTECT_APP, R.string.require_unlock, R.string.require_unlock_summary, crumbs, PrivacySettingsFragment::class.java)
 				addItem(AppSettings.KEY_PROTECT_APP_TIMEOUT, R.string.require_unlock_after, breadcrumbs = crumbs, fragmentClass = PrivacySettingsFragment::class.java)
@@ -231,7 +226,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.storage_and_network, StorageAndNetworkSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.STORAGE) { sectionCrumbs ->
 			group(sectionCrumbs, ctx.getString(R.string.storage_usage)) { crumbs ->
 				addItem("data_removal", R.string.data_removal, breadcrumbs = crumbs, fragmentClass = DataCleanupSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SEARCH_HISTORY_CLEAR, R.string.clear_search_history, breadcrumbs = crumbs + ctx.getString(R.string.data_removal), fragmentClass = DataCleanupSettingsFragment::class.java)
@@ -264,7 +259,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.downloads, DownloadsSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.DOWNLOADS) { sectionCrumbs ->
 			group(sectionCrumbs, "General") { crumbs ->
 				addItem(AppSettings.KEY_LOCAL_MANGA_DIRS, R.string.local_manga_directories, breadcrumbs = crumbs, fragmentClass = DownloadsSettingsFragment::class.java)
 				addItem(AppSettings.KEY_LOCAL_STORAGE, R.string.manga_save_location, breadcrumbs = crumbs, fragmentClass = DownloadsSettingsFragment::class.java)
@@ -287,7 +282,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.backup_restore, BackupSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.BACKUP) { sectionCrumbs ->
 			group(sectionCrumbs, ctx.getString(R.string.backup_restore)) { crumbs ->
 				addItem("create_backup", R.string.create_backup, R.string.create_backup_summary, crumbs, BackupSettingsFragment::class.java)
 				addItem("restore_local_backup", R.string.restore_backup, R.string.restore_summary, crumbs, BackupSettingsFragment::class.java)
@@ -306,7 +301,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.check_for_new_chapters, TrackerSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.TRACKER) { sectionCrumbs ->
 			group(sectionCrumbs, "Tracker") { crumbs ->
 				addItem(AppSettings.KEY_TRACKER_ENABLED, R.string.check_new_chapters_title, breadcrumbs = crumbs, fragmentClass = TrackerSettingsFragment::class.java)
 				addItem(AppSettings.KEY_TRACKER_WIFI_ONLY, R.string.only_using_wifi, R.string.tracker_wifi_only_summary, crumbs, TrackerSettingsFragment::class.java)
@@ -328,7 +323,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.services, ServicesSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.SERVICES) { sectionCrumbs ->
 			group(sectionCrumbs, "General") { crumbs ->
 				addItem("suggestions_screen", R.string.suggestions, breadcrumbs = crumbs, fragmentClass = SuggestionsSettingsFragment::class.java)
 				addItem(AppSettings.KEY_SUGGESTIONS, R.string.suggestions_enable, breadcrumbs = crumbs + ctx.getString(R.string.suggestions), fragmentClass = SuggestionsSettingsFragment::class.java)
@@ -368,7 +363,7 @@ class SettingsSearchHelper @Inject constructor(
 			}
 		}
 
-		section(R.string.about, AboutSettingsFragment::class.java) { sectionCrumbs ->
+		section(SettingsSection.ABOUT) { sectionCrumbs ->
 			group(sectionCrumbs, "Updates") { crumbs ->
 				addItem("app_version", R.string.check_for_updates, breadcrumbs = crumbs, fragmentClass = AboutSettingsFragment::class.java)
 				if (BuildConfig.FLAVOR != "fdroid") {

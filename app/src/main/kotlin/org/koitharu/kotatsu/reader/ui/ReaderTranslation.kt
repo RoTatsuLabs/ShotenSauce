@@ -27,7 +27,7 @@ import java.io.File
 class ReaderTranslation(
 	private val activity: ReaderActivity,
 	private val viewModel: ReaderViewModel,
-	private val bar: () -> ReaderActionsView,
+	private val bar: () -> ReaderActionsState,
 	private val isNovel: () -> Boolean,
 	private val screenParts: () -> List<ScreenPart>,
 	private val locate: (ScreenPart) -> RectF?,
@@ -102,9 +102,9 @@ class ReaderTranslation(
 	private suspend fun refreshState() {
 		val pageId = viewModel.currentPageId()
 		val state = when {
-			pageId == null || !TranslatedPages.has(activity, pageId) -> ReaderActionsView.TranslateState.NONE
-			TranslatedPages.isShowingOriginal(pageId) -> ReaderActionsView.TranslateState.ORIGINAL
-			else -> ReaderActionsView.TranslateState.TRANSLATED
+			pageId == null || !TranslatedPages.has(activity, pageId) -> ReaderActionsState.TranslateState.NONE
+			TranslatedPages.isShowingOriginal(pageId) -> ReaderActionsState.TranslateState.ORIGINAL
+			else -> ReaderActionsState.TranslateState.TRANSLATED
 		}
 		bar().setTranslateState(state)
 	}

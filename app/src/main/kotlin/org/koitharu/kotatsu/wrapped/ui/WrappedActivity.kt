@@ -32,7 +32,9 @@ import javax.inject.Inject
  * length of it, and the app's own palette and fonts come from [DropSauceTheme] like everywhere else.
  */
 @AndroidEntryPoint
-class WrappedActivity : BaseActivity<ActivityWrappedBinding>() {
+class WrappedActivity : BaseActivity() {
+
+	private lateinit var viewBinding: ActivityWrappedBinding
 
 	@Inject
 	lateinit var coil: ImageLoader
@@ -41,7 +43,8 @@ class WrappedActivity : BaseActivity<ActivityWrappedBinding>() {
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		setContentView(ActivityWrappedBinding.inflate(layoutInflater))
+		viewBinding = ActivityWrappedBinding.inflate(layoutInflater)
+		setContentView(viewBinding.root)
 		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			window.attributes = window.attributes.apply {
 				layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES

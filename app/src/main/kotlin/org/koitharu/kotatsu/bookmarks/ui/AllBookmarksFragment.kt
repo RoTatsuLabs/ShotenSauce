@@ -1,9 +1,7 @@
 package org.koitharu.kotatsu.bookmarks.ui
 
 import android.os.Bundle
-import android.view.MenuItem
 import android.widget.Toast
-import androidx.appcompat.view.ActionMode
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.getValue
 import androidx.fragment.app.viewModels
@@ -14,9 +12,9 @@ import org.koitharu.kotatsu.bookmarks.domain.Bookmark
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.nav.router
-import org.koitharu.kotatsu.core.ui.compose.ComposeHostBinding
 import org.koitharu.kotatsu.core.ui.compose.ComposePageFragment
-import org.koitharu.kotatsu.core.ui.list.ListSelectionController
+import org.koitharu.kotatsu.core.ui.compose.MovingContainerComposeHost
+import org.koitharu.kotatsu.core.ui.list.SelectionController
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
@@ -39,7 +37,6 @@ class AllBookmarksFragment :
 
 	private lateinit var pageSaveHelper: PageSaveHelper
 	private val viewModel by viewModels<AllBookmarksViewModel>()
-	override val selectionMenu = R.menu.mode_bookmarks
 	private var pendingColorIds: Set<Long> = emptySet()
 
 	private val sections: List<BookmarkSection>
@@ -50,15 +47,15 @@ class AllBookmarksFragment :
 		pageSaveHelper = pageSaveHelperFactory.create(this)
 	}
 
-	override fun onViewBindingCreated(binding: ComposeHostBinding, savedInstanceState: Bundle?) {
-		super.onViewBindingCreated(binding, savedInstanceState)
+	override fun onPageCreated(host: MovingContainerComposeHost, savedInstanceState: Bundle?) {
+		super.onPageCreated(host, savedInstanceState)
 		setPageContent {
 			val items by viewModel.content.collectAsStateWithLifecycle()
 			val gridScale by viewModel.gridScale.collectAsStateWithLifecycle()
 			val colorFilter by viewModel.colorFilter.collectAsStateWithLifecycle()
 			val insets = pageInsets()
 			AllBookmarksScreen(
-				host = binding.host,
+				host = host,
 				gridState = rememberLazyGridState().also { lazyGridState = it },
 				items = items,
 				gridScale = gridScale,
@@ -82,8 +79,8 @@ class AllBookmarksFragment :
 			viewModel.setColor(pendingColorIds, color)
 			selectionController?.clear()
 		}
-		viewModel.onError.observeEvent(viewLifecycleOwner, SnackbarErrorObserver(binding.host.composeView, this))
-		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.host.composeView))
+		viewModel.onError.observeEvent(viewLifecycleOwner, SnackbarErrorObserver(host.composeView, this))
+		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(host.composeView))
 	}
 
 	override fun getBottomBlurFactor(screenBottomInContainer: Float, barOverlap: Float): Float {
@@ -102,7 +99,7 @@ class AllBookmarksFragment :
 
 	// The card itself plays the long-press haptic.
 	override fun onBookmarkLongClick(item: Bookmark) {
-		selectionController?.onItemLongClick(null, item.pageId)
+		selectionController?.startSelection(item.pageId)
 	}
 
 	/** Opens the title, or while selecting, picks (or drops) all of its bookmarks. */
@@ -126,21 +123,15 @@ class AllBookmarksFragment :
 
 	// region Selection
 
-	override fun onActionItemClicked(controller: ListSelectionController, mode: ActionMode?, item: MenuItem): Boolean {
-		when (item.itemId) {
-			R.id.action_remove -> viewModel.removeBookmarks(controller.snapshot())
-			R.id.action_color -> {
-				pendingColorIds = controller.snapshot()
-				router.showBookmarkColorSheet()
-				return true
-			}
-
-			R.id.action_save -> viewModel.savePages(pageSaveHelper, controller.snapshot())
-			else -> return false
-		}
-		mode?.finish()
-		return true
-	}
+	override fun selectionActions(controller: SelectionController) = listOf(
+		selectionAction(R.string.remove, R.drawable.ic_delete) { viewModel.removeBookmarks(controller.snapshot()) },
+		MenuAction(getString(R.string.bookmark_color), R.drawable.ic_bookmark_color) {
+			// The selection stays until a colour is picked
+			pendingColorIds = controller.snapshot()
+			router.showBookmarkColorSheet()
+		},
+		selectionAction(R.string.save, R.drawable.ic_save) { viewModel.savePages(pageSaveHelper, controller.snapshot()) },
+	)
 
 	// endregion
 }

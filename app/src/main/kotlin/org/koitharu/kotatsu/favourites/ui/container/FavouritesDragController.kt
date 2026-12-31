@@ -231,7 +231,7 @@ data class DragDropResult(
 
 /**
  * Touch-passthrough overlay mounted on the activity's `window.decorView` so the floating drag
- * ghost draws smoothly above the scrolling grid, AppBarLayout, and ActionMode bar.
+ * ghost draws smoothly above the scrolling grid, AppBarLayout, and selection bar.
  */
 @SuppressLint("ViewConstructor")
 class FavouritesDragOverlayHost(

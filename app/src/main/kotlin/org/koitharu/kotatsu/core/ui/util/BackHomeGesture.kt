@@ -1,11 +1,12 @@
 package org.koitharu.kotatsu.core.ui.util
 
 import android.content.Intent
-import android.graphics.drawable.Drawable
-import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
-import android.widget.ImageButton
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.core.view.isVisible
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.SpringAnimation
@@ -13,90 +14,30 @@ import androidx.dynamicanimation.animation.SpringForce
 import androidx.fragment.app.FragmentManager
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.AppRouter
-import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.findActivity
-import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.main.ui.MainActivity
 
 // Same as the popups' corner button: 1.3x on M3 Expressive's fast spatial spring.
-private const val PRESSED_SCALE = 1.3f
-private const val SPRING_DAMPING = 0.6f
-private const val SPRING_STIFFNESS = 800f
+internal const val PRESSED_SCALE = 1.3f
+internal const val SPRING_DAMPING = 0.6f
+internal const val SPRING_STIFFNESS = 800f
 
-/**
- * Every top bar's back button magnifies while pressed, like the popups' corner button. Holding it for
- * the long-press timeout gives a firm haptic and turns the arrow into a home icon; releasing after that
- * goes to the home screen, and sliding off cancels. A plain tap still navigates up.
- *
- * Attached from [applyTonalNavigationButtonStyle], which every toolbar in the app routes through.
- */
-fun ImageButton.attachBackHomeGesture() {
-	if (getTag(R.id.tag_back_home_gesture) != null) return
-	setTag(R.id.tag_back_home_gesture, true)
-	val timeout = ViewConfiguration.getLongPressTimeout().toLong()
-	val scaleX = scaleSpring(DynamicAnimation.SCALE_X)
-	val scaleY = scaleSpring(DynamicAnimation.SCALE_Y)
-	fun scaleTo(value: Float) {
-		scaleX.animateToFinalPosition(value)
-		scaleY.animateToFinalPosition(value)
-	}
-	var armed = false
-	var arrow: Drawable? = null
-	val arm = Runnable {
-		if (isAttachedToWindow) {
-			armed = true
-			hapticFeedback(HapticEffect.HEAVY_PRESS)
-			arrow = drawable
-			setImageResource(R.drawable.ic_back_home)
-		}
-	}
-	val cancel = {
-		removeCallbacks(arm)
-		if (armed) {
-			armed = false
-			setImageDrawable(arrow)
-			arrow = null
-		}
-		scaleTo(1f)
-	}
-	// The toolbar gives its navigation button a "Navigate up" tooltip on long press; swallow it.
-	setOnLongClickListener { true }
-	setOnTouchListener { _, event ->
-		when (event.actionMasked) {
-			MotionEvent.ACTION_DOWN -> {
-				scaleTo(PRESSED_SCALE)
-				postDelayed(arm, timeout)
-			}
-
-			MotionEvent.ACTION_MOVE -> if (!pointInView(event.x, event.y)) cancel()
-
-			MotionEvent.ACTION_UP -> {
-				val wasArmed = armed
-				cancel()
-				if (wasArmed) {
-					goHome()
-					// Consume the release so the view never turns it into an ordinary "navigate up" click.
-					return@setOnTouchListener true
+/** Just the back button's press magnify, for the round button that fills [host]. */
+fun Modifier.magnifyWhilePressed(host: View) = pointerInput(host) {
+	awaitEachGesture {
+		val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+		host.scaleSprings.animateTo(PRESSED_SCALE)
+		try {
+			do {
+				val finger = awaitPointerEvent(PointerEventPass.Initial).changes.firstOrNull { it.id == down.id && it.pressed }
+				if (finger != null) {
+					val isInside = host.pointInView(finger.position.x, finger.position.y)
+					host.scaleSprings.animateTo(if (isInside) PRESSED_SCALE else 1f)
 				}
-			}
-
-			MotionEvent.ACTION_CANCEL -> cancel()
+			} while (finger != null)
+		} finally {
+			host.scaleSprings.animateTo(1f)
 		}
-		false
-	}
-}
-
-/** Just the back button's press magnify, for other round buttons. */
-fun View.magnifyWhilePressed() {
-	setOnTouchListener { _, event ->
-		val scale = when (event.actionMasked) {
-			MotionEvent.ACTION_DOWN -> PRESSED_SCALE
-			MotionEvent.ACTION_MOVE -> if (pointInView(event.x, event.y)) PRESSED_SCALE else 1f
-			MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> 1f
-			else -> null
-		}
-		if (scale != null) scaleSprings.animateTo(scale)
-		false
 	}
 }
 
@@ -151,7 +92,7 @@ private fun View.pointInView(x: Float, y: Float) = x >= 0 && y >= 0 && x <= widt
  * Back to the home screen. Everything stacked above it is finished; when home *is* the current
  * activity only its fragment back stack needs clearing, which `CLEAR_TOP` alone would leave behind.
  */
-private fun View.goHome() {
+internal fun View.goHome() {
 	val activity = context.findActivity() ?: return
 	if (activity is MainActivity) {
 		activity.supportFragmentManager.popBackStack(null, FragmentManager.POP_BACK_STACK_INCLUSIVE)

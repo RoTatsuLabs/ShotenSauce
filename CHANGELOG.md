@@ -57,6 +57,7 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - The mascot is back on the empty Downloads, Bulk track and library search screens
 - The alternative titles card on the details page folds like the description
 - Translations are lettered in free comic fonts (Comic Neue and Patrick Hand SC) in place of the system font
+- Redesigned categories, alternatives, settings search, the genre picker and the tracker link sheet, with matching top bars, menus and bottom sheets everywhere
 - Android's backup to your Google account no longer includes tracker logins or the app lock (sign in again after restoring)
 - Restoring a new backup turns off password-protected proxies (set up again in settings > storage & network > proxy)
 
@@ -94,12 +95,18 @@ TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only 
 - The app lock is no longer skipped when quickly reopening the app or returning from recents
 - The TTS pill is no longer missing in landscape and on tablets
 - Notifications show the ShotenSauce logo instead of the DropSauce one
+- The keyboard staying open after searching a source or Local storage
+- Selected favourites getting deselected when rotating or resizing
+- Kitsu sign-in details could open in another app
 - Losing the whole CBZ if deleting a chapter failed
 - Wrong pages or broken bookmarks after adding chapters to a single CBZ (if pages are already mixed up, delete the download and download it again)
 - Downloaded novels showing the wrong text or chapter order after new chapters were inserted
 - Incomplete backup files restoring only part of your library without telling you
+- Linking a title to the wrong entry when switching trackers
+- Titles missing from a tracker's list when it didn't answer (settings > services > your tracker)
+- Guided reading buttons missing when opening a chapter you already loaded
 - App closing on start when Android's WebView is turned off
-- App closing when switching between light and dark on Android 8
+- Web view going blank after unfolding the phone or switching theme
 - Selection handles and highlight taps missing the word in novels
 - Other small bug fixes
 

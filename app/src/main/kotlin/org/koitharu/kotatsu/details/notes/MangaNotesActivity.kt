@@ -18,13 +18,16 @@ import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 
 /** The personal note of a title, full screen: a Markdown editor with a formatting toolbar and a preview. */
 @AndroidEntryPoint
-class MangaNotesActivity : BaseActivity<ActivityMangaNotesBinding>() {
+class MangaNotesActivity : BaseActivity() {
+
+	private lateinit var viewBinding: ActivityMangaNotesBinding
 
 	private val viewModel by viewModels<MangaNotesViewModel>()
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		setContentView(ActivityMangaNotesBinding.inflate(layoutInflater))
+		viewBinding = ActivityMangaNotesBinding.inflate(layoutInflater)
+		setContentView(viewBinding.root)
 		WindowCompat.setDecorFitsSystemWindows(window, false)
 		viewBinding.composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		viewBinding.composeView.setContent {

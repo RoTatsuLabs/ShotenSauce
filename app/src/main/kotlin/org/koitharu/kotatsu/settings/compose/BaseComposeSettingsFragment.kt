@@ -2,23 +2,20 @@ package org.koitharu.kotatsu.settings.compose
 
 import android.os.Bundle
 import android.view.LayoutInflater
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
-import androidx.core.view.MenuProvider
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.google.android.material.appbar.AppBarLayout
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.menu.MenuAction
+import org.koitharu.kotatsu.core.ui.topbar.topBar
 import org.koitharu.kotatsu.main.ui.owners.AppBarOwner
 import org.koitharu.kotatsu.settings.SettingsActivity
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,10 +23,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 /**
  * Common base for any Compose-hosted settings screen: subclasses only draw their [Content].
  *
- * - Pushes the screen's title up to the host activity's MaterialToolbar in `onCreate`/`onStart`/
+ * - Pushes the screen's title up to the host activity's top bar in `onCreate`/`onStart`/
  *   `onResume`, synchronously — no SideEffect race.
- * - Provides [addToolbarMenuProvider] so toolbar icons appear/disappear on frame 0 of fragment
- *   transitions instead of waiting ~300ms for `MaterialSharedAxis` animations to finish.
+ * - Provides [addToolbarActions] for buttons in that bar.
  */
 abstract class BaseComposeSettingsFragment(
 	@StringRes private val titleId: Int,
@@ -66,30 +62,20 @@ abstract class BaseComposeSettingsFragment(
 		super.onResume()
 		updateTitle()
 	}
-
-	private companion object {
-		const val MENU_INFO = 0x494E46
-	}
-
 	/** Whether the help text behind [addInfoButton] is open. */
 	protected val isHelpVisible = MutableStateFlow(false)
 
 	/** Puts the info button in the toolbar; call from `onViewCreated`. */
 	protected fun addInfoButton() {
-		addToolbarMenuProvider(object : MenuProvider {
-			override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-				menu.add(Menu.NONE, MENU_INFO, Menu.NONE, R.string.bulk_track_information).apply {
-					setIcon(R.drawable.ic_info)
-					setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-				}
-			}
-
-			override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-				if (menuItem.itemId != MENU_INFO) return false
-				isHelpVisible.value = !isHelpVisible.value
-				return true
-			}
-		})
+		addToolbarActions {
+			listOf(
+				MenuAction(
+					title = getString(R.string.bulk_track_information),
+					icon = R.drawable.ic_info,
+					inBar = MenuAction.InBar.ALWAYS,
+				) { isHelpVisible.value = !isHelpVisible.value },
+			)
+		}
 	}
 
 	/** Opens another settings page on top of this one. */
@@ -117,53 +103,14 @@ abstract class BaseComposeSettingsFragment(
 	}
 
 	/**
-	 * Registers a toolbar [MenuProvider] gated on whether this fragment is currently the active
-	 * destination in its container. Without this, `Lifecycle.State.RESUMED` delays incoming icons
-	 * until after `MaterialSharedAxis` finishes (~300ms), while bare `viewLifecycleOwner` keeps
-	 * outgoing icons alive during the exit animation (shrinking the toolbar title width and
-	 * causing long titles like "Check for new chapters" to briefly ellipsize).
+	 * Adds buttons to the top bar while this page is the one in front, so they change right as the pages set off.
+	 * Once the page is resumed would be too late, and until its view is gone too long.
 	 */
-	protected fun addToolbarMenuProvider(provider: MenuProvider) {
-		val host = requireActivity()
-		val owner = viewLifecycleOwner
+	protected fun addToolbarActions(provider: () -> List<MenuAction>) {
 		val fm = parentFragmentManager
-		fun isActive(): Boolean {
-			if (!isAdded || isRemoving || isDetached || view == null) return false
-			val containerId = id
-			if (containerId == View.NO_ID) return true
-			return fm.findFragmentById(containerId) === this
+		topBar?.addActions(viewLifecycleOwner) {
+			if (fm.findFragmentById(id) === this) provider() else emptyList()
 		}
-		val gated = object : MenuProvider {
-			override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-				if (isActive()) provider.onCreateMenu(menu, menuInflater)
-			}
-
-			override fun onPrepareMenu(menu: Menu) {
-				if (isActive()) provider.onPrepareMenu(menu)
-			}
-
-			override fun onMenuItemSelected(menuItem: MenuItem): Boolean =
-				isActive() && provider.onMenuItemSelected(menuItem)
-
-			override fun onMenuClosed(menu: Menu) {
-				if (isActive()) provider.onMenuClosed(menu)
-			}
-		}
-		host.addMenuProvider(gated, owner)
-		val backStackListener = FragmentManager.OnBackStackChangedListener {
-			host.invalidateMenu()
-		}
-		fm.addOnBackStackChangedListener(backStackListener)
-		owner.lifecycle.addObserver(
-			object : DefaultLifecycleObserver {
-				override fun onStart(owner: LifecycleOwner) = host.invalidateMenu()
-				override fun onResume(owner: LifecycleOwner) = host.invalidateMenu()
-				override fun onPause(owner: LifecycleOwner) = host.invalidateMenu()
-				override fun onDestroy(owner: LifecycleOwner) {
-					fm.removeOnBackStackChangedListener(backStackListener)
-				}
-			},
-		)
 	}
 
 	private fun updateTitle() {

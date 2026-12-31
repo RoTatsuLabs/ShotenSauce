@@ -88,6 +88,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.flow.first
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.compose.onSecondaryClick
 import org.koitharu.kotatsu.core.ui.compose.topBarIconColor
@@ -382,7 +383,8 @@ internal fun DownloadCard(
 				modifier = Modifier
 					.size(CoverSize)
 					.clip(RoundedCornerShape(CoverCorner))
-					.background(colors.surfaceContainerHighest),
+					.background(colors.surfaceContainerHighest)
+					.coverBlur(manga),
 			)
 
 			Column(

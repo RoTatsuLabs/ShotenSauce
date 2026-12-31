@@ -859,7 +859,6 @@
 				<data android:host="shikimori-auth" />
 				<data android:host="anilist-auth" />
 				<data android:host="mal-auth" />
-				<data android:host="kitsu-auth" />
 				<data android:host="mangabaka-auth" />
 			</intent-filter>
 
@@ -903,6 +902,7 @@
 			android:name="org.koitharu.kotatsu.scrobbling.kitsu.ui.KitsuAuthActivity"
 			android:exported="false"
 			android:label="@string/kitsu"
+			android:windowSoftInputMode="adjustResize"
 			tools:ignore="AppLinkUrlError">
 			<intent-filter>
 				<action android:name="android.intent.action.VIEW" />

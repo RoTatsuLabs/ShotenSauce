@@ -17,6 +17,7 @@ import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.lifecycleScope
 import coil3.ImageLoader
 import com.google.android.material.snackbar.Snackbar
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -31,9 +32,10 @@ import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.network.BaseHttpClient
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.compose.CollapsingComposeActivity
+import org.koitharu.kotatsu.core.ui.menu.MenuAction
+import org.koitharu.kotatsu.core.ui.topbar.TopBarSearch
 import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
 import org.koitharu.kotatsu.core.util.ext.downloadTo
-import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.extensions.install.ExtensionUpdateWorker
@@ -74,7 +76,7 @@ class SourcesCatalogActivity : CollapsingComposeActivity() {
 
 	@Inject
 	@BaseHttpClient
-	lateinit var httpClient: OkHttpClient
+	lateinit var httpClient: Lazy<OkHttpClient>
 
 	private val viewModel by viewModels<SourcesCatalogViewModel>()
 	private val isAutoMigrate by lazy(LazyThreadSafetyMode.NONE) {
@@ -144,7 +146,7 @@ class SourcesCatalogActivity : CollapsingComposeActivity() {
 				imageLoader = imageLoader,
 				router = catalogRouter,
 				bottomInset = bottomInset,
-				onScrollToTop = { appBar.setExpanded(true, isAnimationsEnabled) },
+				onScrollToTop = { bar.setExpanded(isExpanded = true, isAnimated = true) },
 			)
 		}
 		viewModel.hasUpdates.observe(this) { hasUpdates ->
@@ -188,11 +190,26 @@ class SourcesCatalogActivity : CollapsingComposeActivity() {
 		}
 		viewModel.onExtensionInstalled.observeEvent(this) { sourceName ->
 			val source = MangaSource(sourceName)
-			Snackbar.make(viewBinding.composeView, R.string.extension_installed, Snackbar.LENGTH_LONG)
+			Snackbar.make(composeView, R.string.extension_installed, Snackbar.LENGTH_LONG)
 				.setAction(R.string.action_open) { router.openList(source, null, null) }
 				.show()
 		}
-		addMenuProvider(SourcesCatalogMenuProvider(viewBinding.toolbar, viewModel) { router.openExtensionStores() })
+		bar.search = TopBarSearch(
+			hint = getString(R.string.search),
+			query = viewModel.currentQuery,
+			hasLeadingIcon = true,
+			onQueryChange = viewModel::performSearch,
+		)
+		bar.addActions(this) {
+			listOf(
+				MenuAction(
+					title = getString(R.string.extension_stores),
+					icon = R.drawable.ic_edit,
+					inBar = MenuAction.InBar.IF_ROOM,
+					onClick = router::openExtensionStores,
+				),
+			)
+		}
 		if (!settings.isShizukuInstallerEnabled && !settings.isPrivateInstallEnabled) {
 			ensureInstallPermissionAccess()
 		}
@@ -302,7 +319,7 @@ class SourcesCatalogActivity : CollapsingComposeActivity() {
 		lifecycleScope.launch {
 			val result = runCatching {
 				withContext(Dispatchers.IO) {
-					httpClient.downloadTo(requestModel.url, File(cacheDir, fileName))
+					httpClient.get().downloadTo(requestModel.url, File(cacheDir, fileName))
 				}
 			}
 			if (result.isSuccess) {
@@ -342,7 +359,7 @@ class SourcesCatalogActivity : CollapsingComposeActivity() {
 
 	private fun downloadText(url: String): String {
 		val request = Request.Builder().url(url).get().build()
-		return httpClient.newCall(request).execute().use { response ->
+		return httpClient.get().newCall(request).execute().use { response ->
 			if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
 			response.body.string()
 		}

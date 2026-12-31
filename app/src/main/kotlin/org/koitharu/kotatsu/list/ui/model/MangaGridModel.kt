@@ -2,8 +2,6 @@ package org.koitharu.kotatsu.list.ui.model
 
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
 import org.koitharu.kotatsu.list.domain.ReadingProgress
-import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_ANYTHING_CHANGED
-import org.koitharu.kotatsu.list.ui.ListModelDiffCallback.Companion.PAYLOAD_PROGRESS_CHANGED
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
 
@@ -23,22 +21,4 @@ data class MangaGridModel(
 	val favouriteElsewhereSource: MangaSource? = null,
 	/** The favourite the chip leads to. */
 	val favouriteElsewhereId: Long? = null,
-) : MangaListModel() {
-
-	override fun getChangePayload(previousState: ListModel): Any? = when {
-		previousState !is MangaGridModel || !isSameManga(previousState.manga) -> null
-
-		previousState.progress != progress -> PAYLOAD_PROGRESS_CHANGED
-		previousState.isFavorite != isFavorite ||
-			previousState.isSaved != isSaved ||
-			previousState.isTitleHidden != isTitleHidden ||
-			previousState.isTitleOverCover != isTitleOverCover ||
-			previousState.isGridSpacingIncreased != isGridSpacingIncreased ||
-			previousState.isPinned != isPinned ||
-			previousState.favouriteElsewhere != favouriteElsewhere ||
-			previousState.favouriteElsewhereSource != favouriteElsewhereSource ||
-			previousState.favouriteElsewhereId != favouriteElsewhereId -> PAYLOAD_ANYTHING_CHANGED
-
-		else -> super.getChangePayload(previousState)
-	}
-}
+) : MangaListModel()

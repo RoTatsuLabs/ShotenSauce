@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
+import org.koitharu.kotatsu.core.ui.image.coverBlur
 import org.koitharu.kotatsu.core.ui.list.ScrollSections
 import org.koitharu.kotatsu.core.ui.list.fastscroll.ScrollbarBox
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -127,6 +128,7 @@ class PreviewFragment : Fragment() {
 						.aspectRatio(13f / 18f)
 						.clip(RoundedCornerShape(dimensionResource(R.dimen.cover_corner_large)))
 						.background(colors.surfaceContainerHighest)
+						.coverBlur(manga)
 						.clickable(enabled = coverUrl != null) {
 							router.openImage(url = coverUrl ?: return@clickable, source = manga.source)
 						},

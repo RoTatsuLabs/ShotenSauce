@@ -1,253 +1,152 @@
 package org.koitharu.kotatsu.favourites.ui.categories
 
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
-import android.view.View
-import android.view.ViewGroup.MarginLayoutParams
 import androidx.activity.viewModels
-import androidx.appcompat.view.ActionMode
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updateLayoutParams
-import androidx.core.view.updatePadding
-import androidx.recyclerview.widget.ItemTouchHelper
-import androidx.recyclerview.widget.RecyclerView
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.ImageLoader
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.util.ext.listInsets
-import org.koitharu.kotatsu.core.util.ext.roundTopCorners
 import org.koitharu.kotatsu.core.exceptions.resolve.SnackbarErrorObserver
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.nav.router
-import org.koitharu.kotatsu.core.ui.BaseActivity
-import org.koitharu.kotatsu.core.ui.list.ListSelectionController
-import org.koitharu.kotatsu.core.util.ext.consumeAllSystemBarsInsets
-import org.koitharu.kotatsu.favourites.ui.categories.adapter.CategoryListModel
-import org.koitharu.kotatsu.core.util.ext.end
+import org.koitharu.kotatsu.core.ui.compose.CollapsingComposeActivity
+import org.koitharu.kotatsu.core.ui.dialog.showConfirmDialog
+import org.koitharu.kotatsu.core.ui.list.SelectionController
+import org.koitharu.kotatsu.core.ui.menu.MenuAction
+import org.koitharu.kotatsu.core.util.ext.HapticEffect
+import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
-import org.koitharu.kotatsu.databinding.ActivityCategoriesBinding
-import org.koitharu.kotatsu.favourites.ui.categories.adapter.CategoriesAdapter
-import org.koitharu.kotatsu.list.ui.adapter.ListStateHolderListener
-import org.koitharu.kotatsu.list.ui.adapter.TypedListSpacingDecoration
 import org.koitharu.kotatsu.list.ui.model.ListModel
+import org.koitharu.kotatsu.list.ui.model.LoadingState
+import javax.inject.Inject
 
 @AndroidEntryPoint
 class FavouriteCategoriesActivity :
-	BaseActivity<ActivityCategoriesBinding>(),
-	FavouriteCategoriesListListener,
-	View.OnClickListener,
-	ListStateHolderListener {
+	CollapsingComposeActivity(),
+	CategoriesActions,
+	SelectionController.Callback {
+
+	@Inject
+	lateinit var imageLoader: ImageLoader
 
 	private val viewModel by viewModels<FavouritesCategoriesViewModel>()
-
-	private lateinit var adapter: CategoriesAdapter
-	private lateinit var selectionController: ListSelectionController
-	private lateinit var reorderHelper: ItemTouchHelper
+	private lateinit var selectionController: SelectionController
+	private val selectedIds = mutableStateOf(emptySet<Long>())
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
-		setContentView(ActivityCategoriesBinding.inflate(layoutInflater))
-		setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
-		adapter = CategoriesAdapter(this, this)
-		selectionController = ListSelectionController(
-			appCompatDelegate = delegate,
-			decoration = CategoriesSelectionDecoration(this),
-			registryOwner = this,
-			callback = CategoriesSelectionCallback(viewBinding.recyclerView, viewModel),
-		)
-		selectionController.attachToRecyclerView(viewBinding.recyclerView)
-		viewBinding.recyclerView.roundTopCorners(
-			radius = resources.getDimension(R.dimen.tile_corner),
-			startInset = resources.getDimensionPixelOffset(R.dimen.list_margin_start),
-			endInset = resources.getDimensionPixelOffset(R.dimen.list_margin_end),
-		)
-		viewBinding.recyclerView.setHasFixedSize(true)
-		viewBinding.recyclerView.adapter = adapter
-		viewBinding.recyclerView.fastScroller.setSectionIndexer { _, position ->
-			(adapter.items?.getOrNull(position) as? CategoryListModel)?.category?.title
+		selectionController = SelectionController(selectionBar, registryOwner = this, callback = this)
+		bar.addActions(this) {
+			listOf(
+				MenuAction(
+					title = getString(R.string.category_order),
+					icon = R.drawable.ic_categories_order,
+					inBar = MenuAction.InBar.ALWAYS,
+					onClick = router::showCategoriesOrderSheet,
+				),
+				MenuAction(
+					title = getString(R.string.default_category),
+					icon = R.drawable.ic_bolt,
+					inBar = MenuAction.InBar.ALWAYS,
+					onClick = router::showDefaultCategoryDialog,
+				),
+			)
 		}
-		viewBinding.recyclerView.addItemDecoration(TypedListSpacingDecoration(this, false))
-		viewBinding.fabAdd.setOnClickListener(this)
-
-		reorderHelper = ItemTouchHelper(ReorderHelperCallback()).apply {
-			attachToRecyclerView(viewBinding.recyclerView)
+		setPageContent { bottomInset ->
+			val items by viewModel.content.collectAsStateWithLifecycle()
+			CategoriesScreen(
+				items = items,
+				selectedIds = selectedIds.value,
+				imageLoader = imageLoader,
+				bottomInset = bottomInset,
+				actions = this,
+			)
 		}
-
-		viewModel.content.observe(this, ::onCategoriesChanged)
-		viewModel.onError.observeEvent(this, SnackbarErrorObserver(viewBinding.recyclerView, null))
-		viewModel.onCategoriesOrderReset.observeEvent(this) {
-			Snackbar.make(viewBinding.recyclerView, R.string.category_order_reset, Snackbar.LENGTH_SHORT).show()
-		}
-	}
-
-	override fun onApplyWindowInsets(
-		v: View,
-		insets: WindowInsetsCompat
-	): WindowInsetsCompat {
-		val barsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-			.listInsets(resources)
-		viewBinding.recyclerView.updatePadding(
-			left = barsInsets.left,
-			right = barsInsets.right,
-			bottom = barsInsets.bottom,
-		)
-		viewBinding.appbar.updatePadding(
-			left = barsInsets.left,
-			right = barsInsets.right,
-			top = barsInsets.top,
-		)
-		viewBinding.fabAdd.updateLayoutParams<MarginLayoutParams> {
-			marginEnd = topMargin + barsInsets.end(v)
-			bottomMargin = topMargin + barsInsets.bottom
-		}
-		return insets.consumeAllSystemBarsInsets()
-	}
-
-	override fun onCreateOptionsMenu(menu: Menu): Boolean {
-		menuInflater.inflate(R.menu.opt_categories, menu)
-		return super.onCreateOptionsMenu(menu)
-	}
-
-	override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-		R.id.action_categories_order -> {
-			router.showCategoriesOrderSheet()
-			true
-		}
-
-		R.id.action_default_category -> {
-			router.showDefaultCategoryDialog()
-			true
-		}
-
-		else -> super.onOptionsItemSelected(item)
-	}
-
-	override fun onClick(v: View) {
-		when (v.id) {
-			R.id.fab_add -> router.openFavoriteCategoryCreate()
-		}
-	}
-
-	override fun onItemClick(item: FavouriteCategory?, view: View) {
-		if (item == null) {
-			if (selectionController.count == 0) {
-				router.openFavorites()
+		viewModel.content.observe(this) { items ->
+			if (selectionController.count > 0 && LoadingState !in items) {
+				selectionController.retainAll(items.mapNotNullTo(HashSet()) { (it as? CategoryListModel)?.category?.id })
+				selectionController.invalidate()
 			}
-			return
 		}
-		if (selectionController.onItemClick(view, item.id)) {
-			return
-		}
-		router.openFavorites(item)
-	}
-
-	override fun onEditClick(item: FavouriteCategory, view: View) {
-		if (selectionController.onItemClick(view, item.id)) {
-			return
-		}
-		router.openFavoriteCategoryEdit(item.id)
-	}
-
-	override fun onItemLongClick(item: FavouriteCategory?, view: View): Boolean {
-		return item != null && selectionController.onItemLongClick(view, item.id)
-	}
-
-	override fun onItemContextClick(item: FavouriteCategory?, view: View): Boolean {
-		return item != null && selectionController.onItemContextClick(view, item.id)
-	}
-
-	override fun onSupportActionModeStarted(mode: ActionMode) {
-		super.onSupportActionModeStarted(mode)
-		viewBinding.fabAdd.hide()
-		viewModel.setActionsEnabled(false)
-	}
-
-	override fun onSupportActionModeFinished(mode: ActionMode) {
-		super.onSupportActionModeFinished(mode)
-		viewBinding.fabAdd.show()
-		viewModel.setActionsEnabled(true)
-	}
-
-	override fun onShowAllClick(isChecked: Boolean) {
-		viewModel.setAllCategoriesVisible(isChecked)
-	}
-
-	override fun onMangaSortClick() {
-		if (selectionController.count == 0) {
-			router.showCategoriesSortSheet()
+		viewModel.onError.observeEvent(this, SnackbarErrorObserver(composeView, null))
+		viewModel.onCategoriesOrderReset.observeEvent(this) {
+			Snackbar.make(composeView, R.string.category_order_reset, Snackbar.LENGTH_SHORT).show()
 		}
 	}
 
-	override fun onDragHandleTouch(holder: RecyclerView.ViewHolder): Boolean {
-		reorderHelper.startDrag(holder)
+	override fun onCategoryClick(category: FavouriteCategory) {
+		if (!toggleIfSelecting(category.id)) {
+			router.openFavorites(category)
+		}
+	}
+
+	override fun onCategoryLongClick(category: FavouriteCategory) {
+		selectionController.startSelection(category.id)
+		composeView.hapticFeedback(HapticEffect.LONG_PRESS)
+	}
+
+	override fun onEditClick(category: FavouriteCategory) {
+		if (!toggleIfSelecting(category.id)) {
+			router.openFavoriteCategoryEdit(category.id)
+		}
+	}
+
+	override fun onAllFavouritesClick() = router.openFavorites()
+
+	override fun onShowAllFavouritesChange(isVisible: Boolean) = viewModel.setAllCategoriesVisible(isVisible)
+
+	override fun onMangaSortClick() = router.showCategoriesSortSheet()
+
+	override fun onCreateClick() = router.openFavoriteCategoryCreate()
+
+	override fun onReorder(categories: List<ListModel>) = viewModel.saveOrder(categories)
+
+	private fun toggleIfSelecting(id: Long): Boolean {
+		if (!selectionController.onItemClick(id)) return false
+		val isChecked = id in selectionController.peekCheckedIds()
+		composeView.hapticFeedback(if (isChecked) HapticEffect.LIGHT_CLICK else HapticEffect.DESELECT)
 		return true
 	}
 
-	override fun onRetryClick(error: Throwable) = Unit
-
-	override fun onEmptyActionClick() = Unit
-
-	private suspend fun onCategoriesChanged(categories: List<ListModel>) {
-		adapter.emit(categories)
+	override fun onSelectionChanged(controller: SelectionController, count: Int) {
+		selectedIds.value = controller.snapshot()
 	}
 
-	private inner class ReorderHelperCallback : ItemTouchHelper.SimpleCallback(
-		ItemTouchHelper.DOWN or ItemTouchHelper.UP,
-		0,
-	) {
-
-		// a touch on the handle without a move must not save, or it would reset a sorted order to random
-		private var isMoved = false
-
-		override fun getDragDirs(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
-			return if (actionModeDelegate.isActionModeStarted) {
-				0
-			} else {
-				super.getDragDirs(recyclerView, viewHolder)
-			}
+	override fun selectionActions(controller: SelectionController): List<MenuAction> {
+		val categories = viewModel.getCategories(controller.peekCheckedIds())
+		fun visibility(@StringRes title: Int, @DrawableRes icon: Int, isVisible: Boolean) = MenuAction(getString(title), icon) {
+			viewModel.setIsVisible(controller.snapshot(), isVisible)
+			controller.clear()
 		}
-
-		override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
-
-		override fun onMove(
-			recyclerView: RecyclerView,
-			viewHolder: RecyclerView.ViewHolder,
-			target: RecyclerView.ViewHolder,
-		): Boolean {
-			if (viewHolder.itemViewType != target.itemViewType) {
-				return false
+		return buildList {
+			if (categories.isNotEmpty() && categories.none { it.isVisibleInLibrary }) {
+				add(visibility(R.string.show, R.drawable.ic_eye, isVisible = true))
 			}
-			val fromPos = viewHolder.bindingAdapterPosition
-			val toPos = target.bindingAdapterPosition
-			if (fromPos == toPos || fromPos == RecyclerView.NO_POSITION || toPos == RecyclerView.NO_POSITION) {
-				return false
+			if (categories.isNotEmpty() && categories.all { it.isVisibleInLibrary }) {
+				add(visibility(R.string.hide, R.drawable.ic_eye_off, isVisible = false))
 			}
-			adapter.reorderItems(fromPos, toPos)
-			isMoved = true
-			return true
+			add(MenuAction(getString(R.string.remove), R.drawable.ic_delete, onClick = ::confirmDeleteCategories))
 		}
+	}
 
-		override fun canDropOver(
-			recyclerView: RecyclerView,
-			current: RecyclerView.ViewHolder,
-			target: RecyclerView.ViewHolder,
-		): Boolean = current.itemViewType == target.itemViewType
-
-		override fun isLongPressDragEnabled(): Boolean = false
-
-		override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
-			super.onSelectedChanged(viewHolder, actionState)
-			viewBinding.recyclerView.isNestedScrollingEnabled = actionState == ItemTouchHelper.ACTION_STATE_IDLE
-		}
-
-		override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
-			super.clearView(recyclerView, viewHolder)
-			if (isMoved) {
-				isMoved = false
-				viewModel.saveOrder(adapter.items ?: return)
-			}
+	private fun confirmDeleteCategories() {
+		val ids = selectionController.snapshot()
+		showConfirmDialog(
+			context = this,
+			icon = R.drawable.ic_delete,
+			title = getString(R.string.remove_category),
+			message = getString(R.string.categories_delete_confirm),
+			confirmLabel = getString(R.string.remove),
+			destructive = true,
+		) {
+			viewModel.deleteCategories(ids)
+			selectionController.clear()
 		}
 	}
 }

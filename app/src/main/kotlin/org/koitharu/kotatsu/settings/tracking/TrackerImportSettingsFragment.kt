@@ -1,9 +1,7 @@
 package org.koitharu.kotatsu.settings.tracking
 
+import org.koitharu.kotatsu.core.ui.menu.MenuAction
 import android.os.Bundle
-import android.view.Menu
-import android.view.MenuInflater
-import android.view.MenuItem
 import android.view.View
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Box
@@ -49,7 +47,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.view.MenuProvider
 import androidx.core.view.updatePadding
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
@@ -68,7 +65,6 @@ import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.prefs.AppSettings
-import org.koitharu.kotatsu.core.util.ext.addMenuProvider
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.explore.ui.PagerSwitcherPill
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
@@ -141,25 +137,17 @@ class TrackerImportSettingsFragment : BaseComposeSettingsFragment(R.string.track
 		viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
 			override fun onDestroy(owner: LifecycleOwner) = appBar.removeOnOffsetChangedListener(offsetListener)
 		})
-		addMenuProvider(object : MenuProvider {
-			override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
-				menu.add(Menu.NONE, MENU_INFO, Menu.NONE, R.string.bulk_track_information).apply {
-					setIcon(R.drawable.ic_info)
-					setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-				}
-			}
-
-			override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
-				if (menuItem.itemId != MENU_INFO) return false
-				isInfoVisible.value = !isInfoVisible.value
-				return true
-			}
-		})
+		addToolbarActions {
+			listOf(
+				MenuAction(
+					title = getString(R.string.bulk_track_information),
+					icon = R.drawable.ic_info,
+					inBar = MenuAction.InBar.ALWAYS,
+				) { isInfoVisible.value = !isInfoVisible.value },
+			)
+		}
 	}
 
-	private companion object {
-		const val MENU_INFO = 0x494D50
-	}
 }
 
 private fun statusTitle(status: ScrobblingStatus) = when (status) {

@@ -32,14 +32,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.Fragment
-import androidx.fragment.app.activityViewModels
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.BuildConfig
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.github.AppUpdateRepository
 import org.koitharu.kotatsu.core.nav.router
-import org.koitharu.kotatsu.settings.search.SettingsSearchMenuProvider
-import org.koitharu.kotatsu.settings.search.SettingsSearchViewModel
 import org.koitharu.kotatsu.settings.about.AboutSettingsFragment
 import org.koitharu.kotatsu.secret.SecretSpace
 import org.koitharu.kotatsu.settings.compose.CategoryPalette
@@ -57,8 +54,6 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 	@Inject
 	lateinit var appUpdateRepository: AppUpdateRepository
 
-	private val searchViewModel: SettingsSearchViewModel by activityViewModels()
-
 	@Composable
 	override fun Content() {
 		val update by appUpdateRepository.observeAvailableUpdate().collectAsState()
@@ -70,13 +65,6 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 			onUpdateClick = { router.openAppUpdate() },
 			onOpenGithub = ::openGithub,
 		)
-	}
-
-	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-		super.onViewCreated(view, savedInstanceState)
-		// The search icon lives on the activity toolbar and is only present while the
-		// root settings screen is active (immediate swap so it doesn't linger during exit).
-		addToolbarMenuProvider(SettingsSearchMenuProvider(searchViewModel))
 	}
 
 	private fun openGithub() {
@@ -91,7 +79,7 @@ class RootSettingsFragment : BaseComposeSettingsFragment(R.string.settings) {
 	}
 }
 
-private enum class SettingsSection(
+enum class SettingsSection(
 	val titleRes: Int,
 	val iconRes: Int,
 	val paletteKey: String,

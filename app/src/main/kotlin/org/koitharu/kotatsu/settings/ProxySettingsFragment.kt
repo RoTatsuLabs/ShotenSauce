@@ -9,6 +9,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,7 @@ class ProxySettingsFragment : BaseComposeSettingsFragment(R.string.proxy) {
 
 	@Inject
 	@BaseHttpClient
-	lateinit var okHttpClient: OkHttpClient
+	lateinit var okHttpClient: Lazy<OkHttpClient>
 
 	@Composable
 	override fun Content() = ProxyScreen(
@@ -63,7 +64,7 @@ class ProxySettingsFragment : BaseComposeSettingsFragment(R.string.proxy) {
 						.get()
 						.url("http://neverssl.com")
 						.build()
-					okHttpClient.newCall(request).await().use { response ->
+					okHttpClient.get().newCall(request).await().use { response ->
 						check(response.isSuccessful) { response.message }
 					}
 				}

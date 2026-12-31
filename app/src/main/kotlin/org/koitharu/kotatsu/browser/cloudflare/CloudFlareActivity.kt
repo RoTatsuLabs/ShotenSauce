@@ -2,15 +2,13 @@ package org.koitharu.kotatsu.browser.cloudflare
 
 import android.content.Context
 import android.content.Intent
-import android.os.Bundle
-import android.view.Menu
-import android.view.MenuItem
+import android.graphics.Rect
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.core.view.isInvisible
-import androidx.core.view.isVisible
+import androidx.compose.runtime.Composable
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.snackbar.Snackbar
+import dagger.Lazy
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,6 +22,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.browser.BaseBrowserActivity
+import org.koitharu.kotatsu.browser.BrowserBarButton
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaAutoResolveCoordinator
 import org.koitharu.kotatsu.core.exceptions.resolve.CaptchaHandler
@@ -35,6 +34,8 @@ import org.koitharu.kotatsu.core.network.MangaHttpClient
 import org.koitharu.kotatsu.core.network.cookies.MutableCookieJar
 import org.koitharu.kotatsu.core.parser.MangaRepository
 import org.koitharu.kotatsu.core.prefs.SourceSettings
+import org.koitharu.kotatsu.core.ui.menu.MenuAction
+import org.koitharu.kotatsu.core.ui.menu.showMenu
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.parsers.model.MangaSource
@@ -61,11 +62,11 @@ class CloudFlareActivity : BaseBrowserActivity() {
 
 	@Inject
 	@MangaHttpClient
-	lateinit var okHttpClient: OkHttpClient
+	lateinit var okHttpClient: Lazy<OkHttpClient>
 
 	@Inject
 	@BaseHttpClient
-	lateinit var baseHttpClient: OkHttpClient
+	lateinit var baseHttpClient: Lazy<OkHttpClient>
 
 	@Inject
 	lateinit var captchaHandler: CaptchaHandler
@@ -75,23 +76,21 @@ class CloudFlareActivity : BaseBrowserActivity() {
 
 	private lateinit var cfClient: CloudFlareClient
 
-	override fun onCreate2(savedInstanceState: Bundle?, source: MangaSource, repository: MangaRepository?) {
+	override val isTopBarVisible: Boolean
+		get() = !isHidden
+
+	override fun onCreate2(source: MangaSource, repository: MangaRepository?) {
 		if (isHidden) {
-			supportActionBar?.hide()
-			viewBinding.appbar.isVisible = false
-			viewBinding.progressBar.isVisible = false
-			viewBinding.root.alpha = 0.01f
+			composeView.alpha = 0.01f
 			window.addFlags(
 				WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
 					WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
 			)
 			hiddenTimeoutJob = lifecycleScope.launch {
 				delay(HIDDEN_TIMEOUT_MS)
-				viewBinding.webView.stopLoading()
+				webView.stopLoading()
 				finishAfterTransition()
 			}
-		} else {
-			setDisplayHomeAsUp(isEnabled = true, showUpAsClose = true)
 		}
 		val url = intent?.dataString
 		if (url.isNullOrEmpty()) {
@@ -109,35 +108,19 @@ class CloudFlareActivity : BaseBrowserActivity() {
 			} else {
 				CloudFlareClient(cookieJar, this@CloudFlareActivity, adBlock, url)
 			}
-			viewBinding.webView.webViewClient = cfClient
-			if (savedInstanceState == null) {
-				onTitleChanged(getString(R.string.loading_), url)
-				viewBinding.webView.loadUrl(url)
-			}
+			webView.webViewClient = cfClient
+			onTitleChanged(getString(R.string.loading_), url)
+			webView.loadUrl(url)
 		}
 	}
 
-	override fun onCreateOptionsMenu(menu: Menu?): Boolean {
-		if (isHidden) {
-			return false
-		}
-		menuInflater.inflate(R.menu.opt_captcha, menu)
-		return super.onCreateOptionsMenu(menu)
-	}
+	@Composable
+	override fun TopBarAction() = BrowserBarButton(R.drawable.ic_more_vert, R.string.more_options, onClick = ::showMenu)
 
-	override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
-		android.R.id.home -> {
-			viewBinding.webView.stopLoading()
-			finishAfterTransition()
-			true
+	private fun showMenu(anchorBounds: Rect) {
+		showMenu(composeView, anchorBounds) {
+			listOf(MenuAction(getString(R.string.try_again), R.drawable.ic_retry, onClick = ::restartCheck))
 		}
-
-		R.id.action_retry -> {
-			restartCheck()
-			true
-		}
-
-		else -> super.onOptionsItemSelected(item)
 	}
 
 	override fun finish() {
@@ -158,9 +141,6 @@ class CloudFlareActivity : BaseBrowserActivity() {
 	override fun onLoadingStateChanged(isLoading: Boolean) = Unit
 
 	fun onPageLoaded() {
-		if (!isHidden) {
-			viewBinding.progressBar.isInvisible = true
-		}
 		// CloudFlareClient can only detect a clearance cookie that *changed*, so a still-valid
 		// cookie we already had reads as a failure there. Whenever a clearance cookie exists at
 		// all, hand over to onCheckPassed - it settles the question with a real request instead
@@ -223,10 +203,10 @@ class CloudFlareActivity : BaseBrowserActivity() {
 	}
 
 	private fun showSnackbar(message: CharSequence) {
-		if (isFinishing || isDestroyed || !viewBinding.root.isAttachedToWindow) {
+		if (isFinishing || isDestroyed || !composeView.isAttachedToWindow) {
 			return
 		}
-		Snackbar.make(viewBinding.root, message, Snackbar.LENGTH_LONG).show()
+		Snackbar.make(composeView, message, Snackbar.LENGTH_LONG).show()
 	}
 
 	private suspend fun verifyClearance(url: String): Boolean = runCatchingCancellable {
@@ -244,7 +224,7 @@ class CloudFlareActivity : BaseBrowserActivity() {
 				}
 				.build()
 			// MangaHttpClient's CloudFlareInterceptor throws if the challenge is still active
-			okHttpClient.newCall(request).execute().use { response ->
+			okHttpClient.get().newCall(request).execute().use { response ->
 				android.util.Log.i(TAG, "verify clearance: url=$url status=${response.code}")
 				response.isSuccessful
 			}
@@ -254,19 +234,18 @@ class CloudFlareActivity : BaseBrowserActivity() {
 	}.getOrDefault(false)
 
 	override fun onTitleChanged(title: CharSequence, subtitle: CharSequence?) {
-		setTitle(title)
-		supportActionBar?.subtitle = subtitle?.toString()?.toHttpUrlOrNull()?.host.ifNullOrEmpty { subtitle }
+		super.onTitleChanged(title, subtitle?.toString()?.toHttpUrlOrNull()?.host.ifNullOrEmpty { subtitle })
 	}
 
 	private fun restartCheck() {
 		lifecycleScope.launch {
-			viewBinding.webView.stopLoading()
+			webView.stopLoading()
 			yield()
 			cfClient.reset()
 			val targetUrl = intent?.dataString?.toHttpUrlOrNull()
 			if (targetUrl != null) {
 				clearCfCookies(targetUrl)
-				viewBinding.webView.loadUrl(targetUrl.toString())
+				webView.loadUrl(targetUrl.toString())
 			}
 		}
 	}

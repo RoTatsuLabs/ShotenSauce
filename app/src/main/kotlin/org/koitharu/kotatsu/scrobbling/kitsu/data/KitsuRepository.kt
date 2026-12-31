@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.scrobbling.kitsu.data
 
+import dagger.Lazy
 import org.koitharu.kotatsu.scrobbling.common.data.deleteRemote
 import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
@@ -47,7 +48,7 @@ private val KITSU_DATE_FORMAT: DateTimeFormatter = DateTimeFormatter
 	.withZone(ZoneOffset.UTC)
 
 class KitsuRepository(
-	okHttp: OkHttpClient,
+	okHttp: Lazy<OkHttpClient>,
 	storage: ScrobblerStorage,
 	db: MangaDatabase,
 	private val settings: AppSettings,
@@ -55,18 +56,27 @@ class KitsuRepository(
 
 	override val oauthUrl: String = "kotatsu+kitsu://auth"
 
+	suspend fun signIn(email: String, password: String) = requestTokens(
+		FormBody.Builder()
+			.add("grant_type", "password")
+			.add("username", email)
+			.add("password", password)
+			.build(),
+	)
+
 	override suspend fun authorize(code: String?) {
-		val body = FormBody.Builder()
-		if (code != null) {
-			body.add("grant_type", "password")
-			body.add("username", code.substringBefore(';'))
-			body.add("password", code.substringAfter(';'))
-		} else {
-			body.add("grant_type", "refresh_token")
-			body.add("refresh_token", checkNotNull(storage.refreshToken))
-		}
+		require(code == null) // Kitsu signs in directly and never receives a browser code.
+		requestTokens(
+			FormBody.Builder()
+				.add("grant_type", "refresh_token")
+				.add("refresh_token", checkNotNull(storage.refreshToken))
+				.build(),
+		)
+	}
+
+	private suspend fun requestTokens(body: FormBody) {
 		val request = Request.Builder()
-			.post(body.build())
+			.post(body)
 			.url("$BASE_WEB_URL/api/oauth/token")
 		val response = okHttp.newCall(request.build()).await().parseJson()
 		storage.accessToken = response.getString("access_token")

@@ -60,7 +60,7 @@ private val STATUSES = listOf("reading", "completed", "on_hold", "dropped", "pla
 @Singleton
 class ComickRepository @Inject constructor(
 	@ApplicationContext private val context: Context,
-	@ScrobblerType(ScrobblerService.COMICK) okHttp: OkHttpClient,
+	@ScrobblerType(ScrobblerService.COMICK) okHttp: Lazy<OkHttpClient>,
 	@ScrobblerType(ScrobblerService.COMICK) storage: ScrobblerStorage,
 	db: MangaDatabase,
 	// Comick has no genres or authors, so they come from the sibling pages its external ids point to

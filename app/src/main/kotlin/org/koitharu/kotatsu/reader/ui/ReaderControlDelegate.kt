@@ -148,7 +148,7 @@ class ReaderControlDelegate(
 		fun onTranslateScreenClick(anchor: android.view.View)
 
 		/** Held on either translate button: the page swaps between its translation and the original. */
-		fun onTranslateHold(anchor: android.view.View)
+		fun onTranslateHold(onScreen: Boolean)
 		fun onSharePageClick()
 
 		fun onOpenInBrowserClick()

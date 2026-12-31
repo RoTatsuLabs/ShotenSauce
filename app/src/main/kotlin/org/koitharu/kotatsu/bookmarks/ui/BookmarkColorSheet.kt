@@ -1,9 +1,7 @@
 package org.koitharu.kotatsu.bookmarks.ui
 
+import androidx.compose.ui.platform.LocalDensity
 import android.os.Bundle
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -22,47 +20,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.updatePadding
 import androidx.fragment.app.setFragmentResult
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.bookmarks.domain.BookmarkColors
 import org.koitharu.kotatsu.core.ui.sheet.BaseAdaptiveSheet
-import org.koitharu.kotatsu.core.util.ext.consume
-import org.koitharu.kotatsu.databinding.SheetSortOrderBinding
-import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 
 /** Lets the user pick a colour label for the selected bookmarks. The choice is reported through a fragment result. */
 @AndroidEntryPoint
-class BookmarkColorSheet : BaseAdaptiveSheet<SheetSortOrderBinding>() {
-
-	override fun onCreateViewBinding(
-		inflater: LayoutInflater,
-		container: ViewGroup?,
-	) = SheetSortOrderBinding.inflate(inflater, container, false)
-
-	override fun onViewBindingCreated(binding: SheetSortOrderBinding, savedInstanceState: Bundle?) {
-		super.onViewBindingCreated(binding, savedInstanceState)
-		binding.headerBar.setTitle(R.string.bookmark_color)
-		binding.composeView.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
-		binding.composeView.setContent {
-			DropSauceTheme {
-				Content()
-			}
-		}
-	}
-
-	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
-		val typeMask = WindowInsetsCompat.Type.systemBars()
-		viewBinding?.scrollView?.updatePadding(
-			bottom = insets.getInsets(typeMask).bottom,
-		)
-		return insets.consume(v, typeMask, bottom = true)
-	}
+class BookmarkColorSheet : BaseAdaptiveSheet() {
 
 	private fun choose(color: Int?) {
 		setFragmentResult(REQUEST_KEY, Bundle().apply { putInt(KEY_COLOR, color ?: NO_COLOR) })
@@ -70,8 +38,15 @@ class BookmarkColorSheet : BaseAdaptiveSheet<SheetSortOrderBinding>() {
 	}
 
 	@Composable
-	private fun Content() {
-		Column(modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)) {
+	override fun Content() {
+		val bottom = with(LocalDensity.current) { bottomInset.toDp() }
+		Column(modifier = Modifier.padding(start = 24.dp, top = 8.dp, end = 24.dp, bottom = 8.dp + bottom)) {
+			Text(
+				text = stringResource(R.string.bookmark_color),
+				style = MaterialTheme.typography.titleLarge,
+				color = MaterialTheme.colorScheme.onSurface,
+				modifier = Modifier.padding(bottom = 16.dp),
+			)
 			Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
 				Box(
 					modifier = Modifier

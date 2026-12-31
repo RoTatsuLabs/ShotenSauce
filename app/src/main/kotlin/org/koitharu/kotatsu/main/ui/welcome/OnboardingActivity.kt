@@ -18,7 +18,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import dagger.hilt.android.AndroidEntryPoint
@@ -31,7 +30,6 @@ import org.koitharu.kotatsu.core.prefs.ColorScheme
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.ThemeSwitchCoverActivity
 import org.koitharu.kotatsu.core.util.ext.observeEvent
-import org.koitharu.kotatsu.databinding.ActivityOnboardingBinding
 import org.koitharu.kotatsu.kotatsumigration.domain.KotatsuMigrationManager
 import org.koitharu.kotatsu.kotatsumigration.ui.showExtensionInstallPromptDialog
 import org.koitharu.kotatsu.kotatsumigration.ui.showKotatsuMigrationCompleteDialog
@@ -41,7 +39,7 @@ import org.koitharu.kotatsu.settings.compose.DropSauceTheme
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
+class OnboardingActivity : BaseActivity() {
 
     private val viewModel by viewModels<WelcomeViewModel>()
 
@@ -86,7 +84,7 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(ActivityOnboardingBinding.inflate(layoutInflater))
+        setContentView(composeView)
         WindowCompat.setDecorFitsSystemWindows(window, false)
 
         // The Mihon restore runs in a service (progress notification, cancel); once it ends,
@@ -124,10 +122,7 @@ class OnboardingActivity : BaseActivity<ActivityOnboardingBinding>() {
     ): androidx.core.view.WindowInsetsCompat = insets
 
     private fun setupComposeContent() {
-        viewBinding.composeView.setViewCompositionStrategy(
-            ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
-        )
-        viewBinding.composeView.setContent {
+        composeView.setContent {
             DropSauceTheme {
                 val theme by viewModel.selectedTheme.collectAsState()
                 val colorScheme by viewModel.selectedColorScheme.collectAsState()

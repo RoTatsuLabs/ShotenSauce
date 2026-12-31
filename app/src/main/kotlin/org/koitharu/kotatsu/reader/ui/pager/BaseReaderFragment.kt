@@ -2,7 +2,10 @@ package org.koitharu.kotatsu.reader.ui.pager
 
 import android.graphics.RectF
 import android.os.Bundle
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
+import androidx.annotation.CallSuper
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.activityViewModels
 import androidx.viewbinding.ViewBinding
@@ -13,16 +16,19 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import org.koitharu.kotatsu.core.prefs.ReaderAnimation
 import org.koitharu.kotatsu.core.ui.BaseFragment
-import org.koitharu.kotatsu.core.ui.widgets.ZoomControl
+import org.koitharu.kotatsu.core.ui.widgets.ZoomControlListener
 import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.reader.ui.ScreenPart
 import org.koitharu.kotatsu.reader.ui.ReaderViewModel
 
-abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomControl.ZoomControlListener {
+abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment(), ZoomControlListener {
 
 	protected val viewModel by activityViewModels<ReaderViewModel>()
+
+	protected var viewBinding: B? = null
+		private set
 
 	protected var readerAdapter: BaseReaderAdapter<*>? = null
 		private set
@@ -36,8 +42,25 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 	protected var isRestoringPosition = false
 		private set
 
-	override fun onViewBindingCreated(binding: B, savedInstanceState: Bundle?) {
-		super.onViewBindingCreated(binding, savedInstanceState)
+	final override fun onCreateView(
+		inflater: LayoutInflater,
+		container: ViewGroup?,
+		savedInstanceState: Bundle?,
+	): View = onCreateViewBinding(inflater, container).also { viewBinding = it }.root
+
+	final override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+		super.onViewCreated(view, savedInstanceState)
+		onViewBindingCreated(requireViewBinding(), savedInstanceState)
+	}
+
+	protected fun requireViewBinding(): B = checkNotNull(viewBinding) {
+		"Fragment $this did not return a ViewBinding from onCreateView() or this was called before onCreateView()."
+	}
+
+	protected abstract fun onCreateViewBinding(inflater: LayoutInflater, container: ViewGroup?): B
+
+	@CallSuper
+	protected open fun onViewBindingCreated(binding: B, savedInstanceState: Bundle?) {
 		readerAdapter = onCreateAdapter()?.apply {
 			chapterInfoProvider = viewModel::getChapterBreakInfo
 		}
@@ -94,6 +117,7 @@ abstract class BaseReaderFragment<B : ViewBinding> : BaseFragment<B>(), ZoomCont
 	override fun onDestroyView() {
 		viewModel.saveCurrentState(getCurrentState())
 		readerAdapter = null
+		viewBinding = null
 		super.onDestroyView()
 	}
 

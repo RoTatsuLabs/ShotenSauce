@@ -15,28 +15,20 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.graphics.Bitmap
-import android.graphics.Outline
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import android.view.View
-import android.view.ViewOutlineProvider
 import android.view.ViewPropertyAnimator
 import android.webkit.CookieManager
 import android.webkit.WebView
 import androidx.activity.result.ActivityResultLauncher
 import androidx.annotation.CheckResult
 import androidx.annotation.IntegerRes
-import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.appcompat.app.AppCompatDialog
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
-import androidx.fragment.app.DialogFragment
-import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.coroutineScope
 import androidx.webkit.WebViewCompat
@@ -151,13 +143,6 @@ fun Context.findActivity(): Activity? = when (this) {
 	else -> null
 }
 
-fun Fragment.findAppCompatDelegate(): AppCompatDelegate? {
-	((this as? DialogFragment)?.dialog as? AppCompatDialog)?.run {
-		return delegate
-	}
-	return parentFragment?.findAppCompatDelegate() ?: (activity as? AppCompatActivity)?.delegate
-}
-
 fun Context.checkNotificationPermission(channelId: String?): Boolean {
 	val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
 		ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PERMISSION_GRANTED
@@ -241,33 +226,4 @@ private fun PowerManager?.newPartialWakeLock(tag: String): PowerManager.WakeLock
 fun Context.copyToClipboard(label: String, content: String) {
 	val clipboardManager = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
 	clipboardManager.setPrimaryClip(ClipData.newPlainText(label, content))
-}
-
-/**
- * Rounds only the top corners of a scrolling view, so content disappearing under the toolbar is cut
- * with the same radius as the content's own cards instead of a flat line. The rounded edges are
- * pulled in to the view's own padding plus [startInset] and [endInset] (an item's side margins), so the curve lands
- * exactly where the outer cards start; the outline is extended past the bottom edge so the bottom
- * corners stay square. A [radius] of 0 restores the default (unclipped) outline.
- */
-fun View.roundTopCorners(radius: Float, startInset: Int = 0, endInset: Int = 0) {
-	if (radius <= 0f) {
-		outlineProvider = ViewOutlineProvider.BACKGROUND
-		clipToOutline = false
-		return
-	}
-	outlineProvider = object : ViewOutlineProvider() {
-		override fun getOutline(view: View, outline: Outline) {
-			val isRtl = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
-			outline.setRoundRect(
-				view.paddingLeft + if (isRtl) endInset else startInset,
-				0,
-				view.width - view.paddingRight - if (isRtl) startInset else endInset,
-				view.height + radius.toInt(),
-				radius,
-			)
-		}
-	}
-	clipToOutline = true
-	invalidateOutline()
 }

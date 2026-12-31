@@ -262,7 +262,7 @@ dependencies {
 	implementation libs.lifecycle.process
 	implementation libs.androidx.constraintlayout
 	implementation libs.androidx.documentfile
-	implementation libs.androidx.swiperefreshlayout
+	implementation libs.androidx.interpolator
 	implementation libs.androidx.recyclerview
 	implementation libs.androidx.viewpager2
 	implementation libs.androidx.preference
@@ -320,11 +320,6 @@ dependencies {
 	// xmlutil — required by extensions that parse XML-based manga sites
 	implementation libs.xmlutil.core
 	implementation libs.xmlutil.serialization
-
-	implementation libs.adapterdelegates
-	implementation(libs.adapterdelegates.viewbinding) {
-		exclude group: 'org.jetbrains.kotlin', module: 'kotlin-android-extensions-runtime'
-	}
 
 	implementation libs.hilt.android
 	ksp libs.hilt.compiler
