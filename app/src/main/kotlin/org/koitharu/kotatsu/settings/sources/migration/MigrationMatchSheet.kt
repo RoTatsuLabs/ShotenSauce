@@ -42,7 +42,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -56,7 +55,6 @@ import coil3.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.chaptersCount
-import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.sheet.BaseAdaptiveSheet
 import org.koitharu.kotatsu.core.ui.sheet.SheetContentPadding
@@ -96,6 +94,9 @@ class MigrationMatchSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 				if (item?.candidates != null) {
 					MatchContent(
 						item = item,
+						// Where the matches come from, not the source the title is leaving
+						searchedSources = state.targets.filter { it.name in state.checkedTargets }
+							.joinToString { it.title },
 						imageLoader = coil,
 						onSearch = { query -> viewModel.searchManually(item.seed, query) },
 						onPreview = { router.openDetails(it) },
@@ -136,13 +137,13 @@ class MigrationMatchSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 @Composable
 private fun MatchContent(
 	item: ReviewItem,
+	searchedSources: String,
 	imageLoader: ImageLoader,
 	onSearch: (String) -> Flow<Manga>,
 	onPreview: (Manga) -> Unit,
 	onChoose: (Manga?) -> Unit,
 	onClose: () -> Unit,
 ) {
-	val context = LocalContext.current
 	val seedChapters = item.seed.chaptersCount()
 	var query by rememberSaveable { mutableStateOf(item.seed.title) }
 	// Null until the user searches: the automatic matches are listed meanwhile
@@ -189,7 +190,7 @@ private fun MatchContent(
 					text = stringResource(
 						R.string.migration_pick_match_summary,
 						item.seed.title,
-						item.seed.source.getTitle(context),
+						searchedSources,
 					),
 					style = MaterialTheme.typography.bodySmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant,
