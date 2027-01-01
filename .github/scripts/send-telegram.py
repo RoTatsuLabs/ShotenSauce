@@ -9,7 +9,7 @@ from pathlib import Path
 from telethon import TelegramClient
 from telethon.sessions import StringSession
 
-SECRETS = ("TG_API_ID", "TG_API_HASH", "TG_BOT_TOKEN", "TG_CHAT_ID")
+SECRETS = ("TELEGRAM_API_ID", "TELEGRAM_API_HASH", "TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID")
 CAPTION_LIMIT = 1024
 
 
