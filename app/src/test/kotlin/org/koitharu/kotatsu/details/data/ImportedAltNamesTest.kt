@@ -31,4 +31,18 @@ class ImportedAltNamesTest {
 	fun `titles are merged without repeats`() {
 		assertEquals(listOf("A", "B", "C"), ImportedAltNames.merge(listOf("A", "B"), listOf("b", "C")))
 	}
+
+	@Test
+	fun `punctuation and spacing do not make a new name`() {
+		val own = listOf("The Ancient One", "Eternal Supreme")
+		val imported = listOf("the ancient  one!", "Eternal-Supreme", "Main Title", "New One", "new one")
+		assertEquals(own + "New One", ImportedAltNames.merge(own, imported, shown = listOf("main title")))
+	}
+
+	@Test
+	fun `names stored under the description come back apart`() {
+		val stored = ImportedAltNames.join("A story.", listOf("One"), "Alternative Names:")
+		assertEquals("A story.", ImportedAltNames.split(stored).description.toString())
+		assertEquals(listOf("One"), ImportedAltNames.split(stored).names)
+	}
 }

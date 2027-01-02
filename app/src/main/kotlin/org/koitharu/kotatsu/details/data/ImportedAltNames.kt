@@ -32,7 +32,28 @@ object ImportedAltNames {
 		return Split(if (end == 0) null else text.subSequence(0, end), names)
 	}
 
-	/** The source's titles followed by the imported ones it does not already have. */
-	fun merge(titles: Collection<String>, imported: List<String>): List<String> =
-		(titles + imported).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+	/**
+	 * [titles] followed by the [imported] names that add something: a name is the same as another when only its case,
+	 * spacing or punctuation differ. Imported names matching one of the [shown] titles are left out too.
+	 */
+	fun merge(titles: Collection<String>, imported: Collection<String>, shown: Collection<String> = emptyList()): List<String> {
+		val own = titles.map { it.trim() }.filter { it.isNotEmpty() }.distinctBy(::key)
+		return own + added(imported, own + shown)
+	}
+
+	/** The [imported] names that are in none of [known], each once. */
+	fun added(imported: Collection<String>, known: Collection<String>): List<String> {
+		val taken = known.mapTo(HashSet(), ::key)
+		return imported.map { it.trim() }.filter { it.isNotEmpty() && taken.add(key(it)) }
+	}
+
+	/** The text to store for a typed [description] and the [names] kept under [heading]. */
+	fun join(description: String, names: List<String>, heading: String): String {
+		if (names.isEmpty()) return description
+		val block = heading + "\n" + names.joinToString("\n")
+		return if (description.isBlank()) block else description.trimEnd() + "\n\n" + block
+	}
+
+	private fun key(name: String): String =
+		name.lowercase().filter { it.isLetterOrDigit() }.ifEmpty { name.trim() }
 }

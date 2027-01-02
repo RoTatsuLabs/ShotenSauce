@@ -1,5 +1,8 @@
 package org.koitharu.kotatsu.settings.override
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -79,6 +82,7 @@ fun OverrideEditScreen(
 	title: String,
 	description: String,
 	originalDescription: String?,
+	altNames: String,
 	genres: String,
 	authors: String,
 	ratingText: String,
@@ -92,6 +96,7 @@ fun OverrideEditScreen(
 	imageLoader: ImageLoader,
 	onTitleChange: (String) -> Unit,
 	onDescriptionChange: (String) -> Unit,
+	onAltNamesChange: (String) -> Unit,
 	onGenresChange: (String) -> Unit,
 	onAuthorsChange: (String) -> Unit,
 	onRatingChange: (String) -> Unit,
@@ -145,6 +150,20 @@ fun OverrideEditScreen(
 			enabled = !isLoading,
 			singleLine = false,
 		)
+		// Only there once a tracker import brought some.
+		var hasAltNames by remember { mutableStateOf(false) }
+		if (altNames.isNotEmpty()) hasAltNames = true
+		if (hasAltNames) {
+			Spacer(Modifier.height(12.dp))
+			OverrideTextField(
+				value = altNames,
+				onValueChange = onAltNamesChange,
+				label = stringResource(R.string.alternative_titles),
+				placeholder = null,
+				enabled = !isLoading,
+				singleLine = false,
+			)
+		}
 		Spacer(Modifier.height(24.dp))
 		SectionLabel(stringResource(R.string.override_details))
 		OverrideTextField(

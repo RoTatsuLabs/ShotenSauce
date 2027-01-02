@@ -36,7 +36,7 @@ data class MangaDetails(
 
     /** Names a tracker import added, shown with the source's other titles rather than in the description. */
     val importedAltNames: List<String>
-        get() = typed.names
+        get() = ImportedAltNames.added(typed.names, manga.altTitles + manga.title + listOfNotNull(override?.title))
 
     constructor(manga: Manga) : this(
         manga = manga,

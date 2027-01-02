@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Changed
-- Names imported from a tracker are listed in the Alternative titles card instead of at the end of the description
+- Names imported from a tracker are listed in the Alternative titles card and have their own field in the editor, instead of sitting at the end of the description. Names the title already has are skipped
 
 ## 1.3.0 (2026-12-29)
 

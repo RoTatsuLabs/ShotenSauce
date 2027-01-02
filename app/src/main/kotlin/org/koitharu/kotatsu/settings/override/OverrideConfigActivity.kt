@@ -36,6 +36,7 @@ import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.core.util.ext.tryLaunch
 import org.koitharu.kotatsu.core.model.titleResId
+import org.koitharu.kotatsu.details.data.ImportedAltNames
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaState
@@ -64,6 +65,9 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 	private val descriptionText = mutableStateOf<String?>(null)
 	private val errorText = mutableStateOf<String?>(null)
 	private val genresText = mutableStateOf("")
+
+	/** Imported names, one per line. Stored under the description, edited on their own. */
+	private val altNamesText = mutableStateOf("")
 	private val authorsText = mutableStateOf("")
 	private val ratingText = mutableStateOf("")
 	private val stateValue = mutableStateOf<MangaState?>(null)
@@ -115,6 +119,7 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 						originalDescription = remember(manga) {
 							manga.description?.parseAsHtml()?.toString()?.trim()
 						},
+						altNames = altNamesText.value,
 						genres = genresText.value,
 						authors = authorsText.value,
 						ratingText = ratingText.value,
@@ -127,6 +132,7 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 						imageLoader = coil,
 						onTitleChange = { titleText.value = it },
 						onDescriptionChange = { descriptionText.value = it },
+						onAltNamesChange = { altNamesText.value = it },
 						onGenresChange = { genresText.value = it },
 						onAuthorsChange = { authorsText.value = it },
 						onRatingChange = { ratingText.value = it },
@@ -154,10 +160,15 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 		}
 		// Seed the fields from the stored override once; a later re-emission must never overwrite
 		// what is being typed.
-		viewModel.data.filterNotNull().observe(this) { (_, override) ->
+		viewModel.data.filterNotNull().observe(this) { (manga, override) ->
 			if (titleText.value == null) {
 				titleText.value = override.title.orEmpty()
-				descriptionText.value = override.description.orEmpty()
+				val typed = ImportedAltNames.split(override.description)
+				val own = typed.description?.toString().orEmpty()
+				// A copy of the source's own text, stored only to carry the names, is not something typed.
+				val isSourceText = typed.names.isNotEmpty() && own == sourceDescription(manga)
+				descriptionText.value = if (isSourceText) "" else own
+				altNamesText.value = typed.names.joinToString("\n")
 				genresText.value = override.tags?.joinToString(", ").orEmpty()
 				authorsText.value = override.authors?.joinToString(", ").orEmpty()
 				ratingText.value = override.rating?.let { "%.1f".format(it * 10f) }.orEmpty()
@@ -191,7 +202,7 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 	/** What the editor shows now, so the import sheet can tell what would change. */
 	private fun importCurrent(manga: Manga): ImportCurrent {
 		val stored = viewModel.data.value?.second
-		val sourceDescription = manga.description?.parseAsHtml()?.toString()?.trim().orEmpty()
+		val sourceDescription = sourceDescription(manga)
 		val rating = ratingText.value.toFloatOrNull()
 			?: manga.rating.takeIf { it >= 0f }?.times(10f)
 		val values = buildMap {
@@ -213,15 +224,10 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 		mode(ImportField.COVER)?.let { viewModel.updateCover(coverUrl ?: tracker.coverUrl) }
 		mode(ImportField.TITLE)?.let { titleText.value = tracker.title }
 
-		// Description and alternative names share one text. It is only touched when the import really
-		// changes it, so "Fill if empty" leaves an existing description (and its alt names) alone.
 		var description = descriptionText.value.orEmpty()
-		var changed = false
-		val sourceDescription = manga?.description?.parseAsHtml()?.toString()?.trim().orEmpty()
-		val baseDescription = description.ifBlank { sourceDescription }
+		val baseDescription = description.ifBlank { manga?.let(::sourceDescription).orEmpty() }
 		val imported = tracker.description?.toString().orEmpty().markdownToDescription()
-		val descriptionMode = mode(ImportField.DESCRIPTION)
-		descriptionMode?.let {
+		mode(ImportField.DESCRIPTION)?.let {
 			val result = when (it) {
 				ImportMode.REPLACE -> imported
 				ImportMode.APPEND -> if (baseDescription.isBlank()) imported else baseDescription + "\n\n" + imported
@@ -229,23 +235,15 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 			}
 			if (result.isNotBlank() && result != description) {
 				description = result
-				changed = true
+				descriptionText.value = description
 			}
 		}
-		val keepsDescription = descriptionMode == ImportMode.FILL && baseDescription.isNotBlank()
-		if (mode(ImportField.ALT_NAMES) != null && tracker.altNames.isNotEmpty() && !keepsDescription) {
-			val base = description.ifBlank { sourceDescription }
-			val heading = getString(R.string.alt_names_heading)
-			val cut = base.indexOf(heading)
-			val text = (if (cut >= 0) base.substring(0, cut) else base).trimEnd()
-			val result = (if (text.isEmpty()) "" else text + "\n\n") +
-				heading + "\n" + tracker.altNames.joinToString("\n")
-			if (result != base) {
-				description = result
-				changed = true
-			}
+		if (mode(ImportField.ALT_NAMES) != null) {
+			val current = parseNames(altNamesText.value)
+			val known = current + manga?.altTitles.orEmpty() + listOfNotNull(manga?.title, titleText.value)
+			val added = ImportedAltNames.added(tracker.altNames, known)
+			if (added.isNotEmpty()) altNamesText.value = (current + added).joinToString("\n")
 		}
-		if (changed) descriptionText.value = description
 
 		mode(ImportField.GENRES)?.let {
 			genresText.value = mergeList(
@@ -282,6 +280,22 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 		}
 	}
 
+	private fun sourceDescription(manga: Manga): String =
+		manga.description?.parseAsHtml()?.toString()?.trim().orEmpty()
+
+	/** One name per line, as names often hold commas of their own. */
+	private fun parseNames(text: String): List<String> = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
+
+	/** The typed description with the imported names under it, which is how both are stored. */
+	private fun storedDescription(): String? {
+		val typed = descriptionText.value?.trim()
+		val names = parseNames(altNamesText.value)
+		if (names.isEmpty()) return typed
+		// The names alone would take the source's description with them everywhere but the details page.
+		val text = typed.orEmpty().ifBlank { viewModel.data.value?.first?.let(::sourceDescription).orEmpty() }
+		return ImportedAltNames.join(text, names, getString(R.string.alt_names_heading))
+	}
+
 	/** Some trackers send genres in lower case ("slice_of_life"); a name that is all lower case gets capital letters. */
 	private fun tidyGenre(genre: String): String {
 		val name = genre.trim().replace('_', ' ')
@@ -309,7 +323,7 @@ class OverrideConfigActivity : CollapsingComposeActivity(), ActivityResultCallba
 		errorText.value = null
 		viewModel.save(
 			title = titleText.value?.trim(),
-			description = descriptionText.value?.trim(),
+			description = storedDescription(),
 			tags = parseList(genresText.value).takeIf { it.isNotEmpty() }?.toSet(),
 			authors = parseList(authorsText.value).takeIf { it.isNotEmpty() }?.toSet(),
 			state = stateValue.value,
