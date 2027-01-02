@@ -16,6 +16,7 @@
 ### Fixed
 - Restoring an older backup before syncing with Google Drive overwriting newer progress (GitHub version only)
 - Novel text getting clipped at the side in justified mode on some phones
+- The Wrapped card on the About page cutting off its text
 
 ## 1.3.0 (2026-12-29)
 

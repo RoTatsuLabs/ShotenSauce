@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.settings.compose.asHero
@@ -63,9 +64,11 @@ internal fun WrappedPullCard(year: Int, progress: Float, modifier: Modifier = Mo
 			Spacer(Modifier.height(8.dp))
 			Text(
 				text = stringResource(R.string.wrapped_pull_title),
-				style = MaterialTheme.typography.titleLarge.asHero(),
+				// The card has a fixed height: a larger title that wraps pushes the line below out of it
+				style = MaterialTheme.typography.titleMedium.asHero(),
 				color = cs.onTertiaryContainer,
 				maxLines = 2,
+				overflow = TextOverflow.Ellipsis,
 			)
 			Spacer(Modifier.height(2.dp))
 			Text(
@@ -73,6 +76,7 @@ internal fun WrappedPullCard(year: Int, progress: Float, modifier: Modifier = Mo
 				style = MaterialTheme.typography.labelLarge,
 				color = cs.onTertiaryContainer.copy(alpha = 0.82f),
 				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
 			)
 		}
 		Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
