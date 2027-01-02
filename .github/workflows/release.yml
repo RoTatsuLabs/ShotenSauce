@@ -1,4 +1,4 @@
-name: Build and Release
+name: Release
 
 # Builds the signed release APKs (one per ABI plus a universal one) and publishes them as a GitHub Release.
 # The version is the versionName already in app/build.gradle (it comes from the upstream merge), so the

@@ -1,7 +1,7 @@
-name: Preview Build
+name: Nightly
 
-# Builds the same code twice on manual dispatch, as arm64-v8a only, and publishes both APKs in ONE
-# pre-release tagged "preview":
+# Builds the same code twice on manual dispatch and publishes the APKs in ONE pre-release tagged "preview":
+# the release build as one APK per ABI plus a universal one, the preview build as the universal APK only.
 #   ShotenSauce-release-*  the normal package (com.rotatsulabs.shotensauce), signed like a regular release,
 #                          so it installs over the released app. It needs the signing secrets and never
 #                          uses the debug key.
@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ matrix.variant }} APK
+    name: Build ${{ matrix.variant }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -46,13 +46,16 @@ jobs:
           - variant: release
             task: assembleGithubRelease
             package: com.rotatsulabs.shotensauce
+            abis: arm64-v8a armeabi-v7a x86_64 x86 universal
           - variant: preview
             task: assembleGithubPreview
             package: com.rotatsulabs.shotensauce.preview
+            abis: universal
     env:
       VARIANT: ${{ matrix.variant }}
       GRADLE_TASK: ${{ matrix.task }}
       PACKAGE_ID: ${{ matrix.package }}
+      ABIS: ${{ matrix.abis }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -98,10 +101,10 @@ jobs:
             )
           fi
           chmod +x gradlew
-          ./gradlew ":app:$GRADLE_TASK" -PabiOnly=arm64-v8a \
+          ./gradlew ":app:$GRADLE_TASK" \
             --no-daemon --stacktrace "${args[@]}"
 
-      - name: Check and name the APK
+      - name: Check and name the APKs
         id: apk
         env:
           ALLOW_DEBUG_KEY: ${{ env.SIGNING_KEYSTORE == '' && matrix.variant != 'release' && '1' || '0' }}
@@ -109,17 +112,10 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(app/build/outputs/apk/github/"$VARIANT"/*-arm64-v8a-*.apk)
-          [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one arm64-v8a APK, found ${#files[@]}"; exit 1; }
-
-          APK="${files[0]}" EXPECTED_ABIS=arm64-v8a bash .github/scripts/check-apk.sh
-
           short_sha="$(git rev-parse --short HEAD)"
           safe_ref="$(echo "$GITHUB_REF_NAME" | tr '/ ' '__')"
           base="ShotenSauce-${VARIANT}-${safe_ref}-${short_sha}"
           mkdir -p out
-          dest="out/${base}-arm64-v8a.apk"
-          cp "${files[0]}" "$dest"
           {
             if [ "$VARIANT" = release ]; then
               echo "**Release build of \`$GITHUB_REF_NAME\`**, signed like a normal release (\`$PACKAGE_ID\`). It installs over the released app."
@@ -130,15 +126,25 @@ jobs:
             echo ""
             echo "| File | Size | SHA-256 |"
             echo "| --- | --- | --- |"
-            echo "| \`$(basename "$dest")\` | $(du -h "$dest" | cut -f1) | \`$(sha256sum "$dest" | awk '{print $1}')\` |"
           } >> "$GITHUB_STEP_SUMMARY"
+
+          for abi in $ABIS; do
+            files=(app/build/outputs/apk/github/"$VARIANT"/*-"$abi"-*.apk)
+            [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one $abi APK, found ${#files[@]}"; exit 1; }
+            expected="$abi"
+            [ "$abi" != universal ] || expected=any
+            APK="${files[0]}" EXPECTED_ABIS="$expected" bash .github/scripts/check-apk.sh
+            dest="out/${base}-${abi}.apk"
+            cp "${files[0]}" "$dest"
+            echo "| \`$(basename "$dest")\` | $(du -h "$dest" | cut -f1) | \`$(sha256sum "$dest" | awk '{print $1}')\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
           echo "base=$base" >> "$GITHUB_OUTPUT"
 
-      - name: Upload arm64-v8a APK
+      - name: Upload the APKs
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ steps.apk.outputs.base }}-arm64-v8a
-          path: out/${{ steps.apk.outputs.base }}-arm64-v8a.apk
+          name: ${{ steps.apk.outputs.base }}-apks
+          path: out/*.apk
           if-no-files-found: error
           retention-days: 2
 
@@ -169,7 +175,7 @@ jobs:
       - name: Download the APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: ShotenSauce-*-arm64-v8a
+          pattern: ShotenSauce-*-apks
           merge-multiple: true
           path: out
 
@@ -178,15 +184,17 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          for variant in release preview; do
+          for expected in release:5 preview:1; do
+            variant="${expected%:*}"
             files=(out/ShotenSauce-"$variant"-*.apk)
-            [ "${#files[@]}" -eq 1 ] || { echo "::error::Expected one $variant APK, found ${#files[@]}"; exit 1; }
+            [ "${#files[@]}" -eq "${expected#*:}" ] \
+              || { echo "::error::Expected ${expected#*:} $variant APK(s), found ${#files[@]}"; exit 1; }
           done
           awk '/^## Unreleased/{f=1;next} /^## /{f=0} f' CHANGELOG.md | sed '/./,$!d' > notes.md
           [ -s notes.md ] || echo "No unreleased changes." > notes.md
 
-      # One release, tagged "preview", holds both APKs. The previous "preview" release and tag are removed
-      # first so the new tag lands on this commit, then a draft is created with both APKs and published
+      # One release, tagged "preview", holds all the APKs. The previous "preview" release and tag are removed
+      # first so the new tag lands on this commit, then a draft is created with the APKs and published
       # once they are attached, like the release workflow does. It is a pre-release and never the latest.
       - name: Publish the pre-release
         run: |
@@ -227,7 +235,7 @@ jobs:
       - name: Download the APKs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: ShotenSauce-*-arm64-v8a
+          pattern: ShotenSauce-*-apks
           merge-multiple: true
           path: artifacts
 

@@ -27,6 +27,10 @@ def caption(count: int) -> str:
     if env.get("RELEASE_TAG"):
         bottom.append(f'<a href="https://github.com/{repo}/releases/tag/{env["RELEASE_TAG"]}">Release notes</a>')
 
+    # Tags the post, so the channel can be filtered by kind of build
+    channel = env.get("BUILD_CHANNEL", "")
+    bottom.append("#ShotenSauceRelease" if channel.startswith("Release") else "#ShotenSauceNightly")
+
     base, found = None, []
     try:
         base, found = telegram_changelog.changes(sha)
