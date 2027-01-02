@@ -15,21 +15,19 @@ SECRETS = ("TELEGRAM_API_ID", "TELEGRAM_API_HASH", "TELEGRAM_BOT_TOKEN", "TELEGR
 CAPTION_LIMIT = 1024
 
 
-def caption(count: int) -> str:
+def caption() -> str:
     env = os.environ
     repo = env.get("GITHUB_REPOSITORY", "")
     sha = env.get("GITHUB_SHA", "")
-    top = [f"<b>ShotenSauce {html.escape(env.get('BUILD_CHANNEL', 'Build'))}</b>"]
+    # The hashtag lets the channel be filtered by kind of build
+    tag = "#ShotenSauceRelease" if env.get("BUILD_CHANNEL", "").startswith("Release") else "#ShotenSauceNightly"
+    top = [f'{tag} (<a href="https://github.com/{repo}/commit/{sha}">{sha[:7]}</a>)']
     custom = env.get("TELEGRAM_CAPTION", "").strip()
     if custom:
         top.append(custom)
-    bottom = [f'Commit: <a href="https://github.com/{repo}/commit/{sha}"><code>{sha[:7]}</code></a>', f"Files: {count} APK"]
+    bottom = []
     if env.get("RELEASE_TAG"):
-        bottom.append(f'<a href="https://github.com/{repo}/releases/tag/{env["RELEASE_TAG"]}">Release notes</a>')
-
-    # Tags the post, so the channel can be filtered by kind of build
-    channel = env.get("BUILD_CHANNEL", "")
-    bottom.append("#ShotenSauceRelease" if channel.startswith("Release") else "#ShotenSauceNightly")
+        bottom.append(f'<a href="https://github.com/{repo}/releases/tag/{env["RELEASE_TAG"]}">Full release notes</a>')
 
     base, found = None, []
     try:
@@ -63,7 +61,7 @@ async def main() -> None:
             batch = apks[start:start + 10]
             captions = [""] * len(batch)
             if start + 10 >= len(apks):
-                captions[-1] = caption(len(apks))
+                captions[-1] = caption()
             await client.send_file(target, batch, caption=captions, force_document=True, parse_mode="html")
     finally:
         await client.disconnect()
