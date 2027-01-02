@@ -263,7 +263,8 @@ fun DetailsExpressiveScreen(
 
 			DescriptionCard(
 				description = details.description,
-				rating = manga.rating.takeIf { manga.hasRating } ?: details.describedRating,
+				// The number the source wrote stays as it is; the model's own 0..1 rating is shown out of 5
+				score = details.describedScore ?: manga.rating.takeIf { manga.hasRating }?.times(5f),
 				accent = accentColor,
 				footer = if (tags.isEmpty()) {
 					null

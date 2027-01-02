@@ -94,7 +94,7 @@ private const val FOLDED_LINES = 5
 @Composable
 internal fun DescriptionCard(
 	description: CharSequence?,
-	rating: Float? = null,
+	score: Float? = null,
 	accent: Color = MaterialTheme.colorScheme.primary,
 	footer: (@Composable () -> Unit)? = null,
 ) {
@@ -111,7 +111,7 @@ internal fun DescriptionCard(
 				color = MaterialTheme.colorScheme.onSurface,
 				modifier = Modifier.weight(1f),
 			)
-			if (rating != null) {
+			if (score != null) {
 				Surface(
 					shape = RoundedCornerShape(50),
 					color = accent.copy(alpha = 0.16f),
@@ -128,7 +128,7 @@ internal fun DescriptionCard(
 							modifier = Modifier.size(16.dp),
 						)
 						Text(
-							text = String.format(Locale.ROOT, "%.1f", rating * 5f),
+							text = String.format(Locale.ROOT, "%.1f", score),
 							style = MaterialTheme.typography.labelLarge,
 							fontWeight = FontWeight.Medium,
 							color = accent,

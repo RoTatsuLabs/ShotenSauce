@@ -40,9 +40,9 @@ data class MangaDetails(
     val description: CharSequence?
         get() = shownHeader.text
 
-    /** A rating the source only wrote into the description, 0..1. */
-    val describedRating: Float?
-        get() = sourceHeader.rating ?: shownHeader.rating
+    /** A rating the source wrote into the description, as the number it wrote. */
+    val describedScore: Float?
+        get() = sourceHeader.score ?: shownHeader.score
 
     /** A type word the source only wrote into the description. */
     val describedType: String?
