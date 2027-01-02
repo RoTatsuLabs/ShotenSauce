@@ -9,6 +9,8 @@ Lemon MTL is a fork of [Koharu](https://github.com/mayocream/koharu). The packag
 renamed, the self-updater and the Koharu layout model were removed,
 and a detector for the Apache-2.0 comic text and bubble model was added. The Apache-2.0 files keep their notices and combine with this project's GPL-3.0.
 
+`mtl/domain/LetterMask.kt` is adapted from [Yugen](https://github.com/Project-DeepSync/Yugen) (GPL-3.0), whose mask code builds on Lemon MTL.
+
 ## Models
 
 No model ships in the APK. Each one downloads the first time a run needs it and is checked

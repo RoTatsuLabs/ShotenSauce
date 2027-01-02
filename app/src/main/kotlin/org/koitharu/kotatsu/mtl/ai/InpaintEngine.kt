@@ -8,6 +8,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
 import kotlinx.coroutines.withContext
+import org.koitharu.kotatsu.mtl.domain.LetterMask
 import org.koitharu.kotatsu.mtl.domain.MaskTrim
 import org.koitharu.kotatsu.mtl.model.Box
 import org.koitharu.kotatsu.mtl.model.ModelLibrary
@@ -23,13 +24,10 @@ import kotlin.math.max
  * LaMa network the desktop runs at native crop sizes, or Hayai Inpaint Nano,
  * which takes the crop and the hole separately; see [StageModels].
  *
- * The mask is the text lettering itself — what the masking model segmented, the
- * detector's instance masks, or the ink inside a user-drawn box — never a text
- * box. Everything the mask claims goes to the model: there is no heuristic
- * flat-fill or plane fit in between, because the fills those produced (white
- * where paper, smeared tone where art) were worth less than the model pass they
- * saved now that Hayai Inpaint Nano runs a 512 crop in a fraction of a second.
- * The mask components are grouped into crops whose union fits the model, so
+ * The mask is the text lettering itself, never a text box. Inside a box with a
+ * readable background it is narrowed to the strokes by [LetterMask], and letters
+ * with nothing but white around them are painted white without the model, which
+ * would only shade that white. The mask components are grouped into crops whose union fits the model, so
  * nearby lettering costs one pass rather than one per box, and only masked
  * pixels are written back.
  */
@@ -89,6 +87,8 @@ class InpaintEngine(
          * pass their own mask and leave this false.
          */
         val keepInsideBoxes: Boolean = false,
+        /** Extra growth of the lettering, in page pixels. */
+        val grow: Int = 0,
     )
 
     suspend fun inpaint(request: Request, onProgress: (Float) -> Unit = {}): Bitmap? =
@@ -134,6 +134,15 @@ class InpaintEngine(
                     )
                 }
             }
+            // Brush strokes come without boxes and are filled exactly as painted
+            val white = if (request.mask != null && request.boxes.isNotEmpty()) {
+                val areas = request.boxes.map {
+                    LetterMask.Area(it.left.toInt(), it.top.toInt(), it.right.toInt(), it.bottom.toInt())
+                }
+                LetterMask.refine(sourcePixels, width, height, areas, maskBits, LETTER_GROW + request.grow)
+            } else {
+                null
+            }
             onProgress(0.05f)
 
             val overlay = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -144,7 +153,14 @@ class InpaintEngine(
             val labels = labelAll(maskBits, width, height)
             val tiles = planTiles(labels.components, tileSize, request.panels)
             PipelineLog.line("inpaint: ${tiles.size} tile(s) for ${model.name}")
-            if (tiles.isEmpty()) {
+            var painted = 0
+            if (white != null) {
+                for (index in white.indices) if (white[index]) {
+                    overlayPixels[index] = Color.WHITE
+                    painted++
+                }
+            }
+            if (tiles.isEmpty() && painted == 0) {
                 // Nothing masked, or the boxes that were masked are gone: the
                 // page is untouched. null tells the caller not to replace a
                 // good overlay with a transparent one.
@@ -154,7 +170,8 @@ class InpaintEngine(
                 return@withContext null
             }
 
-            val network = engine()
+            // Loaded only when something needs it
+            val network = if (tiles.isEmpty()) null else engine()
             var done = 0
             val total = tiles.size
             for (group in tiles) {
@@ -174,7 +191,7 @@ class InpaintEngine(
                 val tileLabels = BooleanArray(labels.components.size + 1)
                 for (label in group.labels) tileLabels[label] = true
                 val filled = runTile(
-                    network,
+                    checkNotNull(network),
                     sourcePixels,
                     maskBits,
                     labels.labels,
@@ -342,5 +359,8 @@ class InpaintEngine(
     private companion object {
         /** How far a text box's claim reaches beyond itself when a page mask is trimmed. */
         const val MASK_BOX_PAD = 4
+
+        /** Takes in the soft edge of the lettering. */
+        const val LETTER_GROW = 2
     }
 }

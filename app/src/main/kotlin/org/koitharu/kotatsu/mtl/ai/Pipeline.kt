@@ -1358,6 +1358,7 @@ class Pipeline(
                 boxes = boxes,
                 panels = panels,
                 keepInsideBoxes = fromMask,
+                grow = maskDilation,
             ),
             onProgress = { fraction -> onProgress("Inpainting ${pluralize(targets.size, "text box", "text boxes")}", fraction) },
         )
@@ -1422,6 +1423,7 @@ class Pipeline(
                 boxes = boxes,
                 panels = panels,
                 keepInsideBoxes = true,
+                grow = maskDilation,
             ),
             onProgress,
         )

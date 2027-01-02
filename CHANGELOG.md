@@ -10,6 +10,7 @@
 - Redesigned settings search and legacy navigation bar, and a new glide-and-fade back animation across screens
 - Auto-update extensions can now be turned off (settings > extensions, on by default on GitHub)
 - Bookmarked pages are saved on the device so the bookmarks page works offline and opening one shows the page right away
+- Translating removes lettering more cleanly: only the strokes are erased, and plain white balloons are filled white (adapted from Yugen)
 - Names imported from a tracker are listed in the Alternative titles card and have their own field in the editor, instead of sitting at the end of the description. Names the title already has are skipped
 - A rating or type that a source writes into the description now shows in the rating badge and the type label instead
 
