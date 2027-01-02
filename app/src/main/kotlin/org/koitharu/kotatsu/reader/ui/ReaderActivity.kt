@@ -327,7 +327,7 @@ class ReaderActivity :
                 viewModel.loadingError.value = null
                 if (isResolved) {
                     viewModel.reload()
-                } else if (viewModel.content.value.pages.isEmpty()) {
+                } else if (viewModel.content.value.pages.isEmpty() || viewModel.getCurrentState() == null) {
                     dispatchNavigateUp()
                 }
             },

@@ -15,10 +15,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -28,18 +30,19 @@ import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -47,6 +50,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -109,27 +114,44 @@ internal fun DetailsPullToRefresh(
 ) {
 	val haptic = rememberHapticEffect()
 	val state = rememberPullToRefreshState()
-	// Only for swipes that start at the very top, not for one that scrolls up to it
-	var isEnabled by remember { mutableStateOf(true) }
+	val gestures = WindowInsets.systemGestures
+	val layoutDirection = LocalLayoutDirection.current
+	val view = LocalView.current
+	// Android can deliver some downward movement before it takes over a diagonal Back swipe.
+	// Gate only the leftover pull, synchronously, so the page itself can still scroll.
+	val pull = remember {
+		object : NestedScrollConnection {
+			var allowed = false
+
+			override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource) =
+				if (!allowed && source == NestedScrollSource.UserInput && available.y > 0f) {
+					Offset(0f, available.y)
+				} else Offset.Zero
+		}
+	}
 	Box(
 		modifier = Modifier
 			.fillMaxSize()
-			.pointerInput(scrollState) {
+			.pointerInput(scrollState, gestures, layoutDirection) {
+				val location = IntArray(2)
 				awaitEachGesture {
-					awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-					isEnabled = scrollState.value == 0
+					val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+					view.getLocationInWindow(location)
+					val x = location[0] + down.position.x
+					pull.allowed = scrollState.value == 0 && x >= gestures.getLeft(this, layoutDirection) &&
+						x < view.rootView.width - gestures.getRight(this, layoutDirection)
 				}
 			}
 			.pullToRefresh(
 				isRefreshing = isRefreshing,
 				state = state,
-				enabled = isEnabled,
 				threshold = 64.dp, // SwipeRefreshLayout's
 				onRefresh = {
 					haptic(HapticEffect.GESTURE_END)
 					onRefresh()
 				},
-			),
+			)
+			.nestedScroll(pull),
 	) {
 		content()
 		PullToRefreshDefaults.LoadingIndicator(

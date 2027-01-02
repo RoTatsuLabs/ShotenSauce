@@ -56,14 +56,14 @@ class SettingsSearchHelper @Inject constructor(
 			val title = ctx.getString(titleRes)
 			val summary = summaryRes?.let(ctx::getString).orEmpty()
 			val keywords = keywordRes.map(ctx::getString) + keywordArrayRes.flatMap { ctx.resources.getStringArray(it).asList() } + keywordText
-			val searchText = buildSearchText(title, key, summary, breadcrumbs, keywords)
+			val secondaryText = (listOf(summary, key) + breadcrumbs + keywords).filter { it.isNotBlank() }.joinToString(" ")
 			result.add(
 				SettingsItem(
 					key = key,
 					title = title,
 					section = current,
 					breadcrumbs = breadcrumbs,
-					searchText = searchText,
+					secondaryText = secondaryText,
 					fragmentClass = fragmentClass,
 				),
 			)
@@ -130,9 +130,13 @@ class SettingsSearchHelper @Inject constructor(
 		section(SettingsSection.EXTENSIONS) { sectionCrumbs ->
 			group(sectionCrumbs, ctx.getString(R.string.auto_update)) { crumbs ->
 				addItem(AppSettings.KEY_SHIZUKU_INSTALLER, R.string.shizuku_title, R.string.shizuku_summary, crumbs, ExtensionsSettingsFragment::class.java)
-				if (BuildConfig.FLAVOR == "fdroid") {
-					addItem(AppSettings.KEY_AUTO_UPDATE_EXTENSIONS, R.string.ext_auto_update_title, R.string.ext_auto_update_summary, crumbs, ExtensionsSettingsFragment::class.java)
-				}
+				addItem(
+					AppSettings.KEY_AUTO_UPDATE_EXTENSIONS,
+					R.string.ext_auto_update_title,
+					if (BuildConfig.FLAVOR == "fdroid") R.string.ext_auto_update_summary else R.string.ext_auto_update_summary_github,
+					crumbs,
+					ExtensionsSettingsFragment::class.java,
+				)
 				addItem(AppSettings.KEY_EXTENSION_UPDATE_NOTIFICATIONS, R.string.ext_update_notifications_title, R.string.ext_update_notifications_summary, crumbs, ExtensionsSettingsFragment::class.java)
 			}
 			group(sectionCrumbs, "Catalog") { crumbs ->
@@ -393,29 +397,5 @@ class SettingsSearchHelper @Inject constructor(
 		}
 
 		return result
-	}
-
-	private fun buildSearchText(
-		title: CharSequence,
-		key: String,
-		summary: String,
-		breadcrumbs: List<String>,
-		keywords: List<String>,
-	): String = buildString {
-		append(title)
-		append(' ')
-		append(key)
-		if (summary.isNotBlank()) {
-			append(' ')
-			append(summary)
-		}
-		if (breadcrumbs.isNotEmpty()) {
-			append(' ')
-			append(breadcrumbs.joinToString(" "))
-		}
-		if (keywords.isNotEmpty()) {
-			append(' ')
-			append(keywords.joinToString(" "))
-		}
 	}
 }

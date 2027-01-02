@@ -107,6 +107,14 @@ class PageLoader @Inject constructor(
 	private var repository: MangaRepository? = null
 	private val edgeDetector = EdgeDetector(context)
 
+	@Volatile
+	private var bookmarkedPageOverride: Pair<Long, File>? = null
+
+	/** Registers a saved local copy of a bookmarked page so opening it skips network I/O. */
+	fun setBookmarkedPage(pageId: Long, file: File) {
+		bookmarkedPageOverride = pageId to file
+	}
+
 	/**
 	 * Mihon's preloading: the pages around [current] first, then the rest of its chapter a few more at a time,
 	 * then [nextChapter] one page at a time. Near the chapter's end the next chapter's first pages come before
@@ -446,6 +454,13 @@ class PageLoader @Inject constructor(
 	): Uri {
 		// A page translated from the reader's menu replaces the original everywhere
 		org.koitharu.kotatsu.mtl.auto.TranslatedPages.uriOf(context, page.id)?.let { return it }
+		if (!skipCache) {
+			bookmarkedPageOverride?.let { (overrideId, file) ->
+				if (overrideId == page.id && file.isFile && file.length() > 0L) {
+					return file.toUri()
+				}
+			}
+		}
 		val pageUrl = getPageUrl(page)
 		check(pageUrl.isNotBlank()) { "Cannot obtain full image url for $page" }
 		val uri = pageUrl.toUri()

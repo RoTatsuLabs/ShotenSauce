@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android also scales the exit translation with the preview. Carry the shrunken
+     window past the edge before the system eases to a stop. -->
+<pathInterpolator xmlns:android="http://schemas.android.com/apk/res/android"
+	android:controlX1="0.22"
+	android:controlY1="0.15"
+	android:controlX2="0.61"
+	android:controlY2="0.69" />

@@ -65,6 +65,9 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 			MihonSpreadSettler(this) {
 				viewModel.pageAnimation.value == ReaderAnimation.MIHON && isAnimationEnabled()
 			}.attach()
+			bindPageCurl(binding.root) {
+				(layoutManager as DoublePageLayoutManager).isCurlEnabled = binding.root.isCurlEnabled
+			}
 		}
 	}
 
@@ -219,7 +222,7 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 
 		override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
 			super.onScrolled(recyclerView, dx, dy)
-			val lm = recyclerView.layoutManager as? LinearLayoutManager
+			val lm = recyclerView.layoutManager as? DoublePageLayoutManager
 			if (lm == null) {
 				firstPos = RecyclerView.NO_POSITION
 				lastPos = RecyclerView.NO_POSITION
@@ -228,6 +231,16 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 			if (dx != 0 && !isRestoringPosition) jumpTarget = null
 			val newFirstPos = lm.findFirstVisibleItemPosition()
 			val newLastPos = lm.findLastVisibleItemPosition()
+			if (lm.isCurlEnabled) {
+				val start = newFirstPos.toPagePosition()
+				val idle = recyclerView.scrollState == RecyclerView.SCROLL_STATE_IDLE
+				viewBinding?.root?.showSpreadTurn(recyclerView, start, if (idle) 0f else lm.spreadOffset(start), dx)
+				// Loading adjacent pages can shift the visible pair by one slot without a swipe.
+				if (idle && newFirstPos >= 0 && newFirstPos != start) {
+					recyclerView.post { realignVisibleSpread() }
+					return
+				}
+			}
 			if (!isRestoringPosition && (newFirstPos != firstPos || newLastPos != lastPos)) {
 				firstPos = newFirstPos
 				lastPos = newLastPos

@@ -7,12 +7,9 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.ViewGroup
 import androidx.core.view.children
-import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
-import androidx.viewpager2.widget.ViewPager2.PageTransformer
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.coroutineScope
@@ -29,7 +26,6 @@ import org.koitharu.kotatsu.core.util.ext.doOnPageChanged
 import org.koitharu.kotatsu.core.util.ext.findCurrentViewHolder
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.observe
-import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.recyclerView
 import org.koitharu.kotatsu.core.util.ext.resetTransformations
 import org.koitharu.kotatsu.databinding.FragmentReaderPagerBinding
@@ -37,13 +33,11 @@ import org.koitharu.kotatsu.reader.domain.PageLoader
 import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.reader.ui.ScreenPart
 import org.koitharu.kotatsu.reader.ui.pager.standard.NoAnimPageTransformer
-import org.koitharu.kotatsu.reader.ui.pager.standard.PageAnimTransformer
 import org.koitharu.kotatsu.reader.ui.pager.standard.PageHolder
 import org.koitharu.kotatsu.reader.ui.pager.standard.PagerEventSupplier
 import org.koitharu.kotatsu.reader.ui.pager.standard.PagesAdapter
 import javax.inject.Inject
 import kotlin.math.absoluteValue
-import kotlin.math.roundToInt
 import kotlin.math.sign
 
 @AndroidEntryPoint
@@ -100,13 +94,15 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 			}
 			adapter = readerAdapter
 		}
+		binding.curlLayout.curlMode = curlMode
+		binding.curlLayout.attachPager(binding.pager)
 		readerAdapter?.onPageShown = ::updateSpread
 
-		viewModel.pageAnimation.observe(viewLifecycleOwner) {
+		bindPageCurl(binding.curlLayout) {
 			val transformer = when (it) {
 				ReaderAnimation.NONE -> NoAnimPageTransformer(binding.pager.orientation)
-				ReaderAnimation.DEFAULT -> null
-				ReaderAnimation.ADVANCED -> onCreateAdvancedTransformer()
+				ReaderAnimation.DEFAULT,
+				ReaderAnimation.ADVANCED,
 				ReaderAnimation.MIHON -> null
 			}
 			binding.pager.setPageTransformer(transformer)
@@ -116,7 +112,6 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 				}
 			}
 		}
-		viewModel.swipeFriction.observe(viewLifecycleOwner) { binding.pager.setSwipeFriction(it) }
 		viewModel.readerSettingsProducer.map { it.isSplitWideEnabled }.distinctUntilChanged()
 			.observe(viewLifecycleOwner) { isSplit ->
 				if (!isSplit) readerAdapter?.clearSplits()
@@ -197,6 +192,9 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 	}
 
 	override suspend fun onPagesChanged(pages: List<ReaderPage>, pendingState: ReaderState?) = coroutineScope {
+		if (pendingState != null) {
+			viewBinding?.curlLayout?.commitPendingTurn()
+		}
 		val items = launch {
 			requireAdapter().setItems(pages)
 			yield()
@@ -233,12 +231,19 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 	)
 
 	override fun switchPageBy(delta: Int) {
-		with(requireViewBinding().pager) {
+		val binding = requireViewBinding()
+		// Commit any in-flight curl turn before reading currentItem so rapid volume/key turns never drop.
+		binding.curlLayout.commitPendingTurn()
+		with(binding.pager) {
 			val target = (mihonScroller?.currentItem ?: currentItem) + delta
 			val lastIndex = (adapter?.itemCount ?: 0) - 1
 			if (lastIndex >= 0 && target !in 0..lastIndex) {
 				// Paging past the first or last loaded page gives a "blocked" cue.
 				hapticFeedback(HapticEffect.REJECT)
+				return
+			}
+			if (isAnimationEnabled() && binding.curlLayout.animatePageTurn(target) { setCurrentItem(target, false) }) {
+				return
 			}
 			if (scrollMihon(target)) return
 			mihonScroller?.finish()
@@ -247,10 +252,19 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 	}
 
 	override fun switchPageTo(position: Int, smooth: Boolean) {
+		val binding = requireViewBinding()
+		binding.curlLayout.commitPendingTurn()
 		val target = requireAdapter().toAdapterPosition(position)
-		with(requireViewBinding().pager) {
+		with(binding.pager) {
 			val current = mihonScroller?.currentItem ?: currentItem
 			val animate = smooth && isAnimationEnabled() && (current - target).absoluteValue < SMOOTH_SCROLL_LIMIT
+			if (
+				animate &&
+				(current - target).absoluteValue == 1 &&
+				binding.curlLayout.animatePageTurn(target) { setCurrentItem(target, false) }
+			) {
+				return
+			}
 			if (animate && scrollMihon(target)) return
 			mihonScroller?.finish()
 			setCurrentItem(target, animate)
@@ -277,24 +291,12 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 		)
 	}
 
-	/** Each level of [friction] makes a swipe go further before the pager follows it; 0 is the system's own distance. */
-	private fun ViewPager2.setSwipeFriction(friction: Int) {
-		val extra = friction * SWIPE_FRICTION_DP * resources.displayMetrics.density
-		val slop = ViewConfiguration.get(context).scaledPagingTouchSlop + extra.roundToInt()
-		// RecyclerView only offers two fixed distances and has no setter for others
-		runCatching {
-			RecyclerView::class.java.getDeclaredField("mTouchSlop").apply {
-				isAccessible = true
-				setInt(recyclerView, slop)
-			}
-		}.onFailure { it.printStackTraceDebug() }
-	}
-
 	protected open fun onWheelScroll(axisValue: Float) {
 		switchPageBy(-axisValue.sign.toInt())
 	}
 
-	protected open fun onCreateAdvancedTransformer(): PageTransformer = PageAnimTransformer()
+	protected open val curlMode: PageCurlLayout.CurlMode
+		get() = PageCurlLayout.CurlMode.LTR
 
 	protected open fun onInitPager(pager: ViewPager2) {
 		pager.offscreenPageLimit = 2
@@ -309,6 +311,5 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 	companion object {
 
 		const val SMOOTH_SCROLL_LIMIT = 3
-		private const val SWIPE_FRICTION_DP = 28
 	}
 }
