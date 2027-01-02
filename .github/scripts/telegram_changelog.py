@@ -11,7 +11,7 @@ import re
 import urllib.error
 import urllib.request
 
-SECTIONS = (("Baru", ("feat",)), ("Perbaikan", ("fix", "perf")))
+SECTIONS = (("New", ("feat",)), ("Fixes", ("fix", "perf")))
 SUBJECT = re.compile(r"^(\w+)(?:\([^)]*\))?!?:\s*(.+)$")
 
 
@@ -68,7 +68,7 @@ def grouped(found: list) -> list:
     # Upstream writes long subjects of its own, so its commits are counted rather than listed.
     upstream = [s for s in found if not s.startswith("Merge ") and (s.startswith("chore(upstream)") or not SUBJECT.match(s))]
     if upstream:
-        out.insert(0, ("Dari DropSauce", [f"Sinkron upstream ({len(upstream)} commit)"]))  # first, so it is not cut off
+        out.insert(0, ("From DropSauce", [f"Upstream sync ({len(upstream)} commit{'s' if len(upstream) > 1 else ''})"]))  # first, so it is not cut off
     return out
 
 
@@ -76,7 +76,7 @@ def render(found: list, room: int, link: str) -> str:
     """The grouped list as Telegram HTML in at most [room] characters, ending in a link when not all of it fits."""
     groups = grouped(found)
     if not groups:
-        return "Tidak ada perubahan yang terasa di aplikasi."
+        return "No user-facing changes in this build."
     lines = []
     for heading, texts in groups:
         if lines:
@@ -93,8 +93,8 @@ def render(found: list, room: int, link: str) -> str:
         while kept and not kept[-1][1]:
             kept.pop()
         hidden = total - sum(1 for _, item in kept if item)
-        tail = f'\u2026dan {hidden} lagi, <a href="{link}">lihat semua</a>'
+        tail = f'\u2026and {hidden} more, <a href="{link}">see all</a>'
         text = "\n".join([line for line, _ in kept] + [tail])
         if len(text) <= room:
             return text
-    return f'<a href="{link}">Lihat daftar perubahan</a>'
+    return f'<a href="{link}">See the list of changes</a>'
