@@ -1678,7 +1678,7 @@
     <string name="smart_update_skip_fetch_once">Dilewati: sumber meminta judul ini hanya diambil sekali</string>
     <string name="alt_names">Nama alternatif</string>
     <string name="alt_names_heading">Nama Alternatif:</string>
-    <string name="alt_names_hint">Ditambahkan di akhir deskripsi</string>
+    <string name="alt_names_hint">Ditambahkan ke Judul lain</string>
     <string name="import_unavailable">Tidak disediakan oleh tracker ini: %s</string>
     <string name="import_tracker">Tracker</string>
     <string name="import_apply_as">Cara menerapkan</string>

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Names imported from a tracker are listed in the Alternative titles card instead of at the end of the description
+
 ## 1.3.0 (2026-12-29)
 
 TL;DR: Shoten Wrapped, your reading year in bold colour cards, translating only what is on the screen with a tap to flip between the translation and the original, updates that look after themselves, guided reading and a calmer tracker import.

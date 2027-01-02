@@ -1730,7 +1730,7 @@
     <string name="smart_update_skip_fetch_once">Skipped: the source asks to fetch this title only once</string>
     <string name="alt_names">Alternative names</string>
     <string name="alt_names_heading">Alternative Names:</string>
-    <string name="alt_names_hint">Added to the end of the description</string>
+    <string name="alt_names_hint">Added to Alternative titles</string>
     <string name="import_unavailable">Not provided by this tracker: %s</string>
     <string name="import_tracker">Tracker</string>
     <string name="import_apply_as">How to apply</string>

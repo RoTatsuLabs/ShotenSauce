@@ -28,9 +28,15 @@ data class MangaDetails(
     private val chaptersOrder: ChaptersSortOrder = ChaptersSortOrder.SOURCE,
 ) {
 
+    private val typed by lazy { ImportedAltNames.split(override?.description?.nullIfEmpty()) }
+
     /** A user-typed description always wins over whatever the source provides. */
     val description: CharSequence?
-        get() = override?.description?.nullIfEmpty() ?: sourceDescription
+        get() = typed.description ?: sourceDescription
+
+    /** Names a tracker import added, shown with the source's other titles rather than in the description. */
+    val importedAltNames: List<String>
+        get() = typed.names
 
     constructor(manga: Manga) : this(
         manga = manga,

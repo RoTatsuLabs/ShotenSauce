@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.koitharu.kotatsu.details.data.ImportedAltNames
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isLocal
@@ -125,9 +126,10 @@ private const val RECENT_CHAPTERS = 6
 
 /** Every other name the title goes by, which the hero only has room to show one of. */
 @Composable
-internal fun AltTitlesCard(titles: Collection<String>) {
-	val names = titles.filter { it.isNotBlank() }
-	if (names.size < 2) return
+internal fun AltTitlesCard(titles: Collection<String>, imported: List<String> = emptyList()) {
+	val names = ImportedAltNames.merge(titles, imported)
+	// The hero already shows a single source title; imported names are shown nowhere else.
+	if (names.isEmpty() || (names.size < 2 && imported.isEmpty())) return
 	SectionCard {
 		Text(
 			text = stringResource(R.string.alternative_titles),

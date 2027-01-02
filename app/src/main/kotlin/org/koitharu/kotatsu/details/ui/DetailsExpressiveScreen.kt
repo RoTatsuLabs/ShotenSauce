@@ -269,7 +269,7 @@ fun DetailsExpressiveScreen(
 				},
 			)
 
-			AltTitlesCard(titles = manga.altTitles)
+			AltTitlesCard(titles = manga.altTitles, imported = details.importedAltNames)
 
 			if (related.isNotEmpty()) {
 				RelatedSection(
