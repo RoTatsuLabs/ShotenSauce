@@ -27,7 +27,9 @@ internal enum class MangaFormat(@StringRes val titleResId: Int, vararg val alias
 			.flatMap { format -> format.aliases.map { it to format } }
 			.toMap()
 
-		fun of(tag: MangaTag): MangaFormat? = byAlias[tag.title.trim().lowercase()]
+		fun of(tag: MangaTag): MangaFormat? = ofName(tag.title)
+
+		fun ofName(name: String): MangaFormat? = byAlias[name.trim().lowercase()]
 
 		fun ofTracker(type: String?): MangaFormat? = when (type) {
 			ScrobblerTitleType.MANGA -> MANGA

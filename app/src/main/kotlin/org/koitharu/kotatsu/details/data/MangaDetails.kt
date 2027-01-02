@@ -30,9 +30,23 @@ data class MangaDetails(
 
     private val typed by lazy { ImportedAltNames.split(override?.description?.nullIfEmpty()) }
 
+    private val sourceHeader by lazy { DescriptionHeader.parse(sourceDescription) }
+
+    private val shownHeader by lazy {
+        typed.description?.let { DescriptionHeader.parse(it) } ?: sourceHeader
+    }
+
     /** A user-typed description always wins over whatever the source provides. */
     val description: CharSequence?
-        get() = typed.description ?: sourceDescription
+        get() = shownHeader.text
+
+    /** A rating the source only wrote into the description, 0..1. */
+    val describedRating: Float?
+        get() = sourceHeader.rating ?: shownHeader.rating
+
+    /** A type word the source only wrote into the description. */
+    val describedType: String?
+        get() = sourceHeader.type ?: shownHeader.type
 
     /** Names a tracker import added, shown with the source's other titles rather than in the description. */
     val importedAltNames: List<String>

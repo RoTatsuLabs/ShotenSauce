@@ -177,7 +177,10 @@ fun DetailsExpressiveScreen(
 	// when neither says so.
 	val novelLabel = stringResource(R.string.content_type_novel)
 	val typeLabel = manga?.let {
-		resolveFormats(it.tags.formatTags(), scrobblings.map { info -> info.type }).firstOrNull()
+		// Genres first; a type the source only wrote into its description counts after them
+		val described = details.describedType?.let(MangaFormat::ofName)?.let { format -> FormatTag(format, null) }
+		val sourceFormats = (it.tags.formatTags() + listOfNotNull(described)).distinctBy { tag -> tag.format }
+		resolveFormats(sourceFormats, scrobblings.map { info -> info.type }).firstOrNull()
 			?.let { format -> stringResource(format.format.titleResId) }
 			?: novelLabel.takeIf { _ -> it.source.isNovelSource }
 	}
@@ -260,7 +263,7 @@ fun DetailsExpressiveScreen(
 
 			DescriptionCard(
 				description = details.description,
-				rating = manga.rating.takeIf { manga.hasRating },
+				rating = manga.rating.takeIf { manga.hasRating } ?: details.describedRating,
 				accent = accentColor,
 				footer = if (tags.isEmpty()) {
 					null
